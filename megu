@@ -1,0 +1,16 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$(realpath "$0")")"
+export PATH="/usr/local/bin:$PATH"
+url=http://127.0.0.1:4317
+ready(){ curl -fsS "$url/state" -o /dev/null 2>/dev/null; }
+if ! ready; then
+  mkdir -p data
+  umask 077
+  if ! systemd-run --user --quiet --collect --unit=megu-local --working-directory="$PWD" --property=UMask=0077 "$(command -v node)" server.ts; then
+    nohup node server.ts >> data/server.log 2>&1 </dev/null &
+  fi
+  for i in {1..60}; do ready && break; sleep .2; done
+fi
+ready || { notify-send Megu "No se pudo iniciar. Revisa data/server.log"; exit 1; }
+if [[ ${1:-} != --server ]]; then xdg-open "$url"; fi

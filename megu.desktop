@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Megu
+Comment=Biblioteca local de anime
+Exec=/home/ales/anim/megu/megu
+Icon=/home/ales/anim/megu/megu.svg
+Terminal=false
+Categories=AudioVideo;Video;

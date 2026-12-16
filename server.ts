@@ -1,0 +1,955 @@
+import { gateway, mpvPath, session, expand } from "./streaming.ts";
+import { jkCatalog, jkVariants, pick, type Variant } from "./jkanime.ts";
+import { avStreams } from "./providers.ts";
+import {
+  relinkCli,
+  episodeMeta,
+  atEpisode,
+  episodeKey,
+  exact,
+  numbering,
+  legacy,
+  units,
+  aired,
+  offset,
+  serial,
+} from "./series.ts";
+import { discover, resolve, type Listing, type Offer } from "./providers.ts";
+import type { Source } from "./model.ts";
+import { backup, restored } from "./backup.ts";
+import Fastify from "fastify";
+import statics from "@fastify/static";
+import { DatabaseSync } from "node:sqlite";
+import { z } from "zod";
+import fs from "node:fs";
+import f from "node:fs/promises";
+import path from "node:path";
+import { homedir } from "node:os";
+import { execFile, spawn } from "node:child_process";
+import { promisify } from "node:util";
+import { catalog, art, data, type Anime } from "./catalog.ts";
+import {
+  key,
+  flag,
+  progress,
+  prefs,
+  name,
+  number,
+  source,
+  fresh,
+  merge,
+  select,
+  identify,
+  type Profile,
+} from "./model.ts";
+import { transfer, type Job } from "./download.ts";
+const run = promisify(execFile);
+const db = new DatabaseSync(data + "/megu.sqlite");
+db.exec(
+  "PRAGMA journal_mode=WAL;CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY,v TEXT)",
+);
+function get<T>(k: string, d: T): T {
+  const row = db.prepare("SELECT v FROM kv WHERE k=?").get(k);
+  return row ? JSON.parse(String(row.v)) : d;
+}
+function save(k: string, v: unknown) {
+  db.prepare("INSERT OR REPLACE INTO kv VALUES(?,?)").run(k, JSON.stringify(v));
+}
+const seed: Anime[] = fs.existsSync(data + "/discover.json")
+  ? JSON.parse(fs.readFileSync(data + "/discover.json", "utf8"))
+  : [];
+const items: Record<number, Anime> = {
+  ...Object.fromEntries(seed.map((a) => [a.id, a])),
+  ...get<Record<number, Anime>>("items", {}),
+};
+const config = get("config", {
+  root: path.join(homedir(), "Vídeos", "Megu"),
+  limit: 2,
+});
+const profiles = get<Profile[]>("profiles", [fresh("Ales")]);
+let active = get("active", 0);
+const files = get<Record<string, string>>("files", {});
+const jobs = get<Job[]>("jobs", []);
+const workers = new Map<string, AbortController>();
+const commit = () => save("jobs", jobs);
+for (const j of jobs)
+  if (["Descargando", "Verificando"].includes(j.state)) j.state = "En cola";
+const inside = (root: string, p: string) => p.startsWith(root + "/");
+async function directory(p: string) {
+  if (
+    !path.isAbsolute(p) ||
+    p.includes("\0") ||
+    p !== path.normalize(p) ||
+    ![
+      homedir(),
+      "/mnt",
+      "/media",
+      "/run/media",
+      ...(process.env.MEGU_TEST ? ["/tmp"] : []),
+    ].some((r) => inside(r, p))
+  )
+    throw Error(
+      "Usa una subcarpeta absoluta de tu carpeta personal o disco montado",
+    );
+  let base = "/";
+  for (const part of p.split("/").filter(Boolean)) {
+    base = path.join(base, part);
+    if (part.startsWith(".")) throw Error("Ruta oculta");
+    try {
+      await f.mkdir(base);
+    } catch (e: any) {
+      if (e.code !== "EEXIST") throw e;
+    }
+    if ((await f.realpath(base)) !== base)
+      throw Error("Enlace simbólico no permitido");
+  }
+  return base;
+}
+async function work(j: Job) {
+  const c = new AbortController();
+  workers.set(j.key, c);
+  j.state = "Descargando";
+  j.error = "";
+  commit();
+  try {
+    await directory(path.dirname(j.path));
+    if (fs.existsSync(j.path))
+      throw Error("Archivo existente. Escanea la biblioteca.");
+    if (j.page && j.provider === "JKAnime") {
+      const direct = pick(
+        await jkVariants(j.page, "download", j.server),
+        j.server,
+        j.requestedQuality,
+      );
+      c.signal.throwIfAborted();
+      if (j.url !== direct.url && j.bytes > 0)
+        await f.unlink(j.partial).catch(() => {});
+      j.url = direct.url;
+      j.quality = direct.quality;
+      j.server = direct.server;
+    } else if (j.page) {
+      const direct = await resolve(
+        { provider: "AnimeAV1", episode: j.episode, url: j.page },
+        c.signal,
+      );
+      j.url = direct.url;
+      j.audio = direct.audio;
+      j.sub = direct.sub;
+    }
+    await transfer(j, c.signal);
+    void probe(j.key, j.path);
+    files[j.key] = j.path;
+    save("files", files);
+    j.state = "Completa";
+  } catch (e: any) {
+    if (!c.signal.aborted) {
+      j.error = String(e.message);
+      j.state =
+        ++j.tries < 3 &&
+        !/HTTP (?:40[0134]|3)|403|429|509|Sin fuente|Sin descarga|no permitido|existente|corrupto/i.test(
+          j.error,
+        )
+          ? "En cola"
+          : "Error";
+      if (j.state === "En cola")
+        await new Promise((r) => setTimeout(r, 2000 * j.tries));
+    }
+  } finally {
+    workers.delete(j.key);
+    j.rate = 0;
+    commit();
+  }
+}
+setInterval(() => {
+  for (const j of jobs)
+    if (
+      j.state === "En cola" &&
+      !workers.has(j.key) &&
+      workers.size < config.limit
+    )
+      void work(j);
+  if (workers.size) commit();
+}, 750);
+const durations = get<Record<string, number>>("durations", {});
+async function probe(k: string, file: string) {
+  try {
+    const { stdout } = await run(
+      "ffprobe",
+      [
+        "-v",
+        "error",
+        "-protocol_whitelist",
+        "file",
+        "-format_whitelist",
+        "mov,matroska,webm,avi",
+        "-show_entries",
+        "format=duration",
+        "-of",
+        "csv=p=0",
+        file,
+      ],
+      { timeout: 15000 },
+    );
+    if (+stdout > 0 && Number.isFinite(+stdout)) {
+      durations[k] = Math.round(+stdout);
+      save("durations", durations);
+    }
+  } catch {}
+}
+function migrate() {
+  let dirty = false;
+  for (const p of profiles)
+    for (const [k, v] of Object.entries(p.watch)) {
+      const canonical = legacy(items, k);
+      if (canonical === k) continue;
+      if (!p.watch[canonical] || p.watch[canonical].at < v.at)
+        p.watch[canonical] = v;
+      delete p.watch[k];
+      dirty = true;
+    }
+  for (const [k, file] of Object.entries(files)) {
+    const canonical = legacy(items, k);
+    if (k === canonical) continue;
+    files[canonical] ??= file;
+    delete files[k];
+    dirty = true;
+  }
+  for (const j of jobs) {
+    const canonical = legacy(items, j.key);
+    if (j.key === canonical || workers.has(j.key)) continue;
+    if (jobs.some((x) => x.key === canonical)) {
+      j.state = "Cancelada";
+      continue;
+    }
+    j.key = canonical;
+    j.episode = +canonical.split(":")[2];
+    dirty = true;
+  }
+  if (dirty) {
+    save("profiles", profiles);
+    save("files", files);
+    commit();
+  }
+}
+for (const [k, file] of Object.entries(files))
+  if (
+    /Episode\s+\d+\.[a-z0-9]+$/i.test(file) &&
+    !durations[k] &&
+    fs.existsSync(file) &&
+    fs.realpathSync(file) === file
+  )
+    await probe(k, file);
+if (relinkCli(items, files, profiles, durations)) {
+  db.exec("BEGIN IMMEDIATE");
+  save("profiles", profiles);
+  save("files", files);
+  save("durations", durations);
+  db.exec("COMMIT");
+}
+migrate();
+const listings = get<Record<number, Listing>>("listings", {});
+const fetched = new Set<number>();
+async function hydrate(id: number) {
+  if (fetched.has(id)) return;
+  const queue = new Set([id]);
+  for (let depth = 0; queue.size && depth < 10; depth++) {
+    const batch = [...queue].slice(0, 24);
+    queue.clear();
+    const list = await catalog("", false, batch);
+    for (const x of list) {
+      items[x.id] = x;
+      fetched.add(x.id);
+    }
+    for (const x of list)
+      for (const e of x.relations.edges)
+        if (
+          e.node.type === "ANIME" &&
+          ["PREQUEL", "SEQUEL"].includes(e.relationType) &&
+          !fetched.has(e.node.id)
+        )
+          queue.add(e.node.id);
+    save("items", items);
+    migrate();
+    void (async () => {
+      for (const x of list) await art(x);
+    })();
+  }
+}
+async function availability(id: number) {
+  const a = items[id];
+  if (!a) throw Error("Ficha inexistente");
+  const offers: Record<string, Offer> = {},
+    errors: string[] = [];
+  let description = "";
+  for (const unit of units(items, a)) {
+    if (
+      unit.status === "NOT_YET_RELEASED" ||
+      Object.keys(offers).some((k) => k.startsWith(unit.id + ":1:"))
+    )
+      continue;
+    let group = listings[unit.id];
+    if (!group || Date.now() - group.at > 900000) {
+      try {
+        group = await discover(unit, items);
+        listings[unit.id] = group;
+        save("listings", listings);
+      } catch (e: any) {
+        errors.push(e.message);
+        if (!group) continue;
+        if (/403|429/.test(e.message)) continue;
+      }
+    }
+    if (unit.id === id || !description) description = group.description || "";
+    Object.assign(offers, group.offers);
+  }
+  return { offers, errors, description };
+}
+
+async function search(q: string) {
+  const requested = q.match(/\s+(?:season|temporada)\s+(\d+)$/i);
+  const list = await catalog(requested ? q.slice(0, requested.index) : q);
+  for (const a of list) items[a.id] = a;
+  migrate();
+  save("items", items);
+  void (async () => {
+    for (const a of list) await art(a);
+  })();
+  return requested
+    ? list.filter((a) => numbering(a).season === Number(requested[1]))
+    : list;
+}
+let scanning = false,
+  report = "";
+const video = /\.(mp4|m4v|webm|mkv|avi|mov)$/i;
+async function scan(root: string) {
+  scanning = true;
+  report = "Escaneando…";
+  const found: Record<string, string> = {},
+    missing = new Set<string>();
+  async function walk(dir: string, depth = 0) {
+    if (depth > 10) return;
+    for (const entry of await f.readdir(dir, { withFileTypes: true })) {
+      if (entry.name.startsWith(".")) continue;
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        await walk(file, depth + 1);
+        continue;
+      }
+      if (!entry.isFile() || !video.test(file)) continue;
+      const { title, season, episode } = identify(file);
+      const id = path.relative(root, file).match(/^.+ \[AL(\d+)\]\//)?.[1];
+      let a = id ? items[+id] : exact(items, title);
+      if (!a && !missing.has(title)) {
+        try {
+          if (id) await hydrate(+id);
+          else await search(title);
+        } catch {}
+        a = id ? items[+id] : exact(items, title);
+      }
+      if (!a) {
+        missing.add(title);
+        continue;
+      }
+      let k: string | undefined;
+      if (/Episode\s+\d+\.[a-z0-9]+$/i.test(file) && !id)
+        k = episodeKey(a.id, episode);
+      else if (
+        (id && season === 1) ||
+        (numbering(a).season === season && id) ||
+        (!id && season === 1 && numbering(a).season !== 1)
+      )
+        k = episodeKey(a.id, episode);
+      else {
+        k = atEpisode(items, a, season, episode);
+        if (!k && !fetched.has(a.id)) {
+          try {
+            await hydrate(a.id);
+          } catch {}
+          k = atEpisode(items, a, season, episode);
+        }
+      }
+      if (
+        !k ||
+        (!episode && a.id !== 19603) ||
+        aired(items[+k.split(":")[0]], +k.split(":")[2]) === false
+      ) {
+        missing.add(title + " S" + season + "E" + episode);
+        continue;
+      }
+      if (found[k] && found[k] !== file) {
+        missing.add("Duplicado " + k);
+        continue;
+      }
+      found[k] = file;
+      if (!durations[k] || files[k] !== file) await probe(k, file);
+    }
+  }
+  try {
+    await walk(root);
+    for (const [k, p] of Object.entries(files))
+      if (
+        inside(root, p) &&
+        (!fs.existsSync(p) ||
+          Object.entries(found).some(
+            ([key, value]) => key !== k && value === p,
+          ))
+      )
+        delete files[k];
+    Object.assign(files, found);
+    save("files", files);
+    report =
+      Object.keys(found).length +
+      " episodios identificados" +
+      (missing.size ? " · Sin identificar: " + [...missing].join(", ") : "");
+  } catch (e) {
+    report = String(e);
+  } finally {
+    scanning = false;
+  }
+}
+const app = Fastify({ bodyLimit: 8e6 });
+const port = Number(process.env.PORT || 4317);
+app.addHook("onRequest", async (req, res) => {
+  if (
+    req.headers.host !== "127.0.0.1:" + port ||
+    (req.headers.origin && req.headers.origin !== "http://127.0.0.1:" + port) ||
+    (req.method === "POST" &&
+      req.headers["content-type"] !== "application/json")
+  )
+    return res.code(403).send();
+  res
+    .header("X-Content-Type-Options", "nosniff")
+    .header("Cross-Origin-Resource-Policy", "same-origin")
+    .header(
+      "Content-Security-Policy",
+      "default-src 'self'; media-src 'self' blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
+    );
+});
+app.setErrorHandler((e: any, _, res) =>
+  res.code(400).send({
+    error: e instanceof z.ZodError ? "Formato o valores inválidos" : e.message,
+  }),
+);
+await app.register(statics, { root: path.resolve("dist") });
+await app.register(statics, {
+  root: path.resolve(data, "art"),
+  prefix: "/art/",
+  decorateReply: false,
+});
+app.get("/thumb/:key", async (req, res) => {
+  const k = key.parse((req.params as any).key);
+  const [id, , ep] = k.split(":").map(Number);
+  const file = path.resolve(data, "art", "episode-" + id + "-" + ep + ".jpg");
+  if (!fs.existsSync(file)) {
+    const link =
+      listings[id]?.offers[k]?.thumbnail ||
+      episodeMeta(items[id], ep)?.thumbnail;
+    if (
+      !link ||
+      !/^https:\/\/(cdn\.animeav1\.com\/screenshots|img1\.ak\.crunchyroll\.com\/i)\//.test(
+        link,
+      )
+    )
+      return res.code(404).send();
+    const r = await fetch(link, {
+      redirect: "error",
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok || !r.headers.get("content-type")?.startsWith("image/"))
+      return res.code(404).send();
+    await f.writeFile(file, new Uint8Array(await r.arrayBuffer()));
+  }
+  return res.sendFile(path.basename(file), path.dirname(file));
+});
+app.get("/state", async () => ({
+  items,
+  config,
+  profiles: profiles.map((p) => p.name),
+  active,
+  p: profiles[active],
+  durations,
+  files: Object.keys(files),
+  jobs: jobs.map(({ url, path, page, partial, etag, ...j }) => j),
+  scanning,
+  report,
+}));
+app.get("/disks", async () =>
+  (await run("df", ["-B1", "--output=source,size,used,avail,target"])).stdout
+    .split("\n")
+    .filter((l) => l.startsWith("/dev/"))
+    .map((l) => l.split(/\s+/)),
+);
+app.get("/export", async (_, r) =>
+  r
+    .header("Content-Disposition", "attachment; filename=megu.json")
+    .send(backup(profiles[active], items, Object.keys(files))),
+);
+async function local(k: string) {
+  const file = files[k];
+  if (!file || !video.test(file) || (await f.realpath(file)) !== file)
+    throw Error("Archivo no disponible");
+  return file;
+}
+const safe = [
+  "-protocol_whitelist",
+  "file",
+  "-format_whitelist",
+  "mov,matroska,webm,avi",
+];
+app.get("/audio/:key/:index", async (req, res) => {
+  const p = req.params as any,
+    file = await local(key.parse(p.key));
+  const index = z.coerce.number().int().nonnegative().parse(p.index);
+  const stat = await f.stat(file);
+  const dir = path.resolve(data, "audio");
+  await f.mkdir(dir, { recursive: true });
+  const cached = path.join(
+    dir,
+    p.key + "-" + stat.ino + "-" + stat.mtimeMs + "-" + index + ".mp4",
+  );
+  if (!fs.existsSync(cached)) {
+    const tmp = cached + crypto.randomUUID() + ".mp4";
+    try {
+      await run("ffmpeg", [
+        "-nostdin",
+        "-v",
+        "error",
+        ...safe,
+        "-i",
+        file,
+        "-map",
+        "0:v:0",
+        "-map",
+        "0:" + index,
+        "-c:v",
+        "copy",
+        "-c:a",
+        "aac",
+        tmp,
+      ]);
+      await f.rename(tmp, cached);
+    } finally {
+      await f.unlink(tmp).catch(() => {});
+    }
+  }
+  return res.sendFile(path.basename(cached), dir);
+});
+app.get("/play/:key", async (req, res) => {
+  const file = await local(key.parse((req.params as any).key));
+  return res.sendFile(path.basename(file), path.dirname(file));
+});
+app.get("/sub/:key/:index", async (req, res) => {
+  const p = req.params as any,
+    file = await local(key.parse(p.key));
+  const v = await run(
+    "ffmpeg",
+    [
+      "-nostdin",
+      "-v",
+      "error",
+      ...safe,
+      "-i",
+      file,
+      "-map",
+      "0:" + z.coerce.number().int().nonnegative().parse(p.index),
+      "-f",
+      "webvtt",
+      "-",
+    ],
+    { maxBuffer: 8e6 },
+  );
+  return res.type("text/vtt").send(v.stdout);
+});
+gateway(app);
+const playable = new Map<string, { until: number; rows: Variant[] }>();
+setInterval(() => {
+  for (const [url, v] of playable)
+    if (v.until < Date.now()) playable.delete(url);
+}, 60000).unref();
+app.post("/:op", async (req) => {
+  const op = (req.params as any).op,
+    b = z.record(z.string(), z.unknown()).parse(req.body),
+    p = profiles[active];
+  if (op === "jk") {
+    const { offers, errors } = await jkCatalog(items, number.parse(b.id));
+    return { keys: Object.keys(offers), errors };
+  }
+  if (op === "variants" || op === "stream") {
+    const k = key.parse(b.key),
+      id = +k.split(":")[0];
+    if (files[k] && fs.existsSync(files[k]))
+      return { local: true, path: "/play/" + k, hls: false };
+    const mode =
+      op === "stream" ? "stream" : z.enum(["stream", "download"]).parse(b.mode);
+    const jk = b.provider === "JKAnime";
+    const { offers, errors } = jk
+      ? await jkCatalog(items, id)
+      : await availability(id);
+    const offer = offers[k];
+    if (!offer)
+      throw Error(
+        errors.join(" · ") || "Episodio no disponible en este proveedor",
+      );
+    const cached = playable.get(offer.url);
+    let rows: Variant[] = [];
+    if (op === "stream" && cached && cached.until > Date.now())
+      rows = cached.rows;
+    else {
+      if (jk) rows = await jkVariants(offer.url, mode);
+      else if (offer.provider === "AnimeAV1") rows = await avStreams(offer.url);
+      else if (mode === "stream")
+        rows = [
+          { server: offer.provider, url: offer.url, kind: "mp4", quality: 0 },
+        ];
+      if (mode === "stream") {
+        rows = await expand(rows);
+        if (rows.length && op === "variants")
+          playable.set(offer.url, { rows, until: Date.now() + 45000 });
+      }
+    }
+    if (op === "stream") playable.delete(offer.url);
+    if (!rows.length)
+      throw Error(
+        mode === "stream"
+          ? "No se publicó un vídeo MP4 o HLS compatible"
+          : "Sin descargas autorizadas compatibles",
+      );
+    if (op === "variants")
+      return {
+        rows: rows.map(({ server, quality, kind }) => ({
+          server,
+          quality,
+          kind,
+        })),
+      };
+    const requested = z
+      .string()
+      .max(80)
+      .parse(b.server || "");
+    const quality = z
+      .int()
+      .min(0)
+      .max(16000)
+      .parse(b.quality ?? 0);
+    const v =
+      rows
+        .filter((x) => !b.kind || x.kind === b.kind)
+        .find(
+          (x) =>
+            (!requested || x.server === requested) && x.quality === quality,
+        ) || pick(rows, requested, quality);
+    return session(k, v);
+  }
+  if (op === "inspect") {
+    await hydrate(number.parse(b.id));
+    return { ok: true };
+  }
+  if (op === "offers") {
+    const r = await availability(number.parse(b.id));
+    return {
+      ...r,
+      offers: Object.fromEntries(
+        Object.entries(r.offers).map(([k, { provider, thumbnail }]) => [
+          k,
+          { provider, thumbnail },
+        ]),
+      ),
+    };
+  }
+  if (op === "search")
+    return (await search(z.string().trim().min(1).max(150).parse(b.q))).map(
+      (a) => a.id,
+    );
+  if (op === "config") {
+    const limit = z.int().min(1).max(6).parse(b.limit);
+    config.root = await directory(z.string().max(500).parse(b.root));
+    config.limit = limit;
+    save("config", config);
+  } else if (op === "scan") {
+    if (!scanning) void scan(await directory(config.root));
+  } else if (op === "profile") {
+    if (b.name) {
+      const n = name.parse(b.name);
+      if (profiles.some((x) => x.name === n)) throw Error("Perfil existente");
+      active = profiles.push(fresh(n)) - 1;
+    } else
+      active = z
+        .int()
+        .min(0)
+        .max(profiles.length - 1)
+        .parse(b.index);
+    save("profiles", profiles);
+    save("active", active);
+  } else if (op === "import") {
+    const list = restored(b.input);
+    profiles[active] = merge(
+      p,
+      b.input,
+      z.enum(["latest", "keep", "replace"]).parse(b.mode),
+    );
+    for (const a of list) items[a.id] ??= a;
+    migrate();
+    save("items", items);
+    save("profiles", profiles);
+    void (async () => {
+      for (const a of list) await art(a);
+    })();
+  } else if (op === "flags") {
+    p.flags[number.parse(b.id)] = flag.parse({
+      ...(b.value as object),
+      at: Date.now(),
+    });
+    save("profiles", profiles);
+  } else if (op === "prefs") {
+    p.prefs = prefs.parse(b);
+    save("profiles", profiles);
+  } else if (op === "watch") {
+    const keys = z
+      .array(key)
+      .min(1)
+      .max(5000)
+      .parse(b.keys)
+      .map((k) => legacy(items, k));
+    for (const k of keys) {
+      const [id, s, ep] = k.split(":").map(Number);
+      if (
+        !items[id] ||
+        !ep ||
+        s !== 1 ||
+        (!files[k] && aired(items[id], ep) === false)
+      )
+        throw Error("Episodio no emitido o inválido");
+    }
+    const value = progress.parse({ ...(b.value as object), at: Date.now() });
+    for (const k of keys)
+      p.watch[k] = {
+        ...value,
+        seconds: (p.watch[k]?.seconds || 0) + Math.min(10, value.seconds),
+      };
+    save("profiles", profiles);
+  } else if (op === "queue" || op === "auto") {
+    const id = number.parse(b.id),
+      a = items[id];
+    if (!a) throw Error("Ficha inexistente");
+    const season = numbering(a).season;
+    const pending: { k: string; s: Source; page?: string; sha1?: string }[] =
+      [];
+    if (op === "auto") {
+      const { offers, errors } =
+        b.provider === "JKAnime"
+          ? await jkCatalog(items, id)
+          : await availability(id);
+      const requested = b.key ? key.parse(b.key) : undefined;
+      for (const [k, o] of Object.entries(offers)) {
+        if (requested && requested !== k) continue;
+        pending.push({
+          k,
+          s: source.parse({ ...o, episode: +k.split(":")[2] }),
+          sha1: o.sha1,
+          page: ["AnimeAV1", "JKAnime"].includes(o.provider)
+            ? o.url
+            : undefined,
+        });
+      }
+      if (!pending.length)
+        throw Error(
+          errors.join(" · ") || "Sin descargas publicadas para esta selección",
+        );
+    } else {
+      const { rows, provider, quality } = z
+        .object({
+          rows: z.array(source).min(1).max(5000),
+          provider: z.string().max(40),
+          quality: z.int().nonnegative(),
+        })
+        .parse(b);
+      if (season !== b.season)
+        throw Error("La temporada no corresponde a la ficha");
+      for (const ep of new Set(rows.map((r) => r.episode))) {
+        const s = select(
+          rows.filter((r) => r.episode === ep),
+          quality,
+          provider,
+        );
+        const k = atEpisode(items, a, season, ep);
+        if (!k)
+          throw Error("Episodio fuera de la temporada o numeración ambigua");
+        if (s) pending.push({ s, k });
+      }
+    }
+    const server = z
+      .string()
+      .max(80)
+      .parse(b.server || "");
+    const requestedQuality = z
+      .int()
+      .min(0)
+      .max(16000)
+      .parse(b.quality ?? 0);
+    let added = 0;
+    for (const { s, k, page, sha1 } of pending) {
+      const [media, , ep] = k.split(":").map(Number),
+        unit = items[media];
+      if (!unit || aired(unit, ep) === false) continue;
+      const title =
+        unit.title.romaji
+          .replace(/[^\p{L}\d -]/gu, "")
+          .trim()
+          .slice(0, 55) || "Anime";
+      if (
+        !s ||
+        workers.has(k) ||
+        (files[k] && fs.existsSync(files[k])) ||
+        jobs.some(
+          (j) => j.key === k && !["Cancelada", "Completa"].includes(j.state),
+        )
+      )
+        continue;
+      const i = jobs.findIndex((j) => j.key === k);
+      if (i >= 0) jobs.splice(i, 1);
+      const ext = new URL(s.url).pathname.match(video)?.[0] || ".mp4";
+      const dest = path.join(
+        config.root,
+        title + " [AL" + media + "]",
+        "Temporada " + season,
+        "S" + season + "E" + ep + ext,
+      );
+      jobs.push({
+        ...s,
+        server,
+        requestedQuality,
+        episode: ep,
+        page,
+        sha1,
+        key: k,
+        path: dest,
+        partial: dest + "." + crypto.randomUUID() + ".part",
+        state: "En cola",
+        rate: 0,
+        total: 0,
+        bytes: 0,
+        error: "",
+        tries: 0,
+      });
+      added++;
+    }
+    commit();
+    if (!added) throw Error("Duplicado o proveedor sin episodios disponibles");
+  } else if (op === "task") {
+    const j = jobs.find((x) => x.key === key.parse(b.key));
+    if (!j || j.state === "Completa") throw Error("Tarea no disponible");
+    const action = z.enum(["Pausada", "Cancelada", "En cola"]).parse(b.action);
+    if (action === "En cola" && workers.has(j.key))
+      throw Error("Espera a que se detenga");
+    j.state = action;
+    j.tries = 0;
+    workers.get(j.key)?.abort();
+    commit();
+    if (
+      action === "Cancelada" &&
+      inside(config.root, j.path) &&
+      (await f.realpath(path.dirname(j.path)).catch(() => "")) ===
+        path.dirname(j.path)
+    )
+      await f.unlink(j.partial).catch(() => {});
+  } else if (op === "mpv" || op === "tracks") {
+    const k = key.parse(b.key),
+      file =
+        op === "mpv" && b.stream && !(files[k] && fs.existsSync(files[k]))
+          ? "http://127.0.0.1:" + port + mpvPath(k, z.string().parse(b.stream))
+          : await local(k);
+    if (op === "tracks")
+      return JSON.parse(
+        (
+          await run("ffprobe", [
+            "-v",
+            "error",
+            ...safe,
+            "-show_streams",
+            "-of",
+            "json",
+            file,
+          ])
+        ).stdout,
+      ).streams;
+    const args = [
+      "--no-config",
+      "--load-scripts=no",
+      "--ytdl=no",
+      ...(file.startsWith("http:")
+        ? [
+            "--demuxer=lavf",
+            "--demuxer-lavf-format=" +
+              (file.endsWith(".m3u8")
+                ? "hls"
+                : file.endsWith(".webm")
+                  ? "matroska"
+                  : "mov"),
+          ]
+        : []),
+      "--term-status-msg=MEGU:${=time-pos}:${=duration}",
+      ...(process.env.MEGU_TEST === "1"
+        ? ["--vo=null", "--ao=null", "--frames=30"]
+        : []),
+      "--alang=" + p.prefs.audio,
+      "--slang=" + p.prefs.sub,
+      "--start=" + (p.watch[k]?.seen ? 0 : p.watch[k]?.pos || 0),
+      "--speed=" + p.prefs.speed,
+      "--",
+      file,
+    ];
+    const child = spawn("mpv", args, { stdio: ["ignore", "pipe", "ignore"] });
+    let last = Date.now(),
+      saved = last,
+      position = -1,
+      duration = 0,
+      seconds = p.watch[k]?.seconds || 0;
+    function update() {
+      if (position < 0) return;
+      p.watch[k] = {
+        pos: position,
+        seen: duration > 0 && duration - position < 1,
+        at: Date.now(),
+        seconds,
+      };
+      saved = Date.now();
+      save("profiles", profiles);
+    }
+    child.stdout.on("data", (chunk) => {
+      for (const match of String(chunk).matchAll(/MEGU:([\d.]+):([\d.]+)/g)) {
+        const now = Date.now();
+        if (position !== Number(match[1]))
+          seconds += Math.min(1, (now - last) / 1000);
+        last = now;
+        position = Number(match[1]);
+        duration = Number(match[2]);
+        if (now - saved > 4000) update();
+      }
+    });
+    child.once("close", update);
+    await new Promise((ok, no) => {
+      const timer = setTimeout(() => {
+        child.kill();
+        no(Error("MPV no inició la reproducción"));
+      }, 20000);
+      const done = () => {
+        clearTimeout(timer);
+        ok(true);
+      };
+      child.once("error", (e) => {
+        clearTimeout(timer);
+        no(e);
+      });
+      child.once("close", () => {
+        clearTimeout(timer);
+        no(Error("MPV no pudo abrir el vídeo"));
+      });
+      child.stdout.on("data", () => {
+        if (position >= 0) done();
+      });
+    });
+  } else throw Error("Acción desconocida");
+  return { ok: true };
+});
+await app.listen({ host: "127.0.0.1", port });
+console.log("Megu http://127.0.0.1:" + port);

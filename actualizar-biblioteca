@@ -1,0 +1,42 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$(realpath "$0")")"
+export PATH="/usr/local/bin:$PATH"
+./megu --server
+exec node --input-type=module <<'JS'
+import {setTimeout as wait} from 'node:timers/promises'
+const base='http://127.0.0.1:4317/'
+async function call(route,options){
+  const response=await fetch(base+route,{...options,signal:AbortSignal.timeout(30000)})
+  const result=await response.json()
+  if(!response.ok)throw Error(result.error||response.statusText)
+  return result
+}
+async function finish(){
+  let state=await call('state')
+  while(state.scanning){
+    await wait(1000)
+    state=await call('state')
+  }
+  return state
+}
+try{
+  const before=await finish()
+  console.log('Actualizando',before.config.root)
+  await call('scan',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+  const after=await finish()
+  console.log(after.report)
+  const counts=new Map()
+  for(const key of after.files){
+    const id=key.split(':')[0]
+    counts.set(id,(counts.get(id)||0)+1)
+  }
+  for(const [id,n] of counts)console.log('•',after.items[id]?.title.romaji||id,'·',n)
+  const known=new Set(before.files)
+  console.log('Episodios añadidos',after.files.filter(k=>!known.has(k)).length)
+  if(!/^\d+ episodios identificados$/.test(after.report))process.exitCode=1
+}catch(e){
+  console.error('No se pudo actualizar la biblioteca.',e.message)
+  process.exitCode=1
+}
+JS

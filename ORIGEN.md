@@ -1,0 +1,24 @@
+# Investigación y atribución
+
+Revisión del 16 de diciembre de 2026. El proyecto independiente Megu se distribuye bajo GNU GPL v3, incluida en LICENSE. La función select de model.ts adapta select_quality de los siguientes proyectos, con atribución a sus respectivos autores y colaboradores.
+
+- [ani-cli](https://github.com/pystardust/ani-cli), de pystardust y colaboradores. No apareció un checkout independiente en la búsqueda en /home. Se consultaron ani-cli 5.2.4 y LICENSE del repositorio público. El script POSIX concentra menús fzf/rofi, resolución Miruro, selección de calidad, historial en texto y ejecución de reproductores. Usa curl, sed, grep y herramientas de descarga y reproducción. Los datos del proveedor dependen de su estructura web y de la disponibilidad de sus servidores.
+- [ani-cli-mx](https://github.com/Gildedboy/ani-cli-mx), de Gildedboy y colaboradores. Se leyó el checkout local en /home/ales/anim/ani-cli-mx. El lanzador configura nombres y delega en ani-cli-mx-core. Para anime prioriza AnimeAV1, JKAnime, AniDB y AnimeX. PelisPlusHD se reserva para otros contenidos. Hay caché de páginas, control de HTTP 429 y selección según reproductor. La resolución de mirrors, HLS, pistas y comprobaciones con MPV añade dependencias como Python, FFmpeg y curl. Un cambio de HTML, un enlace caducado o permisos del servidor pueden impedir la reproducción.
+
+Megu conserva la elección explícita y el retorno a la mejor calidad disponible, añade preferencias de idioma y evita ejecutar los scripts. La interfaz React es una aplicación de una sola página compilada con Vite y CSS propio. Fastify sirve los archivos y los endpoints locales. SQLite de Node 24 guarda los estados. Las descargas se procesan mediante streams y FFmpeg en un proceso separado. AniList proporciona fichas e imágenes para uso local. Esos materiales pertenecen a sus titulares y no se incluyen en la licencia del código.
+
+## Segunda auditoría funcional
+
+La primera implementación solo adaptaba select_quality y el retorno a la mejor calidad. La cola HTTP nueva exigía enlaces proporcionados por el usuario. No incluía un buscador de proveedores, vinculación de episodios ni resolución automática.
+
+En esta revisión providers.ts adapta search_animeav1, episodes_list_animeav1, pick_animeav1_language y el análisis de downloads de resolve_animeav1_episode del checkout de Gildedboy y colaboradores, bajo GPLv3. model.ts y series.ts interpretan playback_media_title de ani-cli-mx. No se ejecuta el shell. No se portaron los reproductores incrustados, la resolución de mirrors de terceros, los flujos con espera o captcha, JKAnime, AnimeX, AniDB ni el descargador HLS. Se conserva el motor HTTP con verificación FFmpeg. Para archivos públicos de MEGA se utiliza la dependencia megajs.
+
+Las claves históricas tienen tres segmentos. Para una entrega confirmada son el ID de AniList, el espacio local fijo 1 y el ordinal de episodio en esa entrega. El número de temporada que ve el usuario no forma parte de esa identidad. Se migran claves antiguas de temporada si existe correspondencia inequívoca. Una película o una OVA puede conectar la cronología sin ocupar el lugar de una temporada. El selector exige relaciones PREQUEL/SEQUEL y un título de serie compatible. Si el proveedor reúne partes, la unión exige que los recuentos coincidan y la lista sea continua. Fate UBW usa el orden [oficial de los episodios 00 a 25](https://www.fate-sn.com/ubw/sp/story/).
+
+Las fichas de archivo se vinculan a [Katsudou Shashin](https://archive.org/details/katsudo-shashin-1907), [Kumo to Tulip](https://archive.org/details/kumo-to-tulip-eng-sub-redvilla-version) y la restauración de cuatro minutos de Namakura Gatana en Wikimedia Commons. Se comprueba la marca de dominio público en el catálogo. La identificación de la aplicación sigue la [política de agentes de Wikimedia](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy/en).
+
+## JKAnime y streaming
+
+La integración posterior en jkanime.ts adapta search_jkanime, jkanime_request, jkanime_catalog_open, jkanime_catalog_page, jkanime_internal_player_name, extract_jkanime_internal_source, extract_jkanime_links y resolve_jkanime_episode de [ani-cli-mx](https://github.com/Gildedboy/ani-cli-mx) de Gildedboy y colaboradores, bajo la GPLv3 incluida en LICENSE. Conserva la caché de cinco minutos, la paginación y la espera mínima de 65 segundos tras un HTTP 429. El catálogo usa coincidencia unívoca de títulos y valida la numeración frente a AniList. Los servidores de reproducción y los de descarga se resuelven por separado.
+
+El reproductor integrado usa [hls.js](https://github.com/video-dev/hls.js) bajo licencia Apache-2.0 para navegadores compatibles con Media Source Extensions. La licencia de la dependencia instalada está en node_modules/hls.js/LICENSE. Se mantiene MPV como alternativa local. El servidor solo abre destinos públicos del proveedor mediante rutas de sesión con caducidad.
