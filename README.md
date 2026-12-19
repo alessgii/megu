@@ -44,3 +44,11 @@ Perfil → Exportar JSON conserva progreso y metadatos asociados. Tras reinstala
 Para repetir la auditoría en vivo ejecuta `node audit.ts` tras compilar. Utiliza SQLite y almacenamiento aislados, descarga el corto de dominio público Katsudou Shashin y verifica el catálogo de cuatro franquicias. En MEGA comprueba atributos sin transferir el vídeo. Las pruebas dependen de la disponibilidad y de los catálogos observados en diciembre de 2026.
 
 El recorrido de `streaming.test.ts`, incluido en `npm test`, usa un catálogo JKAnime de prueba en un proceso aislado. Sirve vídeo creado con FFmpeg por HTTP, reproduce MP4 y HLS en Chromium y MPV, comprueba el manejo de HTTP 403 y verifica los archivos de una temporada tras reiniciar el servidor. La auditoría en vivo de Internet Archive comprueba también el streaming antes de descargar.
+
+## Control remoto experimental
+
+En la computadora conectada a la TV, inicia MEGU con `MEGU_REMOTE_HOST=192.168.0.130 npm start`, usando la IP local de esa computadora. Para el lanzador habitual, escribe esa IP en `data/remote-host` y reinicia MEGU. El control remoto usa el puerto 8080 por defecto y MEGU conserva su dirección local habitual.
+
+Abre MEGU en la TV y pulsa **Control remoto** para ver la dirección. Desde el celular, abre esa dirección y elige una serie y un capítulo. Cualquier dispositivo que pueda acceder al puerto 8080 puede enviar órdenes. La prueba sirve por HTTP y controla episodios descargados en el reproductor web.
+
+**Explorar** busca títulos en AniList y conserva las coincidencias de la biblioteca local si la consulta falla. Los resultados en línea requieren una fuente compatible al reproducir. En el reproductor, **Siguiente** toma el primer capítulo de la cola y la pantalla también avanza al terminar un vídeo. La cola se comparte entre los mandos conectados y se conserva mientras MEGU está en ejecución.

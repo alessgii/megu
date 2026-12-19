@@ -547,3 +547,26 @@ aside input {
 body:has(aside) {
   overflow: hidden;
 }
+
+.player-fit-screen video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.player-fit-screen > .row {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  background: #101015d9;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.player-fit-screen:hover > .row,
+.player-fit-screen:focus-within > .row {
+  opacity: 1;
+}
+@media (hover: none) {
+  .player-fit-screen > .row {
+    opacity: 1;
+  }
+}

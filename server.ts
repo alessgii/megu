@@ -1,7 +1,10 @@
+import { remote } from "./remote.ts";
 import { gateway, mpvPath, session, expand } from "./streaming.ts";
 import { jkCatalog, jkVariants, pick, type Variant } from "./jkanime.ts";
 import { avStreams } from "./providers.ts";
 import {
+  display,
+  episodes,
   relinkCli,
   episodeMeta,
   atEpisode,
@@ -43,6 +46,32 @@ import {
   type Profile,
 } from "./model.ts";
 import { transfer, type Job } from "./download.ts";
+const port = Number(process.env.PORT || 4317);
+const localUrl = "http://127.0.0.1:" + port;
+async function existingMegu() {
+  try {
+    const response = await fetch(localUrl + "/state", {
+      redirect: "error",
+      signal: AbortSignal.timeout(1500),
+    });
+    if (!response.ok) return false;
+    const state = await response.json();
+    return (
+      Array.isArray(state?.profiles) &&
+      Array.isArray(state?.files) &&
+      typeof state?.config?.root === "string" &&
+      typeof state?.items === "object"
+    );
+  } catch {
+    return false;
+  }
+}
+function alreadyRunning() {
+  console.log("MEGU ya está en ejecución en " + localUrl);
+  process.exit(0);
+}
+if (await existingMegu()) alreadyRunning();
+
 const run = promisify(execFile);
 const db = new DatabaseSync(data + "/megu.sqlite");
 db.exec(
@@ -408,7 +437,6 @@ async function scan(root: string) {
   }
 }
 const app = Fastify({ bodyLimit: 8e6 });
-const port = Number(process.env.PORT || 4317);
 app.addHook("onRequest", async (req, res) => {
   if (
     req.headers.host !== "127.0.0.1:" + port ||
@@ -951,5 +979,55 @@ app.post("/:op", async (req) => {
   } else throw Error("Acción desconocida");
   return { ok: true };
 });
-await app.listen({ host: "127.0.0.1", port });
-console.log("Megu http://127.0.0.1:" + port);
+const remoteConfig = path.join(data, "remote-host");
+if (!process.env.MEGU_REMOTE_HOST && fs.existsSync(remoteConfig))
+  process.env.MEGU_REMOTE_HOST = fs.readFileSync(remoteConfig, "utf8").trim();
+function remoteEpisode(k: string) {
+  const anime = items[+k.split(":")[0]];
+  if (!anime) return;
+  const local = !!files[k] && fs.existsSync(files[k]);
+  const [, season, ep] = k.split(":").map(Number);
+  if (!local && (season !== 1 || ep < 1 || aired(anime, ep) !== true)) return;
+  return {
+    key: k,
+    title: anime.title.romaji,
+    episode: display(items, k),
+    local,
+  };
+}
+const listenRemote = remote(
+  app,
+  () =>
+    Object.keys(files)
+      .sort((a, b) => a.localeCompare(b, "es", { numeric: true }))
+      .flatMap((k) => {
+        const row = remoteEpisode(k);
+        return row?.local ? [row] : [];
+      }),
+  async (query) => {
+    const results = await search(query);
+    return results.slice(0, 15).flatMap((anime) =>
+      episodes(items, anime, Object.keys(files))
+        .filter((k) => k.startsWith(anime.id + ":"))
+        .flatMap((k) => {
+          const row = remoteEpisode(k);
+          return row ? [row] : [];
+        }),
+    );
+  },
+  remoteEpisode,
+  path.join(data, "art"),
+);
+try {
+  await app.listen({ host: "127.0.0.1", port });
+} catch (error) {
+  if ((error as NodeJS.ErrnoException).code !== "EADDRINUSE") throw error;
+  if (await existingMegu()) alreadyRunning();
+  console.error(
+    "El puerto " + port + " está ocupado. Libéralo o elige otro con PORT.",
+  );
+  process.exit(1);
+}
+
+await listenRemote?.();
+console.log("Megu " + localUrl);

@@ -284,6 +284,80 @@ function Variants({
   );
 }
 function App() {
+  const remotePlaying = useRef("");
+  const [remoteDisplay, setRemoteDisplay] = useState(false);
+  const [pairing, setPairing] = useState<{ urls: string[] }>();
+  useEffect(() => {
+    let busy = false;
+    const timer = setInterval(async () => {
+      if (busy || document.hidden) return;
+      busy = true;
+      try {
+        const response = await fetch("/remote-poll", { cache: "no-store" });
+        if (!response.ok) return;
+        const video = document.querySelector<HTMLVideoElement>(".player video");
+        void api("remote-screen", {
+          video: video
+            ? {
+                key: video.dataset.episode,
+                pos: video.currentTime,
+                duration: Number.isFinite(video.duration) ? video.duration : 0,
+                paused: video.paused,
+                volume: video.volume,
+              }
+            : null,
+        }).catch(() => {});
+        for (const order of await response.json()) {
+          if (order.action === "play") {
+            if (remotePlaying.current === order.key) continue;
+            remotePlaying.current = order.key;
+            try {
+              const local = await fetch("/play/" + order.key, {
+                method: "HEAD",
+              });
+              if (local.ok) {
+                connect(undefined);
+              } else {
+                let source;
+                for (const provider of ["JKAnime", "AnimeAV1"]) {
+                  try {
+                    source = {
+                      ...(await api("stream", { key: order.key, provider })),
+                      provider,
+                    };
+                    break;
+                  } catch {}
+                }
+                if (!source)
+                  throw Error("No hay una fuente compatible para el capítulo");
+                connect(source.local ? undefined : source);
+              }
+              setRemoteDisplay(true);
+              setPlaying(order.key);
+            } catch (error) {
+              msg(String(error));
+            } finally {
+              remotePlaying.current = "";
+            }
+          } else if (order.action === "close") {
+            setPlaying("");
+            if (document.fullscreenElement)
+              void document.exitFullscreen().catch(() => {});
+          } else {
+            window.dispatchEvent(
+              new CustomEvent("megu-remote", { detail: order }),
+            );
+          }
+        }
+      } catch {
+        // The remote service may be disabled or restarting.
+      } finally {
+        busy = false;
+      }
+    }, 750);
+    return () => clearInterval(timer);
+  }, []);
+
   const [d, set] = useState<State>(),
     [page, nav] = useState("Inicio"),
     [id, detail] = useState(0),
@@ -444,6 +518,9 @@ function App() {
         )
       : primary;
   function play(k: string) {
+    if (!k && document.fullscreenElement)
+      void document.exitFullscreen().catch(() => {});
+    setRemoteDisplay(false);
     connect(undefined);
     setPlaying(k);
   }
@@ -581,6 +658,19 @@ function App() {
   return (
     <>
       <header>
+        <button
+          aria-label="Control remoto"
+          title="Control remoto"
+          onClick={async () => {
+            try {
+              setPairing(await api("remote-info", {}));
+            } catch {
+              msg("Activa el servicio de control remoto en el mini PC");
+            }
+          }}
+        >
+          <MonitorPlay />
+        </button>
         <button className="brand" onClick={() => go("Inicio")}>
           <svg width="39" height="34" viewBox="0 0 40 34">
             <path
@@ -1144,8 +1234,20 @@ function App() {
           }}
         />
       )}
+      {pairing && (
+        <aside>
+          <article>
+            <h2>Control remoto</h2>
+            {pairing.urls.map((url) => (
+              <p key={url}>{url}</p>
+            ))}
+            <button onClick={() => setPairing(undefined)}>Listo</button>
+          </article>
+        </aside>
+      )}
       {playing && (
         <Player
+          remoteDisplay={remoteDisplay}
           k={playing}
           key={playing}
           online={online}
@@ -1416,6 +1518,7 @@ type Track = {
   tags?: { language: string; title: string };
 };
 function Player({
+  remoteDisplay,
   k,
   online,
   advance,
@@ -1425,6 +1528,7 @@ function Player({
   play,
   msg,
 }: Props & {
+  remoteDisplay: boolean;
   online?: Online;
   advance: (k: string) => void;
   canStream: (k: string) => boolean;
@@ -1432,6 +1536,18 @@ function Player({
   d: State;
   play: (s: string) => void;
 }) {
+  const [fitScreen, setFitScreen] = useState(remoteDisplay);
+  function fullscreen() {
+    setFitScreen(true);
+    if (
+      !document.fullscreenElement &&
+      document.documentElement.requestFullscreen
+    )
+      void document.documentElement.requestFullscreen().catch(() => {});
+  }
+  useEffect(() => {
+    if (remoteDisplay) fullscreen();
+  }, [remoteDisplay]);
   const ref = useRef<HTMLVideoElement>(null),
     p = d.p.prefs,
     [tracks, set] = useState<Track[]>([]),
@@ -1489,14 +1605,47 @@ function Player({
     v.onpause = save;
     v.onended = () => {
       save();
-      if (p.auto && (d.files.includes(next) || canStream(next))) advance(next);
+      void (async () => {
+        const queued = await api("remote-ended", {}).catch(() => ({
+          handled: false,
+        }));
+        if (
+          !queued.handled &&
+          v.isConnected &&
+          p.auto &&
+          (d.files.includes(next) || canStream(next))
+        )
+          advance(next);
+      })();
     };
+    function remoteControl(event: Event) {
+      const { action, value } = (
+        event as CustomEvent<{ action: string; value: number }>
+      ).detail;
+      if (action === "fullscreen") fullscreen();
+      if (action === "seek" && Number.isFinite(v.duration))
+        v.currentTime = v.duration * value;
+      if (action === "volume") v.volume = value;
+      if (action === "toggle") {
+        if (v.paused) void v.play().catch(() => fail(true));
+        else v.pause();
+      }
+      if (action === "back") v.currentTime = Math.max(0, v.currentTime - 10);
+      if (action === "forward" && Number.isFinite(v.duration))
+        v.currentTime = Math.min(v.duration, v.currentTime + 10);
+      if (action === "up") v.volume = Math.min(1, v.volume + 0.1);
+      if (action === "down") v.volume = Math.max(0, v.volume - 0.1);
+      if (action === "next" && (d.files.includes(next) || canStream(next)))
+        advance(next);
+    }
+    window.addEventListener("megu-remote", remoteControl);
     window.addEventListener("keydown", key);
     window.addEventListener("pagehide", save);
     return () => {
       save();
       clearInterval(timer);
       clearInterval(clock);
+      window.removeEventListener("megu-remote", remoteControl);
       window.removeEventListener("keydown", key);
       window.removeEventListener("pagehide", save);
     };
@@ -1550,13 +1699,16 @@ function Player({
   }, []);
 
   return (
-    <aside className="player">
+    <aside className={fitScreen ? "player player-fit-screen" : "player"}>
       <div className="row">
         <button onClick={() => play("")}>
           <ArrowLeft /> Volver
         </button>
         {display(d.items, k)}
         <span />
+        <button onClick={fullscreen} aria-label="Pantalla completa">
+          ⛶
+        </button>
         {failed && "No se pudo reproducir. Prueba con MPV."}
         <button
           onClick={async () => {
@@ -1600,6 +1752,7 @@ function Player({
         )}
       </div>
       <video
+        data-episode={k}
         ref={ref}
         controls
         autoPlay
