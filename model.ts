@@ -26,6 +26,8 @@ export const prefs = z.object({
   auto: z.boolean(),
   audio: z.string().max(12).default("jpn"),
   sub: z.string().max(12).default("spa"),
+  // Opening, ending y resúmenes: preguntar con un botón, saltarlos o dejarlos.
+  skip: z.enum(["button", "auto", "off"]).default("button"),
 });
 export const name = z.string().trim().min(1).max(40);
 export const profile = z.object({
@@ -34,6 +36,15 @@ export const profile = z.object({
   flags: z.record(z.string().regex(/^\d{1,10}$/), flag),
   watch: z.record(key, progress),
   prefs,
+  // Tiempo reproducido y capítulos terminados por día, para el resumen.
+  days: z
+    .record(
+      z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      z.object({ seconds: z.number().nonnegative(), episodes: z.int().min(0) }),
+    )
+    .default({}),
+  // Series quitadas de «Continuar viendo» hasta que se vuelvan a ver.
+  dismissed: z.record(z.string().regex(/^\d{1,10}$/), z.number()).default({}),
 });
 export type Profile = z.infer<typeof profile>;
 export function fresh(name: string): Profile {
@@ -44,6 +55,26 @@ export function fresh(name: string): Profile {
     watch: {},
     prefs: { speed: 1, auto: true },
   });
+}
+export const today = (at = Date.now()) => {
+  const d = new Date(at),
+    two = (n: number) => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate());
+};
+// Completa los perfiles guardados por versiones anteriores.
+export function upgrade(p: Profile) {
+  p.dismissed ??= {};
+  p.prefs.skip ??= "button";
+  if (!p.days) {
+    p.days = {};
+    for (const w of Object.values(p.watch)) {
+      if (!w.at || !w.seconds) continue;
+      const day = (p.days[today(w.at)] ??= { seconds: 0, episodes: 0 });
+      day.seconds += w.seconds;
+      if (w.seen) day.episodes++;
+    }
+  }
+  return p;
 }
 export function merge(
   old: Profile,
@@ -69,6 +100,14 @@ export function merge(
   for (const [k, v] of Object.entries(p.flags))
     if (!result.flags[k] || (mode === "latest" && result.flags[k].at < v.at))
       result.flags[k] = v;
+  // El mismo día en los dos perfiles es la misma actividad: no se suma.
+  for (const [k, v] of Object.entries(p.days)) {
+    const old = result.days[k];
+    result.days[k] = {
+      seconds: Math.max(old?.seconds || 0, v.seconds),
+      episodes: Math.max(old?.episodes || 0, v.episodes),
+    };
+  }
   if (mode === "latest") result.prefs = p.prefs;
   return result;
 }

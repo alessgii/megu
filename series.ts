@@ -7,6 +7,41 @@ export const norm = (s: string) =>
     .normalize("NFKC")
     .toLowerCase()
     .replace(/[^\p{L}\d]/gu, "");
+// Los catálogos escriben «Movie» en sitios distintos: «X: Y», «X Movie: Y», «X: Y Movie».
+const cinema = /\b(?:the\s+)?movie\b|\bgekijou?ban\b/gi;
+// Elige las publicaciones que se llaman igual que la ficha. Una película solo se compara sin
+// esa palabra con publicaciones que la llevan, para no confundirla con su serie.
+export function named(rows: { title: string; slug: string }[], a: Anime) {
+  const names = [
+    a.title.romaji,
+    a.title.english,
+    a.title.romaji.replace(/ Part 1(?: & 2)?$/i, ""),
+  ].filter(Boolean);
+  const pick = (list: typeof rows, clean: (t: string) => string) => {
+    const known = names.map((t) => norm(clean(t))).filter(Boolean);
+    return [
+      ...new Set(
+        list
+          .filter((r) => known.includes(norm(clean(r.title))))
+          .map((r) => r.slug),
+      ),
+    ];
+  };
+  const exact = pick(rows, (t) => t);
+  if (exact.length || a.format !== "MOVIE") return exact;
+  return pick(
+    rows.filter((r) => r.title.search(cinema) >= 0),
+    (t) => t.replace(cinema, " "),
+  );
+}
+// Si el nombre completo de una película no da resultados, se busca por el de su serie.
+export function searches(a: Anime) {
+  const { name } = numbering(a),
+    short = name.replace(cinema, " ").split(":")[0].trim();
+  return a.format === "MOVIE" && short.length > 2 && short !== name
+    ? [name, short]
+    : [name];
+}
 export const serial = (a: Anime) =>
   ["TV", "TV_SHORT", "ONA"].includes(a.format);
 export function numbering(a: Anime) {
@@ -237,4 +272,69 @@ export function relinkCli(
     changed = true;
   }
   return changed;
+}
+type Watched = Pick<Profile, "watch" | "flags" | "dismissed">;
+export function viewed(
+  p: Pick<Profile, "watch">,
+  durations: Record<string, number>,
+) {
+  const finished = (k: string) =>
+    !!p.watch[k]?.seen || complete(p.watch[k]?.pos, durations[k]);
+  const started = (k: string) =>
+    !finished(k) &&
+    p.watch[k]?.pos >= Math.min(30, (durations[k] || Infinity) * 0.05);
+  return { finished, started };
+}
+// Una entrada por serie: el capítulo a medias o el siguiente que se puede ver.
+export function resume(
+  items: Index,
+  p: Watched,
+  files: string[],
+  durations: Record<string, number>,
+  online: boolean,
+) {
+  const { finished, started } = viewed(p, durations),
+    shown = new Set<number>(),
+    local = new Set(files);
+  const watched = Object.keys(p.watch)
+    .filter((k) => p.watch[k].at)
+    .sort((x, y) => p.watch[y].at - p.watch[x].at);
+  return watched.flatMap((k) => {
+    const x = items[+k.split(":")[0]];
+    if (!x) return [];
+    const group = leader(items, x);
+    if (shown.has(group) || (!started(k) && !finished(k))) return [];
+    shown.add(group);
+    if (
+      p.dismissed[group] >= p.watch[k].at ||
+      p.flags[x.id]?.status === "Abandonado"
+    )
+      return [];
+    if (started(k)) return local.has(k) || online ? [k] : [];
+    const all = episodes(items, x, files);
+    const following = all.slice(all.indexOf(k) + 1).find((n) => !finished(n));
+    if (!following) return [];
+    const [id, , ep] = following.split(":").map(Number);
+    return local.has(following) || (online && aired(items[id], ep) === true)
+      ? [following]
+      : [];
+  });
+}
+// Lo que falta por ver de la temporada, o entera si ya se terminó.
+export function marathon(
+  items: Index,
+  a: Anime,
+  p: Pick<Profile, "watch">,
+  files: string[],
+  durations: Record<string, number>,
+  online: boolean,
+) {
+  const { finished } = viewed(p, durations),
+    local = new Set(files);
+  const ready = episodes(items, a, files).filter((k) => {
+    const [id, , ep] = k.split(":").map(Number);
+    return local.has(k) || (online && aired(items[id], ep) === true);
+  });
+  const left = ready.filter((k) => !finished(k));
+  return left.length ? left : ready;
 }

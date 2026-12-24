@@ -33,6 +33,8 @@ const anime = z.object({
   bannerImage: image,
   coverImage: z.object({ extraLarge: image }),
   averageScore: integer,
+  duration: z.number().nullish(),
+  seasonYear: z.number().nullish(),
   format: text,
   relations: z.object({
     edges: z.array(
