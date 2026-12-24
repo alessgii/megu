@@ -86,6 +86,7 @@ export function Variants({
                         ? "Automática"
                         : "Original"}{" "}
                     · {r.kind.toUpperCase()}
+                    {r.external ? " · solo MPV" : ""}
                   </option>
                 ))}
               </select>

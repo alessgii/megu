@@ -1,8 +1,22 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Check, Ellipsis, Play } from "lucide-react";
 
-export type Action = { label: string; run: () => unknown; disabled?: boolean };
-export function Menu({ label, actions }: { label: string; actions: Action[] }) {
+export type Action = {
+  label: string;
+  run?: () => unknown;
+  disabled?: boolean;
+  // En una lista de opciones, la elegida.
+  checked?: boolean;
+};
+export function Menu({
+  label,
+  actions,
+  icon,
+}: {
+  label: string;
+  actions: Action[];
+  icon?: React.ReactNode;
+}) {
   const [open, set] = useState(false),
     ref = useRef<HTMLDivElement>(null),
     toggle = useRef<HTMLButtonElement>(null);
@@ -47,29 +61,36 @@ export function Menu({ label, actions }: { label: string; actions: Action[] }) {
         ref={toggle}
         className="more"
         aria-label={label}
-        title="Más opciones"
+        title={label}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => set(!open)}
       >
-        <Ellipsis />
+        {icon || <Ellipsis />}
       </button>
       {open && (
         <div role="menu" aria-label={label}>
-          {actions.map((a) => (
-            <button
-              role="menuitem"
-              key={a.label}
-              disabled={a.disabled}
-              onClick={() => {
-                set(false);
-                toggle.current?.focus();
-                a.run();
-              }}
-            >
-              {a.label}
-            </button>
-          ))}
+          {actions.map((a, i) =>
+            // Sin acción es el título de un grupo.
+            !a.run ? (
+              <small key={i}>{a.label}</small>
+            ) : (
+              <button
+                role="menuitem"
+                key={i}
+                aria-current={a.checked || undefined}
+                disabled={a.disabled}
+                onClick={() => {
+                  set(false);
+                  toggle.current?.focus();
+                  a.run!();
+                }}
+              >
+                {a.label}
+                {a.checked && <Check />}
+              </button>
+            ),
+          )}
         </div>
       )}
     </div>
