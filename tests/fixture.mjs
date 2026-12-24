@@ -1,5 +1,5 @@
 // AniList y MEGA simulados. Lo cargan los servidores aislados de las pruebas con --import.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { File } from "megajs";
 if (process.env.MEGU_TEST !== "1") throw Error("Fixture aislada");
 const list = JSON.parse(readFileSync("data/discover.json", "utf8")).map(
@@ -16,13 +16,48 @@ File.prototype.loadAttributes = async function () {
 };
 globalThis.fetch = async (input, init = {}) => {
   const url = String(input);
+  // Las pruebas cortan internet creando este archivo.
+  if (existsSync(process.env.MEGU_DATA + "/offline"))
+    throw Object.assign(new TypeError("fetch failed"), {
+      cause: { code: "ENOTFOUND" },
+    });
+  if (init.method === "HEAD") return new Response("");
+  if (url.startsWith("https://api.aniskip.com/")) {
+    const [, mal, ep] = url.match(/skip-times\/(\d+)\/(\d+)/);
+    if (mal !== "20" || Number(ep) > 2)
+      return Response.json({ found: false, results: [] }, { status: 404 });
+    const at = (skipType, startTime, endTime) => ({
+      skipType,
+      interval: { startTime, endTime },
+      episodeLength: 100,
+    });
+    return Response.json({
+      found: true,
+      results: [at("op", 3, 20), at("ed", 80, 99)],
+    });
+  }
   if (url.startsWith("https://graphql.anilist.co")) {
+    if (!init.body) return new Response("");
     const { query, variables } = JSON.parse(init.body),
       { ids, q } = variables,
       field = query.includes("idMal_in") ? "idMal" : "id";
     const airing = list.map((a) => ({ ...a, status: "RELEASING" }));
-    if (query.includes("seasonYear"))
+    if (query.includes("$season:"))
       return Response.json({ data: { Page: { media: airing.slice(0, 4) } } });
+    if (query.includes("$genres") || !(ids || "q" in variables))
+      if (!query.includes("airingSchedules"))
+        return Response.json({
+          data: {
+            Page: {
+              pageInfo: { hasNextPage: false },
+              media: list
+                .filter((a) =>
+                  (variables.genres || []).every((g) => a.genres.includes(g)),
+                )
+                .map((a) => ({ ...a, id: a.id + 5e6 })),
+            },
+          },
+        });
     if (query.includes("airingSchedules"))
       return Response.json({
         data: {

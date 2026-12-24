@@ -34,13 +34,23 @@ globalThis.fetch = async (input, init) => {
   }
   if (/^\/opm\/\d+\/$/.test(p)) {
     const n = Number(p.split("/")[2]);
-    return new Response(`video[0] = '<iframe src="/jkplayer/um?e=${n}"></iframe>'
+    // El segundo capítulo tiene un servidor disfrazado de imagen, otro roto y uno bueno.
+    return new Response(`${n === 2 ? `video[2] = '<iframe src="/jkplayer/jk?e=2"></iframe>'` : ""}
+video[0] = '<iframe src="/jkplayer/um?e=${n}"></iframe>'
 video[1] = '<iframe src="/jkplayer/umv?e=${n}"></iframe>'
 <a href="${cdn}/dl-${n}.mp4">Descargar 180p</a>`);
   }
   if (p === "/jkplayer/um")
     return new Response(
       `<source src='${cdn}/movie.mp4' type="video/mp4" label="180p">`,
+    );
+  if (p === "/jkplayer/jk")
+    return new Response(
+      `<source src='${cdn}/masked.m3u8' type="application/x-mpegURL">`,
+    );
+  if (p === "/jkplayer/umv" && url.searchParams.get("e") === "2")
+    return new Response(
+      `<source src='${cdn}/broken.mp4' type="video/mp4" label="720p">`,
     );
   if (p === "/jkplayer/umv")
     return new Response(

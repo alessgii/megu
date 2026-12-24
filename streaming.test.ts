@@ -59,6 +59,15 @@ test(
       tmp + "/master.m3u8",
       "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=320x180\nlist.m3u8\n",
     );
+    writeFileSync(tmp + "/broken.mp4", "esto no es un vídeo");
+    writeFileSync(
+      tmp + "/pixel.ts",
+      Buffer.from("89504e470d0a1a0a0000000d49484452", "hex"),
+    );
+    writeFileSync(
+      tmp + "/masked.m3u8",
+      "#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXTINF:2,\npixel.ts\n#EXT-X-ENDLIST\n",
+    );
     const paths: string[] = [];
     let deny = false;
     const cdn = createServer((req, res) => {
@@ -158,8 +167,12 @@ test(
         .getByRole("button", { name: s, exact: true })
         .click();
     };
+    async function choose() {
+      await first.getByRole("button", { name: /Más opciones/ }).click();
+      await p.getByRole("menuitem", { name: "Elegir servidor" }).click();
+    }
     async function view(server: string) {
-      await first.getByText("Ver en línea").click();
+      await choose();
       await p.getByLabel("Servidor").selectOption(server);
       if (server === "Magi")
         await p.getByLabel("Calidad").selectOption({ label: "180p · HLS" });
@@ -192,7 +205,7 @@ test(
     assert.ok((await api("state")).p.watch[key].pos > pos + 1);
     console.log("MP4 y HLS decodificados. MPV avanzó desde", pos);
     deny = true;
-    await first.getByText("Ver en línea").click();
+    await choose();
     await p.getByLabel("Servidor").selectOption("Desu");
     await action("Reproducir");
     await p
@@ -206,6 +219,28 @@ test(
       /403|compatible/,
     );
     deny = false;
+    // Descarta el servidor disfrazado y, si el elegido falla, pasa solo al siguiente.
+    const { rows } = await api("variants", {
+      key: "21087:1:2",
+      provider: "JKAnime",
+      mode: "stream",
+    });
+    assert.deepEqual(
+      rows.map((r: any) => [r.server, !!r.external]),
+      [
+        ["Desu", false],
+        ["Magi", false],
+        ["Desuka", true],
+      ],
+    );
+    await p
+      .locator(".line")
+      .nth(1)
+      .getByRole("button", { name: "Ver en línea", exact: true })
+      .click();
+    await advance(0.5);
+    assert.ok(paths.includes("broken.mp4"));
+    await action("Volver");
     await first.getByRole("button", { name: /Más opciones/ }).click();
     await p.getByRole("menuitem", { name: "Descargar", exact: true }).click();
     await action("Descargar episodio");
