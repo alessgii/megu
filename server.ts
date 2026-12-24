@@ -995,7 +995,7 @@ function remoteEpisode(k: string) {
     local,
   };
 }
-const listenRemote = remote(
+const listenRemote = await remote(
   app,
   () =>
     Object.keys(files)
@@ -1029,5 +1029,5 @@ try {
   process.exit(1);
 }
 
-await listenRemote?.();
+listenRemote?.();
 console.log("Megu " + localUrl);

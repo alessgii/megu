@@ -31,14 +31,40 @@ const videoStatus = z.object({
   volume: z.number().min(0).max(1),
   paused: z.boolean(),
 });
-export function remote(
+// Sin máquinas virtuales, contenedores ni VPN: el celular no llega por ahí.
+const virtual =
+  /^(virbr|docker|podman|br-|veth|vmnet|vboxnet|tailscale|tun|tap|wg|zt)/;
+const current = () =>
+  Object.entries(networkInterfaces())
+    .filter(([name]) => !virtual.test(name))
+    .flatMap(([, list]) => list || [])
+    .filter((a) => a.family === "IPv4" && !a.internal)
+    .map((a) => a.address);
+// La dirección escrita tiene preferencia. Si ya no existe se usa la de la red local actual.
+export function chooseHost(host: string, addresses: string[]) {
+  if (host === "0.0.0.0" || host.startsWith("127.") || addresses.includes(host))
+    return host;
+  return addresses.find((a) =>
+    /^(192\.168|10|172\.(1[6-9]|2\d|3[01]))\./.test(a),
+  );
+}
+export async function remote(
   app: FastifyInstance,
   library: () => Episode[],
   explore: (query: string) => Promise<Episode[]>,
   identify: (key: string) => Episode | undefined,
   artDirectory: string,
 ) {
-  if (!process.env.MEGU_REMOTE_HOST) return;
+  if (!process.env.MEGU_REMOTE_HOST) {
+    app.get("/remote-poll", async () => ({ enabled: false }));
+    app.post("/remote-ended", async () => ({ handled: false }));
+    app.post("/remote-info", async () => ({
+      urls: [],
+      error:
+        "El control remoto está desactivado. Escribe la IP de esta computadora en data/remote-host y reinicia MEGU.",
+    }));
+    return;
+  }
   const host = process.env.MEGU_REMOTE_HOST;
   const port = z.coerce
     .number()
@@ -46,28 +72,41 @@ export function remote(
     .min(1024)
     .max(65535)
     .parse(process.env.MEGU_REMOTE_PORT || 8080);
-  const addresses = Object.values(host === "0.0.0.0" ? networkInterfaces() : {})
-    .flat()
-    .filter((a) => a && a.family === "IPv4" && !a.internal)
-    .map((a) => a!.address);
-  const urls = (host === "0.0.0.0" ? addresses : [host]).map(
-    (ip) => "http://" + ip + ":" + port,
-  );
+  let bound: string | undefined;
+  const urls = () =>
+    (host === "0.0.0.0" ? current() : bound ? [bound] : []).map(
+      (ip) => "http://" + ip + ":" + port,
+    );
   let lastScreen = 0;
   let pending: z.infer<typeof command>[] = [];
   const queue: Episode[] = [];
   let now: z.infer<typeof videoStatus> | null = null;
+  let loading: string | null = null,
+    failure = "",
+    listening = false,
+    problem = "Iniciando el control remoto…";
   function advanceQueue() {
     const episode = queue.shift();
     if (episode) pending.push({ action: "play", key: episode.key });
     return !!episode;
   }
   app.post("/remote-screen", async (req) => {
-    now = z.object({ video: videoStatus.nullable() }).parse(req.body).video;
+    const screen = z
+      .object({
+        video: videoStatus.nullable(),
+        loading: key.nullable().default(null),
+        error: z.string().max(500).default(""),
+      })
+      .parse(req.body);
+    now = screen.video;
+    loading = screen.loading;
+    failure = screen.error;
     return { ok: true };
   });
   app.post("/remote-ended", async () => ({ handled: advanceQueue() }));
-  app.post("/remote-info", async () => ({ urls }));
+  app.post("/remote-info", async () =>
+    listening ? { urls: urls() } : { urls: [], error: problem },
+  );
   app.get("/remote-poll", async (_, reply) => {
     lastScreen = Date.now();
     const batch = pending;
@@ -85,7 +124,7 @@ export function remote(
         "default-src 'none'; script-src 'self'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'",
       );
     if (
-      !urls.includes("http://" + req.headers.host) ||
+      !urls().includes("http://" + req.headers.host) ||
       (req.method === "POST" &&
         (req.headers.origin !== "http://" + req.headers.host ||
           req.headers["content-type"] !== "application/json"))
@@ -126,6 +165,8 @@ export function remote(
     return {
       connected,
       queue,
+      loading: connected && loading ? identify(loading) || null : null,
+      error: connected ? failure : "",
       video: connected && now ? { ...now, episode: identify(now.key) } : null,
     };
   });
@@ -192,13 +233,47 @@ export function remote(
     pending.push(value);
     return { ok: true };
   });
-  return async () => {
-    try {
-      await lan.listen({ host, port });
-    } catch (error) {
-      app.log.error(error);
-      console.error("Control remoto no disponible", String(error));
+  await lan.ready();
+  function report(text: string) {
+    if (text !== problem) console.error("Control remoto ·", text);
+    problem = text;
+  }
+  function listen(address: string) {
+    const failed = (error: NodeJS.ErrnoException) =>
+      report(
+        error.code === "EADDRINUSE"
+          ? "El puerto " + port + " está ocupado por otro programa."
+          : "No se pudo iniciar el control remoto (" + error.code + ").",
+      );
+    lan.server.once("error", failed);
+    lan.server.listen({ host: address, port }, () => {
+      lan.server.off("error", failed);
+      bound = address;
+      listening = true;
+      problem = "";
+    });
+  }
+  // El router puede cambiar la dirección, y la red aparecer después que MEGU.
+  function check() {
+    const address = chooseHost(host, current());
+    if (listening && address === bound) return;
+    if (listening) {
+      listening = false;
+      bound = undefined;
+      lan.server.close();
+      lan.server.closeAllConnections();
     }
+    if (address) listen(address);
+    else
+      report(
+        current().length
+          ? "Esta red no es una red local. Conéctate a un Wi-Fi o router para usar el control remoto."
+          : "Esta computadora no está conectada a ninguna red.",
+      );
+  }
+  return () => {
+    check();
+    setInterval(check, 15000).unref();
   };
 }
 
@@ -271,7 +346,7 @@ const script = `
 const playIcon = ${JSON.stringify(playIcon)};
 const pauseIcon = ${JSON.stringify(pauseIcon)};
 const get = id => document.getElementById(id);
-let page = "player", selected = null, local = [], found = [], searchVersion = 0, queueSignature = "";
+let page = "player", selected = null, local = [], found = [], searchVersion = 0, queueSignature = "", lastError = "";
 let searchTimer;
 const notice = value => { get("notice").textContent = value; };
 async function api(url, body) {
@@ -381,18 +456,20 @@ function time(seconds) {
   return Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2,"0");
 }
 async function refresh() {
-  const { connected, video, queue } = await api("/status");
+  const { connected, video, queue, loading, error } = await api("/status");
   get("connection").textContent = connected ? "Pantalla en línea" : "Pantalla desconectada";
   get("connection").dataset.on = String(connected);
-  get("now-title").textContent = video?.episode?.title || "Elige un capítulo";
-  get("now-episode").textContent = video?.episode?.episode || "";
-  get("activity").textContent = video ? (video.paused ? "En pausa" : "Reproduciendo") : "Reproductor";
+  get("now-title").textContent = loading?.title || video?.episode?.title || "Elige un capítulo";
+  get("now-episode").textContent = loading?.episode || video?.episode?.episode || "";
+  get("activity").textContent = loading ? "Buscando fuente…" : video ? (video.paused ? "En pausa" : "Reproduciendo") : "Reproductor";
+  if (error && error !== lastError) notice(error);
+  lastError = error;
   const pause = video && !video.paused;
   get("toggle").innerHTML = pause ? pauseIcon : playIcon;
   get("toggle").title = pause ? "Pausa" : "Continuar";
   get("toggle").setAttribute("aria-label", get("toggle").title);
   const cover = get("now-cover");
-  const coverId = video?.key.split(":")[0];
+  const coverId = (loading || video)?.key.split(":")[0];
   if (coverId && cover.getAttribute("src") !== "/cover/" + coverId) cover.src = "/cover/" + coverId;
   cover.hidden = !coverId;
   get("now-description").style.gridColumn = coverId ? "" : "1 / -1";
