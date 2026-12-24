@@ -3,12 +3,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { select, merge, fresh, source } from "./model.ts";
 import { identify } from "./identify.ts";
-import { mkdtempSync, copyFileSync, readFileSync, mkdirSync } from "node:fs";
+import { copyFileSync, readFileSync, mkdirSync } from "node:fs";
 import { spawn, execFileSync } from "node:child_process";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { chromium } from "playwright";
 import { setTimeout as sleep } from "node:timers/promises";
+import { temporary } from "./tests/temp.ts";
 test("temporadas", () => {
   assert.deepEqual(identify("/anime/Naruto/Season 02/S02E03.mkv"), {
     title: "Naruto",
@@ -34,7 +35,7 @@ test("migración y conflictos", () => {
   assert.throws(() => merge(p, { version: 3 }, "replace"));
 });
 test("HTTP, SQLite, FFmpeg y Chromium", async (t) => {
-  const tmp = mkdtempSync("/tmp/megu-test-"),
+  const tmp = temporary("test"),
     root = tmp + "/library";
   mkdirSync(root);
   copyFileSync("data/discover.json", tmp + "/discover.json");
@@ -200,7 +201,7 @@ test("HTTP, SQLite, FFmpeg y Chromium", async (t) => {
   assert.ok((await call("state")).p.watch["20:1:1"].pos > 0);
   proc.kill();
   await once(proc, "exit");
-  home = mkdtempSync("/tmp/megu-restore-");
+  home = temporary("restore");
   proc = await start();
   await call("import", { input: exported, mode: "replace" });
   await call("config", { root, limit: 1 });
@@ -223,7 +224,7 @@ test("HTTP, SQLite, FFmpeg y Chromium", async (t) => {
 });
 
 test("temporada automática con caché de proveedor, disco y reintento sin duplicados", async (t) => {
-  const tmp = mkdtempSync("/tmp/megu-season-"),
+  const tmp = temporary("season"),
     root = tmp + "/library";
   mkdirSync(root);
   copyFileSync("data/discover.json", tmp + "/discover.json");

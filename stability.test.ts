@@ -6,7 +6,6 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -21,6 +20,7 @@ import { transfer, verify } from "./download.ts";
 import { parseList } from "./list.ts";
 import { explain } from "./net.ts";
 import { chooseHost } from "./remote.ts";
+import { temporary } from "./tests/temp.ts";
 
 async function until<T>(read: () => Promise<T>, ok: (v: T) => boolean) {
   let v = await read();
@@ -32,7 +32,7 @@ async function until<T>(read: () => Promise<T>, ok: (v: T) => boolean) {
   return v;
 }
 async function server(t: TestContext, port: number, env: object = {}) {
-  const tmp = mkdtempSync("/tmp/megu-stable-"),
+  const tmp = temporary("stable"),
     root = tmp + "/library",
     base = "http://127.0.0.1:" + port + "/";
   mkdirSync(root);
@@ -129,7 +129,7 @@ test("MEGA · agotar la cuota o pausar no detiene el servidor", async (t) => {
 });
 
 test("MEGA · descarga íntegra y conserva la extensión publicada", async (t) => {
-  const tmp = mkdtempSync("/tmp/megu-mega-");
+  const tmp = temporary("mega");
   execFileSync("ffmpeg", [
     ..."-loglevel error -f lavfi -i testsrc2=size=320x180:rate=15 -t 4".split(
       " ",
@@ -337,7 +337,7 @@ test("control remoto · informa si no escucha, se recupera y sigue conectado", a
 });
 
 test("revisión ligera y límite de copias de audio", async (t) => {
-  const dir = mkdtempSync("/tmp/megu-verify-");
+  const dir = temporary("verify");
   const clip = (file: string, ...codec: string[]) =>
     execFileSync("ffmpeg", [
       ..."-nostdin -loglevel error -f lavfi -i testsrc2=size=320x180:rate=24 -f lavfi -i sine -t 20 -g 48".split(

@@ -1,13 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync } from "node:fs";
+import { copyFileSync, mkdirSync } from "node:fs";
 import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
 import { chromium } from "playwright";
+import { temporary } from "./tests/temp.ts";
 
 test("navegación, ventanas y capítulos vistos", async (t) => {
-  const tmp = mkdtempSync("/tmp/megu-nav-"),
+  const tmp = temporary("nav"),
     root = tmp + "/library",
     base = "http://127.0.0.1:4384/";
   mkdirSync(root);

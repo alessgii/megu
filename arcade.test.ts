@@ -1,7 +1,7 @@
 import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync } from "node:fs";
 import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
 import { chromium, type Page } from "playwright";
@@ -12,6 +12,7 @@ import * as classic from "./arcade/classic.ts";
 import * as tetris from "./arcade/tetris.ts";
 import { trace } from "./arcade/position.ts";
 import { blunder, parse } from "./arcade/engine.ts";
+import { temporary } from "./tests/temp.ts";
 
 test("snake: avanza, crece, choca y cruza bordes", () => {
   const s = snake.begin(12, 8, true, () => 0);
@@ -237,7 +238,7 @@ test("ajedrez: los fallos a propósito son creíbles", () => {
 });
 
 async function open(t: TestContext, port: number) {
-  const tmp = mkdtempSync("/tmp/megu-arcade-"),
+  const tmp = temporary("arcade"),
     base = "http://127.0.0.1:" + port + "/";
   copyFileSync("data/discover.json", tmp + "/discover.json");
   const child = spawn(
@@ -253,7 +254,6 @@ async function open(t: TestContext, port: number) {
     await b.close();
     child.kill();
     await once(child, "exit");
-    rmSync(tmp, { recursive: true, force: true });
   });
   await once(child.stdout, "data");
   const errors: string[] = [],

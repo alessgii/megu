@@ -1,13 +1,7 @@
 import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import {
-  copyFileSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
 import { chromium } from "playwright";
@@ -15,6 +9,7 @@ import { fresh, merge, today, upgrade } from "./model.ts";
 import { playlist } from "./queue.ts";
 import { slugFor } from "./jkanime.ts";
 import { searches } from "./series.ts";
+import { temporary } from "./tests/temp.ts";
 
 async function until(get: () => Promise<any>, ok: (v: any) => unknown) {
   let v = await get();
@@ -26,7 +21,7 @@ async function until(get: () => Promise<any>, ok: (v: any) => unknown) {
   return v;
 }
 async function server(t: TestContext, port: number, env: object = {}) {
-  const tmp = mkdtempSync("/tmp/megu-features-"),
+  const tmp = temporary("features"),
     root = tmp + "/library",
     base = "http://127.0.0.1:" + port + "/";
   mkdirSync(root);

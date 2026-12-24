@@ -1,22 +1,17 @@
 import { test } from "node:test";
-import {
-  mkdtempSync,
-  copyFileSync,
-  readFileSync,
-  writeFileSync,
-  existsSync,
-} from "node:fs";
+import { copyFileSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { temporary } from "./tests/temp.ts";
 test(
   "JKAnime · MP4, HLS, MPV, progreso y descargas",
   { timeout: 100000 },
   async (t) => {
-    const tmp = mkdtempSync("/tmp/megu-stream-");
+    const tmp = temporary("stream");
     copyFileSync("data/discover.json", tmp + "/discover.json");
     function ff(...args: string[]) {
       execFileSync("ffmpeg", ["-loglevel", "error", ...args], { cwd: tmp });
