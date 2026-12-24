@@ -298,7 +298,20 @@ async function wait(ok: () => Promise<unknown>) {
 test("arcade en el navegador: snake, tetris y buscaminas", async (t) => {
   const { p, base, post, book, errors } = await open(t, 4376);
   await p.goto(base);
+  // La animación de entrada tapa la portada y se salta con cualquier tecla.
   await p.getByRole("button", { name: "Arcade", exact: true }).click();
+  const intro = p.locator("body > div[aria-hidden=true] > canvas");
+  await intro.waitFor();
+  await sleep(600);
+  await p.keyboard.press("Escape");
+  await intro.waitFor({ state: "detached" });
+  assert.match(p.url(), /#\/arcade$/);
+  assert.equal(
+    await p
+      .locator("header .brand")
+      .evaluate((e) => getComputedStyle(e).visibility),
+    "visible",
+  );
   await p.getByRole("button", { name: /Snake/ }).click();
   assert.match(p.url(), /#\/arcade\/snake$/);
   await start(p);

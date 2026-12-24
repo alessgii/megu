@@ -50,6 +50,7 @@ import { Sources, Variants } from "./sources";
 
 // Los juegos se cargan solo al entrar.
 const Arcade = lazy(() => import("./arcade/index"));
+const arcadeBoot = () => import("./arcade/boot");
 
 type Playing = {
   key: string;
@@ -73,6 +74,7 @@ function App() {
     [problem, report] = useState(""),
     [intent, ask] = useState<Intent>(),
     [pairing, pair] = useState(false),
+    [booting, raise] = useState(false),
     [advanced, setAdvanced] = useState(false);
   const revision = useRef(0);
   const load = () =>
@@ -94,6 +96,11 @@ function App() {
       return false;
     }
   }
+  const intro = useRef<{ skip: () => void }>(undefined);
+  // Un episodio mandado desde el control no espera a la animación.
+  useEffect(() => {
+    if (opening || playing) intro.current?.skip();
+  }, [opening, playing]);
   // En el móvil el menú se desplaza: la sección actual siempre queda a la vista.
   useEffect(() => {
     const tab = document.querySelector<HTMLElement>("nav [aria-current]"),
@@ -316,6 +323,22 @@ function App() {
   const { p, jobs, online } = d;
   const { finished, started } = viewed(p, d.durations);
   const go = (s: string) => navigate({ page: s });
+  async function enterArcade() {
+    if (page === "Arcade" || booting) return go("Arcade");
+    raise(true);
+    try {
+      const { boot } = await arcadeBoot();
+      // Cada torre es un anime tuyo; su altura, los capítulos vistos.
+      intro.current = boot(
+        [...done.values()].map((n) => Math.min(1, Math.sqrt(n / 100))),
+        () => raise(false),
+      );
+    } catch {
+      raise(false);
+    }
+    // La portada se prepara debajo mientras tanto.
+    go("Arcade");
+  }
   const app: Shared = {
     d,
     items,
@@ -370,7 +393,10 @@ function App() {
                 className={page === s && !id ? "active" : ""}
                 aria-current={page === s && !id ? "page" : undefined}
                 key={s}
-                onClick={() => go(s)}
+                onPointerEnter={
+                  s === "Arcade" ? () => void arcadeBoot() : undefined
+                }
+                onClick={() => (s === "Arcade" ? enterArcade() : go(s))}
               >
                 {s}
                 {s === "Descargas" && active > 0 && (
@@ -441,7 +467,7 @@ function App() {
               </main>
             }
           >
-            <Arcade key={game} game={game} active={!busy} />
+            <Arcade key={game} game={game} active={!busy && !booting} />
           </Suspense>
         ) : page === "Buscar" ? (
           <SearchPage query={query} reload={load} />
