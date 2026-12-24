@@ -1,4 +1,6 @@
 import React, {
+  lazy,
+  Suspense,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -46,6 +48,9 @@ import {
 } from "./shared";
 import { Sources, Variants } from "./sources";
 
+// Los juegos se cargan solo al entrar.
+const Arcade = lazy(() => import("./arcade/index"));
+
 type Playing = {
   key: string;
   source?: Online;
@@ -59,7 +64,7 @@ type Playing = {
 function App() {
   useArrows();
   const [d, set] = useState<State>(),
-    { page, id, query, filter, entry } = useRoute(),
+    { page, id, query, filter, game, entry } = useRoute(),
     [extra, meet] = useState<Record<number, Anime>>({}),
     [error, msg] = useState(""),
     [down, fell] = useState(false),
@@ -89,6 +94,12 @@ function App() {
       return false;
     }
   }
+  // En el móvil el menú se desplaza: la sección actual siempre queda a la vista.
+  useEffect(() => {
+    const tab = document.querySelector<HTMLElement>("nav [aria-current]"),
+      nav = tab?.parentElement;
+    if (nav) nav.scrollLeft = tab.offsetLeft - nav.clientWidth / 2;
+  }, [page, !d]);
   useEffect(() => {
     load();
     const t = setInterval(load, 2200);
@@ -347,23 +358,28 @@ function App() {
             <span>megu</span>
           </button>
           <nav>
-            {["Inicio", "Explorar", "Biblioteca", "Mi lista", "Descargas"].map(
-              (s) => (
-                <button
-                  className={page === s && !id ? "active" : ""}
-                  aria-current={page === s && !id ? "page" : undefined}
-                  key={s}
-                  onClick={() => go(s)}
-                >
-                  {s}
-                  {s === "Descargas" && active > 0 && (
-                    <b className="count" aria-hidden="true">
-                      {active}
-                    </b>
-                  )}
-                </button>
-              ),
-            )}
+            {[
+              "Inicio",
+              "Explorar",
+              "Biblioteca",
+              "Mi lista",
+              "Descargas",
+              "Arcade",
+            ].map((s) => (
+              <button
+                className={page === s && !id ? "active" : ""}
+                aria-current={page === s && !id ? "page" : undefined}
+                key={s}
+                onClick={() => go(s)}
+              >
+                {s}
+                {s === "Descargas" && active > 0 && (
+                  <b className="count" aria-hidden="true">
+                    {active}
+                  </b>
+                )}
+              </button>
+            ))}
           </nav>
           <span />
           {!online && (
@@ -417,6 +433,16 @@ function App() {
           <Calendar />
         ) : page === "Resumen" ? (
           <Recap />
+        ) : page === "Arcade" ? (
+          <Suspense
+            fallback={
+              <main className="boot" role="status">
+                <LoaderCircle className="spin" />
+              </main>
+            }
+          >
+            <Arcade key={game} game={game} active={!busy} />
+          </Suspense>
         ) : page === "Buscar" ? (
           <SearchPage query={query} reload={load} />
         ) : page === "Biblioteca" ? (

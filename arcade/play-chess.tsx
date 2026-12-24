@@ -1,0 +1,1037 @@
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { Chess, type Move } from "chess.js";
+import {
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  Copy,
+  Cpu,
+  Flag,
+  Gauge,
+  Lightbulb,
+  Plus,
+  Undo2,
+  UserRound,
+} from "lucide-react";
+import { useApp } from "../app";
+import type { ChessGame } from "../model";
+import { Men } from "./board";
+import { place, setup, trace } from "./position";
+import {
+  blunder,
+  chance,
+  custom,
+  Engine,
+  label,
+  levels,
+  type Limit,
+  type Score,
+} from "./engine";
+import {
+  Cabinet,
+  Choice,
+  Confetti,
+  play,
+  useKeys,
+  useRecords,
+  useSetting,
+} from "./kit";
+
+type Setup = Omit<ChessGame, "moves" | "at">;
+const pad = (n: number) => String(n).padStart(2, "0");
+export function pgn(
+  moves: string[],
+  g: Setup,
+  player: string,
+  end?: { winner: string; why: string },
+) {
+  const c = replay(moves),
+    day = new Date(g.began || Date.now()),
+    bot =
+      g.level === custom
+        ? "Stockfish (a medida)"
+        : `Stockfish (${levels[g.level - 1].name})`,
+    elo = g.level === custom ? g.elo : levels[g.level - 1].elo,
+    friend = g.rival === "friend";
+  c.setHeader("Event", friend ? "Dos personas" : "Contra Stockfish");
+  c.setHeader("Site", "Megu Arcade");
+  c.setHeader(
+    "Date",
+    [day.getFullYear(), pad(day.getMonth() + 1), pad(day.getDate())].join("."),
+  );
+  c.setHeader("White", friend ? "Blancas" : g.side === "w" ? player : bot);
+  c.setHeader("Black", friend ? "Negras" : g.side === "b" ? player : bot);
+  c.setHeader(
+    "Result",
+    !end
+      ? "*"
+      : end.winner === "w"
+        ? "1-0"
+        : end.winner === "b"
+          ? "0-1"
+          : "1/2-1/2",
+  );
+  if (!friend && elo)
+    c.setHeader(g.side === "w" ? "BlackElo" : "WhiteElo", String(elo));
+  if (end) c.setHeader("Termination", end.why);
+  return c.pgn();
+}
+const names: Record<string, string> = {
+  p: "peón",
+  n: "caballo",
+  b: "alfil",
+  r: "torre",
+  q: "dama",
+  k: "rey",
+};
+const worth: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+const files = [..."abcdefgh"];
+// Iniciales en español: rey, dama, torre, alfil y caballo.
+const spanish = (san: string) =>
+  san.replace(/[KQRBN]/g, (c) => "RDTAC"["KQRBN".indexOf(c)]);
+const lan = (m: Move) => m.from + m.to + (m.promotion || "");
+const step = (c: Chess, m: string) =>
+  c.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] });
+export function replay(moves: string[]) {
+  const c = new Chess();
+  for (const m of moves) step(c, m);
+  return c;
+}
+function ending(c: Chess, resigned: "" | "w" | "b") {
+  if (resigned)
+    return { winner: resigned === "w" ? "b" : "w", why: "por abandono" };
+  if (c.isCheckmate())
+    return { winner: c.turn() === "w" ? "b" : "w", why: "por jaque mate" };
+  if (c.isStalemate()) return { winner: "", why: "por ahogado" };
+  if (c.isInsufficientMaterial())
+    return { winner: "", why: "por falta de piezas" };
+  if (c.isThreefoldRepetition()) return { winner: "", why: "por repetición" };
+  if (c.isDrawByFiftyMoves())
+    return { winner: "", why: "por cincuenta jugadas sin avance" };
+}
+const strength = (g: Setup): Limit =>
+  g.level === custom ? { elo: g.elo, think: g.think } : levels[g.level - 1];
+const rivalName = (g: Setup) =>
+  g.level === custom ? "A medida · " + g.elo : levels[g.level - 1].name;
+
+function Player({
+  color,
+  name,
+  note,
+  lost,
+  lead,
+  turn,
+  engine,
+}: {
+  color: "w" | "b";
+  name: string;
+  note?: string;
+  lost: string[];
+  lead: number;
+  turn: boolean;
+  engine?: boolean;
+}) {
+  return (
+    <div className={"seat " + color + (turn ? " turn" : "")}>
+      <i>{engine ? <Cpu /> : <UserRound />}</i>
+      <div>
+        <b>{name}</b>
+        {note && <small>{note}</small>}
+      </div>
+      <span />
+      <div
+        className="loot"
+        aria-label={
+          lost.length ? lost.length + " piezas capturadas" : undefined
+        }
+      >
+        {lost.map((p, i) => (
+          <img
+            key={i}
+            className={p === lost[i - 1] ? "same" : ""}
+            src={`/chess/${color === "w" ? "b" : "w"}${p.toUpperCase()}.svg`}
+            alt=""
+          />
+        ))}
+        {lead > 0 && <small>+{lead}</small>}
+      </div>
+    </div>
+  );
+}
+
+function NewGame({
+  start,
+  cancel,
+  last,
+}: {
+  start: (g: Setup) => void;
+  cancel?: () => void;
+  last: Setup;
+}) {
+  const { best, book } = useRecords();
+  const [rival, setRival] = useState(last.rival),
+    [side, setSide] = useSetting<"w" | "b" | "?">("chess-side", "w", [
+      "w",
+      "b",
+      "?",
+    ]),
+    [level, setLevel] = useState(last.level),
+    [elo, setElo] = useState(last.elo),
+    [think, setThink] = useState(last.think);
+  const beaten = best("chess") || 0;
+  return (
+    <form
+      className="setup"
+      onSubmit={(e) => {
+        e.preventDefault();
+        start({
+          rival,
+          level,
+          elo,
+          think,
+          side:
+            rival === "friend"
+              ? "w"
+              : side === "?"
+                ? Math.random() < 0.5
+                  ? "w"
+                  : "b"
+                : side,
+        });
+      }}
+    >
+      <h2>Partida nueva</h2>
+      <Choice
+        label="Contra quién"
+        value={rival}
+        choose={setRival}
+        options={[
+          ["engine", "Stockfish"],
+          ["friend", "Dos personas"],
+        ]}
+      />
+      {rival === "engine" ? (
+        <>
+          <div className="levels" role="group" aria-label="Nivel del rival">
+            {levels.map((l, i) => (
+              <button
+                type="button"
+                key={l.name}
+                aria-pressed={level === i + 1}
+                onClick={() => setLevel(i + 1)}
+              >
+                <i style={{ "--n": i + 1 } as React.CSSProperties} />
+                <b>{l.name}</b>
+                <small>{i < beaten ? "Vencido · " + l.note : l.note}</small>
+              </button>
+            ))}
+            <button
+              type="button"
+              className="custom"
+              aria-pressed={level === custom}
+              onClick={() => setLevel(custom)}
+            >
+              <Gauge />
+              <b>A medida</b>
+              <small>Tú pones el Elo y el tiempo</small>
+            </button>
+          </div>
+          {level === custom && (
+            <div className="dials">
+              <label>
+                Elo <output>{elo}</output>
+                <input
+                  type="range"
+                  min="1320"
+                  max="3190"
+                  step="10"
+                  value={elo}
+                  onChange={(e) => setElo(Number(e.target.value))}
+                />
+              </label>
+              <label>
+                Piensa{" "}
+                <output>{String(think / 1000).replace(".", ",")} s</output>
+                <input
+                  type="range"
+                  min="100"
+                  max="10000"
+                  step="100"
+                  value={think}
+                  onChange={(e) => setThink(Number(e.target.value))}
+                />
+              </label>
+            </div>
+          )}
+          <Choice
+            label="Juegas con"
+            value={side}
+            choose={setSide}
+            options={[
+              ["w", "Blancas"],
+              ["b", "Negras"],
+              ["?", "Al azar"],
+            ]}
+          />
+        </>
+      ) : (
+        <p>Por turnos, en esta misma pantalla.</p>
+      )}
+      <div className="row">
+        <button className="primary">Jugar</button>
+        {cancel && (
+          <button type="button" className="secondary" onClick={cancel}>
+            Volver a la partida
+          </button>
+        )}
+      </div>
+      {!!book.stats.chess?.played && !cancel && (
+        <small className="faint">
+          Contra Stockfish: {book.stats.chess.won} de {book.stats.chess.played}{" "}
+          ganadas
+        </small>
+      )}
+    </form>
+  );
+}
+
+export default function ChessGameView({ active }: { active: boolean }) {
+  const { d, post, msg } = useApp(),
+    { submit } = useRecords();
+  const saved = d.p.arcade?.chess;
+  // Una partida guardada que no se pueda leer no debe impedir jugar.
+  const [initial] = useState(() => {
+    try {
+      const moves = saved?.moves.split(" ").filter(Boolean) || [];
+      replay(moves);
+      return moves;
+    } catch {
+      return [];
+    }
+  });
+  const [game, setGame] = useState<Setup>(
+      () =>
+        saved || {
+          rival: "engine",
+          side: "w",
+          level: 3,
+          elo: 1500,
+          think: 500,
+        },
+    ),
+    [moves, setMoves] = useState(initial),
+    [on, begin] = useState(!!saved),
+    [asking, ask] = useState(!saved),
+    [resigned, resign] = useState<"" | "w" | "b">(""),
+    [view, look] = useState<number>(),
+    [picked, pick] = useState(""),
+    [promoting, promote] = useState(""),
+    [turned, flip] = useState(false),
+    [thinking, think] = useState(false),
+    [trouble, fail] = useState(""),
+    [hint, suggest] = useState(""),
+    [hinting, consult] = useState(false),
+    [meter, setMeter] = useSetting("chess-meter", "off", ["on", "off"]),
+    [follow, setFollow] = useSetting("chess-follow", "on", ["on", "off"]),
+    [score, rate] = useState<Score & { line: string }>(),
+    [cursor, point] = useState("e2");
+  const chess = useMemo(() => replay(moves), [moves]),
+    history = useMemo(() => chess.history({ verbose: true }), [chess]),
+    over = useMemo(() => ending(chess, resigned), [chess, resigned]);
+  const at = view ?? moves.length,
+    live = at === moves.length,
+    men = useMemo(
+      () => (on ? trace(moves.slice(0, at)) : setup()),
+      [moves, at, on],
+    );
+  const turn = chess.turn(),
+    friend = game.rival === "friend",
+    mine = on && !asking && !over && live && (friend || turn === game.side),
+    base = friend
+      ? follow === "on" && !over && turn === "b"
+      : game.side === "b",
+    flipped = base !== turned;
+  const helped = useRef(false),
+    engine = useRef<Engine>(undefined),
+    board = useRef<HTMLDivElement>(null),
+    list = useRef<HTMLDivElement>(null);
+  const motor = useCallback(() => (engine.current ??= new Engine()), []);
+  useEffect(
+    () => () => {
+      engine.current?.close();
+      engine.current = undefined;
+    },
+    [],
+  );
+  const save = (g: Setup, m: string[] | null) =>
+    void post("arcade", {
+      chess: m && {
+        rival: g.rival,
+        side: g.side,
+        level: g.level,
+        elo: g.elo,
+        think: g.think,
+        began: g.began,
+        moves: m.join(" "),
+      },
+    });
+  function finish(winner: string) {
+    const won = winner === game.side;
+    play(!winner ? "check" : friend || won ? "win" : "lose");
+    if (friend) return;
+    // Con pistas la victoria cuenta, pero no como nivel vencido.
+    submit(
+      "chess",
+      won && game.level !== custom && !helped.current ? game.level : undefined,
+      won,
+    );
+  }
+  function commit(m: string) {
+    const c = replay(moves),
+      made = step(c, m),
+      list = [...moves, m],
+      end = ending(c, "");
+    setMoves(list);
+    look(undefined);
+    pick("");
+    promote("");
+    suggest("");
+    if (end) finish(end.winner);
+    else play(c.inCheck() ? "check" : made.captured ? "take" : "move");
+    save(game, end ? null : list);
+  }
+  function start(g: Setup) {
+    g = { ...g, began: Date.now() };
+    helped.current = false;
+    setGame(g);
+    setMoves([]);
+    resign("");
+    look(undefined);
+    pick("");
+    suggest("");
+    flip(false);
+    fail("");
+    begin(true);
+    ask(false);
+    save(g, []);
+    play("tick");
+  }
+  // Turno de Stockfish.
+  const reply = useRef(commit);
+  reply.current = commit;
+  const his = on && !asking && !over && !friend && turn !== game.side;
+  useEffect(() => {
+    if (!his || trouble) return;
+    const stop = new AbortController(),
+      from = performance.now(),
+      limit = strength(game),
+      slip = game.level < custom ? levels[game.level - 1].slip : undefined;
+    think(true);
+    (async () => {
+      const position = "position startpos moves " + moves.join(" "),
+        last = chess.history({ verbose: true }).at(-1);
+      let found;
+      if (slip && Math.random() < slip.odds) {
+        found = await motor().search(
+          position,
+          { depth: 6, think: 0, lines: 30 },
+          stop.signal,
+        );
+        if (found)
+          found.move =
+            blunder(found.lines, slip, {
+              recapture: last?.captured && last.to,
+              king: chess.findPiece({ type: "k", color: turn })[0],
+              early: moves.length < 40,
+            }) || found.move;
+      } else found = await motor().search(position, limit, stop.signal);
+      // Contestar al instante se siente brusco.
+      await new Promise((r) =>
+        setTimeout(r, Math.max(0, 450 - (performance.now() - from))),
+      );
+      if (found && !stop.signal.aborted) {
+        think(false);
+        reply.current(found.move);
+      }
+    })().catch((e) => {
+      if (stop.signal.aborted) return;
+      think(false);
+      engine.current = undefined;
+      fail(e.message);
+    });
+    return () => {
+      stop.abort();
+      think(false);
+    };
+  }, [his, moves, game, trouble]);
+  // Valoración de la posición que se está mirando.
+  const fen = !on
+    ? ""
+    : at
+      ? history[at - 1].after
+      : (history[0]?.before ?? chess.fen());
+  useEffect(() => {
+    rate(undefined);
+    if (meter !== "on" || !fen || (over && live)) return;
+    const stop = new AbortController(),
+      sign = fen.split(" ")[1] === "w" ? 1 : -1;
+    motor()
+      .search("position fen " + fen, { think: 900 }, stop.signal, (s, line) =>
+        rate({
+          depth: s.depth,
+          cp: s.cp === undefined ? undefined : s.cp * sign,
+          mate: s.mate === undefined ? undefined : s.mate * sign,
+          line,
+        }),
+      )
+      .catch(() => {});
+    return () => stop.abort();
+  }, [fen, meter, !over]);
+  async function help() {
+    consult(true);
+    try {
+      const count = moves.length,
+        found = await motor().search("position fen " + chess.fen(), {
+          think: 900,
+        });
+      if (found && now.current === count) {
+        helped.current = true;
+        suggest(found.move);
+      }
+    } catch (e: any) {
+      msg(e.message);
+    }
+    consult(false);
+  }
+  const now = useRef(0);
+  now.current = moves.length;
+  function undo() {
+    // Contra el motor se deshacen las dos jugadas, hasta que vuelva a tocarte.
+    const back = friend || turn !== game.side ? 1 : 2,
+      rest = moves.slice(0, -back);
+    setMoves(rest);
+    look(undefined);
+    pick("");
+    suggest("");
+    save(game, rest);
+  }
+  const canUndo =
+    on && !over && moves.length >= (friend || turn !== game.side ? 1 : 2);
+  const legal = useMemo(
+    () =>
+      picked && mine
+        ? chess.moves({ square: picked as any, verbose: true })
+        : [],
+    [picked, mine, chess],
+  );
+  const own = (s: string) => mine && chess.get(s as any)?.color === turn;
+  function go(from: string, to: string) {
+    const options = chess
+      .moves({ square: from as any, verbose: true })
+      .filter((m) => m.to === to);
+    if (!options.length) return false;
+    if (options.length > 1) promote(from + to);
+    else commit(lan(options[0]));
+    return true;
+  }
+  function choose(s: string) {
+    if (promoting) return promote("");
+    if (picked && picked !== s && go(picked, s)) return;
+    pick(own(s) && picked !== s ? s : "");
+  }
+  // Arrastrar mueve la pieza real; el estado de React solo cambia al soltar.
+  const drag = useRef<{ from: string; again: boolean; x: number; y: number }>(
+      undefined,
+    ),
+    [lifted, lift] = useState("");
+  const square = (e: { clientX: number; clientY: number }) => {
+    const r = board.current!.getBoundingClientRect();
+    let x = Math.floor(((e.clientX - r.left) / r.width) * 8),
+      y = Math.floor(((e.clientY - r.top) / r.height) * 8);
+    if (x < 0 || y < 0 || x > 7 || y > 7) return "";
+    if (flipped) [x, y] = [7 - x, 7 - y];
+    return files[x] + (8 - y);
+  };
+  const ghost = useRef<HTMLImageElement>(null);
+  function carry(e: React.PointerEvent) {
+    const g = ghost.current,
+      r = board.current!.getBoundingClientRect(),
+      u = r.width / 8;
+    if (g)
+      g.style.transform = `translate(${e.clientX - r.left - u / 2}px, ${e.clientY - r.top - u / 2}px) scale(1.12)`;
+  }
+  const watch = (n: number) =>
+    look(n >= moves.length ? undefined : Math.max(0, n));
+  useKeys((key) => {
+    if (asking) return false;
+    const focus = document.activeElement as HTMLElement | null,
+      here = focus?.dataset.square;
+    if (key === "Escape" && (picked || promoting)) {
+      pick("");
+      promote("");
+    } else if (key === "f") flip(!turned);
+    else if (key === "Home" && moves.length) watch(0);
+    else if (key === "End") watch(moves.length);
+    else if (here && key.startsWith("Arrow")) {
+      let [x, y] = place(here, flipped);
+      x += key === "ArrowLeft" ? -1 : key === "ArrowRight" ? 1 : 0;
+      y += key === "ArrowUp" ? -1 : key === "ArrowDown" ? 1 : 0;
+      if (x < 0 || y < 0 || x > 7 || y > 7) return false;
+      const to = flipped ? files[7 - x] + (y + 1) : files[x] + (8 - y);
+      point(to);
+      board.current!.querySelector<HTMLElement>(`[data-square=${to}]`)!.focus();
+    } else if (
+      (key === "ArrowLeft" || key === "ArrowRight") &&
+      moves.length &&
+      (focus === document.body || focus?.closest(".moves"))
+    )
+      watch(at + (key === "ArrowLeft" ? -1 : 1));
+    else return false;
+    return true;
+  }, active);
+  useEffect(() => {
+    const box = list.current,
+      e = box?.querySelector<HTMLElement>("[aria-current]");
+    if (box)
+      box.scrollTop = e
+        ? e.offsetTop - box.clientHeight / 2
+        : live
+          ? box.scrollHeight
+          : 0;
+  }, [at, moves, asking]);
+  const last = moves[at - 1],
+    position = useMemo(() => (fen ? new Chess(fen) : undefined), [fen]),
+    check =
+      position?.inCheck() &&
+      position.findPiece({ type: "k", color: position.turn() })[0];
+  const loot = (color: "w" | "b") =>
+    history
+      .slice(0, at)
+      .flatMap((m) => (m.color === color && m.captured ? [m.captured] : []))
+      .sort((a, b) => worth[b] - worth[a] || a.localeCompare(b));
+  // La ventaja cuenta también los peones coronados.
+  const force = (color: "w" | "b") =>
+    men.reduce(
+      (n, m) => n + (m.color === color ? worth[m.type.toLowerCase()] : 0),
+      0,
+    );
+  const lead = force("w") - force("b");
+  const seat = (color: "w" | "b") => {
+    const bot = !friend && color !== game.side;
+    return (
+      <Player
+        color={color}
+        engine={bot}
+        name={
+          bot
+            ? "Stockfish"
+            : friend || !on
+              ? color === "w"
+                ? "Blancas"
+                : "Negras"
+              : d.p.name
+        }
+        note={
+          bot && on
+            ? thinking
+              ? "Pensando…"
+              : rivalName(game)
+            : !friend && on
+              ? color === "w"
+                ? "Blancas"
+                : "Negras"
+              : undefined
+        }
+        lost={loot(color)}
+        lead={color === "w" ? lead : -lead}
+        turn={on && !over && turn === color}
+      />
+    );
+  };
+  const arrow = (m: string, kind: string) => {
+    const [ax, ay] = place(m.slice(0, 2), flipped),
+      [bx, by] = place(m.slice(2, 4), flipped),
+      long = Math.hypot(bx - ax, by - ay),
+      ux = (bx - ax) / long,
+      uy = (by - ay) / long,
+      ex = bx + 0.5 - ux * 0.38,
+      ey = by + 0.5 - uy * 0.38;
+    return (
+      <g className={kind}>
+        <line
+          x1={ax + 0.5 + ux * 0.3}
+          y1={ay + 0.5 + uy * 0.3}
+          x2={ex}
+          y2={ey}
+        />
+        <polygon
+          points={[
+            [bx + 0.5 - ux * 0.05, by + 0.5 - uy * 0.05],
+            [ex - uy * 0.24, ey + ux * 0.24],
+            [ex + uy * 0.24, ey - ux * 0.24],
+          ]
+            .map((p) => p.join())
+            .join(" ")}
+        />
+      </g>
+    );
+  };
+  const won = over && !friend && over.winner === game.side;
+  const squares = Array.from({ length: 64 }, (_, i) => {
+    const x = i % 8,
+      y = Math.floor(i / 8);
+    return flipped ? files[7 - x] + (y + 1) : files[x] + (8 - y);
+  });
+  const [up, down]: ("w" | "b")[] = flipped ? ["w", "b"] : ["b", "w"];
+  return (
+    <Cabinet name="Ajedrez" hue={65}>
+      <div className={"table" + (meter === "on" ? " metered" : "")}>
+        <div className="play">
+          {seat(up)}
+          <div className="battle">
+            {meter === "on" && (
+              <div
+                className={"meter" + (flipped ? " flipped" : "")}
+                role="img"
+                aria-label={
+                  score ? "Valoración " + label(score) : "Sin valoración"
+                }
+              >
+                <i
+                  style={{
+                    height: (score ? 50 + chance(score) * 50 : 50) + "%",
+                  }}
+                />
+                <b className={score && chance(score) < 0 ? "black" : ""}>
+                  {score ? label(score) : ""}
+                </b>
+              </div>
+            )}
+            <div
+              className={
+                "checkers" +
+                (mine ? " mine" : "") +
+                (on && !live ? " past" : "")
+              }
+              ref={board}
+              role="group"
+              aria-label="Tablero de ajedrez"
+              onPointerDown={(e) => {
+                if (e.button || (e.target as Element).closest(".promotion"))
+                  return;
+                const s = square(e);
+                if (!s) return;
+                e.preventDefault();
+                if (on && !live) return watch(moves.length);
+                if (own(s) && !promoting) {
+                  drag.current = {
+                    from: s,
+                    again: picked === s,
+                    x: e.clientX,
+                    y: e.clientY,
+                  };
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  pick(s);
+                } else choose(s);
+              }}
+              onPointerMove={(e) => {
+                const g = drag.current;
+                if (!g) return;
+                if (!lifted && Math.hypot(e.clientX - g.x, e.clientY - g.y) > 5)
+                  lift(g.from);
+                carry(e);
+              }}
+              onPointerUp={(e) => {
+                const g = drag.current;
+                drag.current = undefined;
+                lift("");
+                if (!g) return;
+                const to = square(e);
+                if (to === g.from) {
+                  if (g.again && !lifted) pick("");
+                } else if (to) go(g.from, to);
+              }}
+              onPointerCancel={() => {
+                drag.current = undefined;
+                lift("");
+              }}
+              onClick={(e) => {
+                // Con el teclado no hay puntero: Intro llega como clic.
+                const s = (e.target as HTMLElement).dataset.square;
+                if (e.detail === 0 && s) choose(s);
+              }}
+            >
+              {squares.map((s, i) => {
+                const x = i % 8,
+                  y = Math.floor(i / 8),
+                  man = men.find((m) => m.at === s),
+                  to = legal.find((m) => m.to === s);
+                return (
+                  <button
+                    key={i}
+                    data-square={s}
+                    tabIndex={s === cursor ? 0 : -1}
+                    className={[
+                      "square",
+                      (x + y) % 2 ? "dark" : "light",
+                      picked === s && "picked",
+                      last && (last.startsWith(s) || last.slice(2, 4) === s)
+                        ? "last"
+                        : "",
+                      check === s && "danger",
+                      to && (to.captured ? "take" : "free"),
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                    aria-label={
+                      s +
+                      (man
+                        ? `, ${names[man.type.toLowerCase()]} de ${man.color === "w" ? "blancas" : "negras"}`
+                        : "") +
+                      (to ? ", posible" : "")
+                    }
+                  >
+                    {x === 0 && <small className="rank">{s[1]}</small>}
+                    {y === 7 && <small className="file">{s[0]}</small>}
+                  </button>
+                );
+              })}
+              <Men men={men} flipped={flipped} dragging={lifted} />
+              {(hint || (meter === "on" && score && !live)) && (
+                <svg className="arrows" viewBox="0 0 8 8" aria-hidden="true">
+                  {arrow(
+                    hint && live ? hint : score?.line.split(" ")[0] || hint,
+                    "hint",
+                  )}
+                </svg>
+              )}
+              {lifted && (
+                <img
+                  className="man carried"
+                  ref={ghost}
+                  alt=""
+                  src={(() => {
+                    const m = men.find((m) => m.at === lifted)!;
+                    return `/chess/${m.color}${m.type}.svg`;
+                  })()}
+                  style={{
+                    transform: `translate(${place(lifted, flipped)[0] * 100}%, ${place(lifted, flipped)[1] * 100}%)`,
+                  }}
+                />
+              )}
+              {promoting && (
+                <div
+                  className="promotion"
+                  role="group"
+                  aria-label="Coronar el peón"
+                  style={
+                    {
+                      "--x": place(promoting.slice(2), flipped)[0],
+                    } as React.CSSProperties
+                  }
+                  data-low={place(promoting.slice(2), flipped)[1] === 7}
+                >
+                  {["q", "n", "r", "b"].map((t, i) => (
+                    <button
+                      key={t}
+                      autoFocus={!i}
+                      aria-label={"Coronar " + names[t]}
+                      onClick={() => commit(promoting + t)}
+                    >
+                      <img
+                        src={`/chess/${turn}${t.toUpperCase()}.svg`}
+                        alt=""
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
+              {won && live && <Confetti />}
+            </div>
+          </div>
+          {seat(down)}
+        </div>
+        <div className="desk">
+          {asking ? (
+            <NewGame
+              start={start}
+              last={game}
+              cancel={on ? () => ask(false) : undefined}
+            />
+          ) : (
+            <>
+              <div className={"state" + (over ? " end" : "")} role="status">
+                {trouble ? (
+                  <>
+                    <b>{trouble}</b>
+                    <button className="secondary" onClick={() => fail("")}>
+                      Reintentar
+                    </button>
+                  </>
+                ) : over ? (
+                  <>
+                    <b>
+                      {!over.winner
+                        ? "Tablas"
+                        : friend
+                          ? "Ganan " +
+                            (over.winner === "w" ? "blancas" : "negras")
+                          : won
+                            ? "¡Has ganado!"
+                            : "Gana Stockfish"}
+                    </b>
+                    <small>{over.why}</small>
+                  </>
+                ) : (
+                  <>
+                    <b>
+                      {!live
+                        ? "Repasando"
+                        : thinking || his
+                          ? "Juega Stockfish"
+                          : friend
+                            ? "Juegan " + (turn === "w" ? "blancas" : "negras")
+                            : "Te toca"}
+                    </b>
+                    <small>
+                      {!live
+                        ? "Toca el tablero para volver a la partida"
+                        : chess.inCheck()
+                          ? "Jaque"
+                          : "Jugada " + (Math.floor(moves.length / 2) + 1)}
+                    </small>
+                  </>
+                )}
+              </div>
+              <div className="moves" ref={list} aria-label="Jugadas">
+                {!history.length && (
+                  <p>Aquí irán las jugadas. Toca una para volver a verla.</p>
+                )}
+                {history.map((m, i) => (
+                  <React.Fragment key={i}>
+                    {i % 2 === 0 && <small>{i / 2 + 1}</small>}
+                    <button
+                      aria-current={i + 1 === at ? "step" : undefined}
+                      onClick={() => watch(i + 1)}
+                    >
+                      {spanish(m.san)}
+                    </button>
+                  </React.Fragment>
+                ))}
+              </div>
+              <div className="row browse">
+                <button
+                  aria-label="Al principio"
+                  disabled={!at}
+                  onClick={() => watch(0)}
+                >
+                  <ChevronsLeft />
+                </button>
+                <button
+                  aria-label="Jugada anterior"
+                  disabled={!at}
+                  onClick={() => watch(at - 1)}
+                >
+                  <ChevronLeft />
+                </button>
+                <button
+                  aria-label="Jugada siguiente"
+                  disabled={live}
+                  onClick={() => watch(at + 1)}
+                >
+                  <ChevronRight />
+                </button>
+                <button
+                  aria-label="A la última"
+                  disabled={live}
+                  onClick={() => watch(moves.length)}
+                >
+                  <ChevronsRight />
+                </button>
+              </div>
+              {over ? (
+                <div className="row">
+                  <button className="primary" onClick={() => start(game)}>
+                    Revancha
+                  </button>
+                  <button className="secondary" onClick={() => ask(true)}>
+                    <Plus /> Cambiar rival
+                  </button>
+                </div>
+              ) : (
+                <div className="commands">
+                  <button disabled={!canUndo} onClick={undo}>
+                    <Undo2 /> Deshacer
+                  </button>
+                  <button disabled={!mine || hinting} onClick={help}>
+                    <Lightbulb /> {hinting ? "Buscando…" : "Pista"}
+                  </button>
+                  <button
+                    disabled={!moves.length}
+                    onClick={() => {
+                      const loser = friend ? turn : game.side;
+                      resign(loser);
+                      look(undefined);
+                      pick("");
+                      finish(loser === "w" ? "b" : "w");
+                      save(game, null);
+                    }}
+                  >
+                    <Flag /> Rendirse
+                  </button>
+                  <button onClick={() => ask(true)}>
+                    <Plus /> Nueva
+                  </button>
+                </div>
+              )}
+              <div className="commands small">
+                <button
+                  aria-pressed={meter === "on"}
+                  onClick={() => setMeter(meter === "on" ? "off" : "on")}
+                >
+                  <Gauge /> Valoración
+                </button>
+                <button onClick={() => flip(!turned)}>
+                  <ArrowUpDown /> Girar tablero
+                </button>
+                {friend && (
+                  <button
+                    aria-pressed={follow === "on"}
+                    onClick={() => {
+                      flip(false);
+                      setFollow(follow === "on" ? "off" : "on");
+                    }}
+                  >
+                    <UserRound /> Girar en cada turno
+                  </button>
+                )}
+                {!!moves.length && (
+                  <button
+                    onClick={() =>
+                      navigator.clipboard
+                        .writeText(pgn(moves, game, d.p.name, over))
+                        .then(
+                          () => msg("Partida copiada en formato PGN."),
+                          () => msg("El navegador no ha dejado copiar."),
+                        )
+                    }
+                  >
+                    <Copy /> Copiar PGN
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </Cabinet>
+  );
+}

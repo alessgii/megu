@@ -1,3 +1,4 @@
+import { lower } from "./arcade/scores.ts";
 import {
   explain,
   get as download,
@@ -66,6 +67,8 @@ import {
   flag,
   progress,
   prefs,
+  chessGame,
+  game,
   name,
   number,
   source,
@@ -705,7 +708,7 @@ app.addHook("onRequest", async (req, res) => {
     .header("Cross-Origin-Resource-Policy", "same-origin")
     .header(
       "Content-Security-Policy",
-      "default-src 'self'; media-src 'self' blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
+      "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; media-src 'self' blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
     );
 });
 app.setErrorHandler((e: any, req, res) => {
@@ -1264,6 +1267,24 @@ app.post("/:op", async (req) => {
       ...(b.value as object),
       at: Date.now(),
     });
+    save("profiles", profiles);
+  } else if (op === "arcade") {
+    if (b.chess !== undefined)
+      p.arcade.chess = b.chess
+        ? chessGame.parse({ ...(b.chess as object), at: Date.now() })
+        : null;
+    if (b.game) {
+      const id = game.parse(b.game),
+        old = p.arcade.best[id],
+        stats = (p.arcade.stats[id] ??= { played: 0, won: 0 });
+      stats.played++;
+      if (b.won) stats.won++;
+      if (b.value !== undefined) {
+        const value = z.number().min(0).max(1e9).parse(b.value);
+        if (old === undefined || (lower(id) ? value < old : value > old))
+          p.arcade.best[id] = value;
+      }
+    }
     save("profiles", profiles);
   } else if (op === "prefs") {
     p.prefs = prefs.parse(b);

@@ -1,3 +1,4 @@
+import { lower } from "./arcade/scores.ts";
 import { z } from "zod";
 export const number = z.int().min(1).max(9999999),
   key = z.string().regex(/^\d{1,10}:\d{1,4}:\d{1,6}$/);
@@ -32,6 +33,28 @@ export const prefs = z.object({
   saver: z.int().min(0).max(60).default(3),
   blur: z.enum(["strong", "soft", "none"]).default("strong"),
 });
+// Récords y partidas de Megu Arcade.
+export const game = z.string().regex(/^[a-z0-9-]{1,30}$/);
+export const chessGame = z.object({
+  // Jugadas en notación de coordenadas: «e2e4 e7e5».
+  moves: z.string().max(12000),
+  side: z.enum(["w", "b"]),
+  rival: z.enum(["engine", "friend"]),
+  level: z.int().min(1).max(9),
+  elo: z.int().min(1320).max(3190),
+  think: z.int().min(100).max(10000),
+  at: z.number(),
+  // Cuándo empezó, para la fecha del PGN.
+  began: z.number().optional(),
+});
+export type ChessGame = z.infer<typeof chessGame>;
+export const arcade = z.object({
+  best: z.record(game, z.number().min(0).max(1e9)).default({}),
+  stats: z
+    .record(game, z.object({ played: z.int().min(0), won: z.int().min(0) }))
+    .default({}),
+  chess: chessGame.nullable().default(null),
+});
 export const name = z.string().trim().min(1).max(40);
 export const profile = z.object({
   version: z.literal(2),
@@ -48,6 +71,7 @@ export const profile = z.object({
     .default({}),
   // Series quitadas de «Continuar viendo» hasta que se vuelvan a ver.
   dismissed: z.record(z.string().regex(/^\d{1,10}$/), z.number()).default({}),
+  arcade: arcade.default({ best: {}, stats: {}, chess: null }),
 });
 export type Profile = z.infer<typeof profile>;
 export function fresh(name: string): Profile {
@@ -67,6 +91,7 @@ export const today = (at = Date.now()) => {
 // Completa los perfiles guardados por versiones anteriores.
 export function upgrade(p: Profile) {
   p.dismissed ??= {};
+  p.arcade ??= { best: {}, stats: {}, chess: null };
   p.prefs.skip ??= "button";
   p.prefs.saver ??= 3;
   p.prefs.blur ??= "strong";
@@ -113,6 +138,21 @@ export function merge(
       episodes: Math.max(old?.episodes || 0, v.episodes),
     };
   }
+  for (const [k, v] of Object.entries(p.arcade.best)) {
+    const old = result.arcade.best[k];
+    result.arcade.best[k] =
+      old === undefined ? v : lower(k) ? Math.min(old, v) : Math.max(old, v);
+  }
+  for (const [k, v] of Object.entries(p.arcade.stats)) {
+    const old = result.arcade.stats[k];
+    result.arcade.stats[k] = {
+      played: Math.max(old?.played || 0, v.played),
+      won: Math.max(old?.won || 0, v.won),
+    };
+  }
+  const saved = result.arcade.chess;
+  if (!saved || (mode === "latest" && (p.arcade.chess?.at || 0) > saved.at))
+    result.arcade.chess = p.arcade.chess;
   if (mode === "latest") result.prefs = p.prefs;
   return result;
 }

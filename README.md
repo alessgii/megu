@@ -38,6 +38,16 @@ MEGU detecta cuándo no hay internet y muestra «Sin conexión». Oculta o desha
 
 A los 3 minutos sin actividad ni reproducción aparece la fecha y la hora sobre imágenes de lo que has visto, con alguna sugerencia. También aparece con un vídeo en pausa. La imagen y la posición del reloj cambian cada 20 segundos. Se quita moviendo el ratón, pulsando una tecla, tocando la pantalla o con cualquier orden del control remoto. El tiempo y el difuminado se cambian en Configuración.
 
+## Megu Arcade
+
+Cuatro juegos para el rato entre capítulos, sin conexión y con récords por perfil: Snake (tres velocidades, con paredes o cruzando los bordes), Tetris (maratón o 40 líneas, con pieza guardada y sombra de caída, y un modo clásico con las reglas del de Game Boy según [Hard Drop Wiki](<https://harddrop.com/wiki/Tetris_(Game_Boy)>)), Buscaminas (tres niveles; la primera casilla siempre es segura y se buscan tableros que no obliguen a adivinar) y ajedrez.
+
+El ajedrez se juega contra Stockfish, en ocho niveles o a medida (Elo de 1320 a 3190 y tiempo por jugada), o entre dos personas en la misma pantalla. Tiene pista, valoración, repaso de jugadas y copia en PGN. La partida se guarda sola en el perfil. Los Elo son los que declara el motor; en un equipo lento jugará algo peor.
+
+Los juegos se pausan al cambiar de ventana, al salir el protector de pantalla y al abrir un episodio desde el control remoto. Récords y partida entran en la copia de seguridad.
+
+Piezas de terceros: [Stockfish.js](https://github.com/nmrugg/stockfish.js) 19 Lite (GPL-3.0, texto en `public/stockfish/Copying.txt`), [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause) y las piezas «cburnett» de Colin M. L. Burnett (GPL-2.0 o posterior), tomadas de [Lichess](https://github.com/lichess-org/lila). El código fuente del motor está en su repositorio.
+
 ## Descarga autorizada
 
 Inicio muestra la temporada actual y los episodios que salen hoy según AniList, en la hora de tu equipo. Se actualiza al cambiar el día y cada seis horas. La hora es la de emisión: los proveedores pueden tardar más en publicar el episodio. El carrusel avanza cada ocho segundos, cambia en cada visita y omite lo que tengas en Terminado o Abandonado.
@@ -53,7 +63,16 @@ La página **Descargas** separa lo que está en curso, lo que falló y lo comple
 **Importación avanzada**, en el menú «⋯» de la temporada, permite pegar enlaces directos públicos HTTP(S), uno por episodio, o un arreglo JSON. Para seleccionar entre proveedores y calidades repite el número de episodio con diferentes variantes. Ejemplo de formato con una dirección ilustrativa.
 
 ```json
-[{"episode":1,"provider":"Archivo propio","quality":720,"audio":"ja","sub":"es","url":"https://example.org/1.webm"}]
+[
+  {
+    "episode": 1,
+    "provider": "Archivo propio",
+    "quality": 720,
+    "audio": "ja",
+    "sub": "es",
+    "url": "https://example.org/1.webm"
+  }
+]
 ```
 
 La calidad se expresa en líneas verticales. La preferencia por japonés y subtítulos en español depende de los datos declarados. Los enlaces simples quedan sin calidad ni idiomas declarados. Se descarga un archivo por episodio del manifiesto. En el modo manual se requiere una entrada por episodio. La importación manual no descarga listas HLS ni procesa inicios de sesión o páginas intermedias. Los enlaces firmados permanecen en la base local. HTTP 403 indica que el servidor rechazó el acceso, también en AnimeAV1. No se cambian credenciales o cabeceras para evitarlo. Cancela la tarea si necesitas proporcionar otro enlace. La recuperación depende del soporte de Range del servidor. Si devuelve 200 se vuelve a empezar. FFmpeg lee el archivo entero antes de publicarlo y decodifica los fotogramas clave y el audio. Detecta cortes y zonas dañadas, pero un daño mínimo entre fotogramas clave puede pasar. Sin un tamaño o checksum fiable no se pueden detectar todos los truncamientos.
@@ -65,7 +84,6 @@ En Perfil puedes crear, renombrar y borrar perfiles, y ver el historial por seri
 **Importar lista**, en Perfil, añade una lista exportada en XML de MyAnimeList o Legion Anime. Los títulos se buscan en AniList por su identificador de MyAnimeList. Solo rellena lo que falta y no cambia progreso, estados ni notas existentes. Los episodios de las series terminadas se pueden marcar como vistos. MEGU guarda además una copia diaria de cada perfil en data/copias y conserva las siete últimas. Antes de importar se guarda una copia del perfil en data/antes-importar-*.json.
 
 `npm test` utiliza Chromium de Playwright, un servidor HTTP en loopback, un WebM creado con FFmpeg y carpetas temporales. AniList y MEGA se simulan, así que no depende de internet. Instala Chromium con `npx playwright install chromium` si falta. `node preview.mjs` captura las vistas de escritorio y móvil con el servidor iniciado.
-
 
 Para repetir la auditoría en vivo ejecuta `node audit.ts` tras compilar. Utiliza SQLite y almacenamiento aislados, descarga el corto de dominio público Katsudou Shashin y verifica el catálogo de cuatro franquicias. En MEGA comprueba atributos sin transferir el vídeo. Las pruebas dependen de la disponibilidad y de los catálogos observados en diciembre de 2026.
 

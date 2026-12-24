@@ -6,15 +6,17 @@
   "scripts": {
     "build": "tsc && vite build",
     "start": "node server.ts",
-    "test": "node --test --test-concurrency=1 test.ts streaming.test.ts stability.test.ts navigation.test.ts features.test.ts"
+    "test": "node --test --test-concurrency=1 test.ts streaming.test.ts stability.test.ts navigation.test.ts features.test.ts arcade.test.ts"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",
     "@fontsource-variable/manrope": "^5.3.2",
     "@fontsource/anton": "^5.3.1",
+    "@fontsource/press-start-2p": "^5.3.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "chess.js": "^1.4.0",
     "fastify": "^5.12.10",
     "hls.js": "^1.7.5",
     "ipaddr.js": "^2.5.0",

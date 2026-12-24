@@ -187,6 +187,8 @@ export function Saver({ busy }: { busy: boolean }) {
     const start = () => {
       since = Date.now();
       anchor = undefined;
+      // Los juegos se ponen en pausa.
+      window.dispatchEvent(new Event("megu-idle"));
       turn(true);
     };
     const running = () =>

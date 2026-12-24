@@ -7,20 +7,30 @@ const pages: Record<string, string> = {
   descargas: "Descargas",
   buscar: "Buscar",
   explorar: "Explorar",
+  arcade: "Arcade",
   calendario: "Calendario",
   resumen: "Resumen",
   configuracion: "Configuración",
   perfil: "Perfil",
 };
-type Place = { page?: string; id?: number; query?: string; filter?: string };
-function address({ page = "Inicio", id, query, filter }: Place) {
+type Place = {
+  page?: string;
+  id?: number;
+  query?: string;
+  filter?: string;
+  // Juego de Megu Arcade: #/arcade/snake
+  game?: string;
+};
+function address({ page = "Inicio", id, query, filter, game }: Place) {
   if (id) return "#/anime/" + id;
   const slug = Object.keys(pages).find((k) => pages[k] === page) || "";
   const params = new URLSearchParams({
     ...(query && { q: query }),
     ...(filter && filter !== "Todos" && { estado: filter }),
   });
-  return "#/" + slug + (params.size ? "?" + params : "");
+  return (
+    "#/" + slug + (game ? "/" + game : "") + (params.size ? "?" + params : "")
+  );
 }
 const key = () => String(history.state?.key ?? "inicio");
 const saved = (k: string) => Number(sessionStorage.getItem("scroll:" + k)) || 0;
@@ -32,6 +42,7 @@ function read() {
   return {
     page: pages[slug] || "Inicio",
     id: slug === "anime" ? Number(value) || 0 : 0,
+    game: slug === "arcade" ? value || "" : "",
     query: search.get("q") || "",
     filter: search.get("estado") || "Todos",
     k,
