@@ -3,7 +3,8 @@
 import { explain, get } from "./net.ts";
 import { agent, mega, type Offer } from "./providers.ts";
 import {
-  norm,
+  named,
+  searches,
   numbering,
   episodeKey,
   atEpisode,
@@ -46,33 +47,31 @@ async function site(
   if (!r.ok) throw Error("JKAnime HTTP " + r.status);
   return r;
 }
-function titleKey(t: string) {
-  return norm(t.replace(/&amp;/gi, "&").replace(/\s+\(TV\)$/i, ""));
-}
 export function slugFor(html: string, a: Anime) {
-  const names = [
-    a.title.romaji,
-    a.title.english,
-    a.title.romaji.replace(/ Part 1(?: & 2)?$/i, ""),
-  ]
-    .filter(Boolean)
-    .map(titleKey);
-  const matches = new Set<string>();
-  for (const m of html.matchAll(
-    /<h5>\s*<a\s+href="https:\/\/jkanime\.net\/([a-z0-9-]+)\/"[^>]*>([^<]+)<\/a>/gi,
-  ))
-    if (names.includes(titleKey(m[2]))) matches.add(m[1]);
-  return matches.size === 1 ? [...matches][0] : undefined;
+  const rows = [
+    ...html.matchAll(
+      /<h5>\s*<a\s+href="https:\/\/jkanime\.net\/([a-z0-9-]+)\/"[^>]*>([^<]+)<\/a>/gi,
+    ),
+  ].map((m) => ({
+    slug: m[1],
+    title: m[2].replace(/&amp;/gi, "&").replace(/\s+\(TV\)$/i, ""),
+  }));
+  const slugs = named(rows, a);
+  return slugs.length === 1 ? slugs[0] : undefined;
 }
 const cache = new Map<
   number,
   { until: number; task: Promise<Record<string, Offer>> }
 >();
 async function lookup(a: Anime, items: Index) {
-  const html = await (
-    await site(origin + "/buscar?q=" + encodeURIComponent(numbering(a).name))
-  ).text();
-  const slug = slugFor(html, a);
+  let slug: string | undefined;
+  for (const name of searches(a)) {
+    const html = await (
+      await site(origin + "/buscar?q=" + encodeURIComponent(name))
+    ).text();
+    slug = slugFor(html, a);
+    if (slug) break;
+  }
   if (!slug) return {};
   const r = await site(origin + "/" + slug + "/"),
     view = await r.text();
@@ -178,6 +177,8 @@ export type Variant = {
   server: string;
   quality: number;
   kind: "mp4" | "hls" | "mega";
+  // MPV puede abrirlo, pero el navegador no reconoce sus fragmentos como vídeo.
+  external?: boolean;
 };
 function quality(label: string) {
   return Number(label.match(/\b(\d{3,4})p?\b/i)?.[1] || 0);
@@ -293,7 +294,10 @@ export async function jkVariants(
 export function pick(rows: Variant[], server = "", q = 0) {
   const v = rows
     .filter((x) => (!server || server === x.server) && (!q || q === x.quality))
-    .sort((a, b) => b.quality - a.quality)[0];
+    .sort(
+      (a, b) =>
+        Number(!!a.external) - Number(!!b.external) || b.quality - a.quality,
+    )[0];
   if (!v)
     throw Error(
       "Sin fuente compatible para el servidor y calidad seleccionados",

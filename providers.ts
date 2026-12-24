@@ -6,7 +6,8 @@ import {
   atEpisode,
   units,
   type Index,
-  norm,
+  named,
+  searches,
   numbering,
   episodeKey,
   aired,
@@ -48,21 +49,17 @@ async function page(url: string, signal?: AbortSignal) {
 }
 // Adaptación de search_animeav1, episodes_list_animeav1 y pick_animeav1_language (GPLv3).
 export function matches(html: string, a: Anime) {
-  const names = [
-    a.title.romaji,
-    a.title.english,
-    a.title.romaji.replace(/ Part 1(?: & 2)?$/i, ""),
-  ]
-    .filter(Boolean)
-    .map(norm);
-  return html
-    .split('<article class="group/item')
-    .slice(1)
-    .flatMap((chunk) => {
-      const title = chunk.match(/<h3[^>]*>([^<]+)/)?.[1],
-        slug = chunk.match(/href="\/media\/([a-z0-9-]+)"/)?.[1];
-      return title && slug && names.includes(norm(title)) ? [slug] : [];
-    });
+  return named(
+    html
+      .split('<article class="group/item')
+      .slice(1)
+      .flatMap((chunk) => {
+        const title = chunk.match(/<h3[^>]*>([^<]+)/)?.[1],
+          slug = chunk.match(/href="\/media\/([a-z0-9-]+)"/)?.[1];
+        return title && slug ? [{ title, slug }] : [];
+      }),
+    a,
+  );
 }
 export function listing(
   html: string,
@@ -187,12 +184,16 @@ export async function discover(
     return out;
   }
   if (!a.idMal) throw Error("Sin identificador MAL");
-  const html = await page(
-    av +
-      "/catalogo?search=" +
-      encodeURIComponent(numbering(a).name).replaceAll("%20", "+"),
-  );
-  const slugs = matches(html, a);
+  let slugs: string[] = [];
+  for (const name of searches(a)) {
+    const html = await page(
+      av +
+        "/catalogo?search=" +
+        encodeURIComponent(name).replaceAll("%20", "+"),
+    );
+    slugs = matches(html, a);
+    if (slugs.length) break;
+  }
   if (slugs.length !== 1) throw Error("AnimeAV1 · Sin coincidencia inequívoca");
   return listing(await page(av + "/media/" + slugs[0]), slugs[0], a, items);
 }

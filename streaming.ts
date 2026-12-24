@@ -39,25 +39,58 @@ async function playlist(url: string, signal: AbortSignal) {
 function height(line: string) {
   return Number(line.match(/RESOLUTION=\d+x(\d+)/i)?.[1] || 0);
 }
-export async function expand(rows: Variant[]) {
-  const result: Variant[] = [],
-    errors: string[] = [];
-  for (const v of rows) {
-    if (v.kind !== "hls") {
-      result.push(v);
-      continue;
-    }
-    try {
-      const lines = await playlist(v.url, AbortSignal.timeout(12000));
-      result.push(v);
-      for (const q of new Set(
-        lines.filter((l) => l.startsWith("#EXT-X-STREAM-INF:")).map(height),
-      ))
-        if (q > 0 && q !== v.quality) result.push({ ...v, quality: q });
-    } catch (e: any) {
-      errors.push(e.message);
-    }
+// Algunos servidores entregan imágenes donde debería ir el vídeo. Se mira el primer fragmento.
+async function watchable(url: string, lines: string[], signal: AbortSignal) {
+  const first = (list: string[], from: string) => {
+    const line = list.find((l) => l.trim() && !l.startsWith("#"));
+    return line && new URL(line.trim(), from).href;
+  };
+  let part = first(lines, url);
+  if (part && lines.some((l) => l.startsWith("#EXT-X-STREAM-INF:")))
+    part = first(await playlist(part, signal), part);
+  if (!part) return false;
+  const r = await request(part, 0, signal, undefined, "bytes=0-15");
+  try {
+    if (![200, 206].includes(r.statusCode || 0))
+      throw Error("HLS HTTP " + r.statusCode);
+    for await (const chunk of r)
+      // PNG, JPEG, GIF, WebP o una página.
+      return !/^(?:89504e47|ffd8ff|47494638|52494646|3c)/.test(
+        (chunk as Buffer).subarray(0, 4).toString("hex"),
+      );
+    return false;
+  } finally {
+    r.destroy();
   }
+}
+export async function expand(rows: Variant[]) {
+  const errors: string[] = [];
+  const result = (
+    await Promise.all(
+      rows.map(async (v) => {
+        if (v.kind !== "hls") return [v];
+        try {
+          const signal = AbortSignal.timeout(12000),
+            lines = await playlist(v.url, signal);
+          const one = (await watchable(v.url, lines, signal))
+            ? v
+            : { ...v, external: true };
+          const heights = new Set(
+            lines.filter((l) => l.startsWith("#EXT-X-STREAM-INF:")).map(height),
+          );
+          return [
+            one,
+            ...[...heights]
+              .filter((q) => q > 0 && q !== v.quality)
+              .map((quality) => ({ ...one, quality })),
+          ];
+        } catch (e: any) {
+          errors.push(e.message);
+          return [];
+        }
+      }),
+    )
+  ).flat();
   if (!result.length && errors.length) throw Error(errors.join(" · "));
   return result;
 }
