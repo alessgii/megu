@@ -1,4 +1,13 @@
-import { explain, get as download } from "./net.ts";
+import {
+  explain,
+  get as download,
+  Offline,
+  online,
+  probe as checkNetwork,
+  watchNetwork,
+} from "./net.ts";
+import { playlist, type Queue, type Sleep } from "./queue.ts";
+import { aniskip, chapters, type Skip } from "./skips.ts";
 import { remote } from "./remote.ts";
 import { gateway, mpvPath, session, expand } from "./streaming.ts";
 import { jkCatalog, jkVariants, pick, type Variant } from "./jkanime.ts";
@@ -18,6 +27,8 @@ import {
   aired,
   offset,
   serial,
+  marathon,
+  resume,
 } from "./series.ts";
 import {
   discover,
@@ -46,6 +57,9 @@ import {
   type Anime,
   onAir,
   type Season,
+  explore,
+  extras,
+  schedule,
 } from "./catalog.ts";
 import {
   key,
@@ -59,6 +73,8 @@ import {
   merge,
   select,
   type Profile,
+  today,
+  upgrade,
 } from "./model.ts";
 import { identify } from "./identify.ts";
 import { forgetQuota, transfer, type Job } from "./download.ts";
@@ -119,6 +135,7 @@ const config = get("config", {
   limit: 2,
 });
 const profiles = get<Profile[]>("profiles", [fresh("Ales")]);
+for (const p of profiles) upgrade(p);
 let active = get("active", 0);
 if (!profiles[active]) active = 0;
 // Borrar un perfil recorre las posiciones: cada uno conserva su número hasta reiniciar.
@@ -203,8 +220,18 @@ async function work(j: Job) {
     files[j.key] = j.path;
     save("files", files);
     j.state = "Completa";
+    void skips(j.key).catch(() => {});
   } catch (e: any) {
-    if (e instanceof Quota && !c.signal.aborted) {
+    // Perder la conexión no gasta intentos: la tarea espera a que vuelva.
+    const lost =
+      !c.signal.aborted &&
+      !(e instanceof Quota) &&
+      (e instanceof Offline || explain(e).status === 502) &&
+      !(await checkNetwork());
+    if (lost) {
+      j.state = "En cola";
+      j.error = "";
+    } else if (e instanceof Quota && !c.signal.aborted) {
       j.state = "En cola";
       j.notBefore = e.until;
       j.error =
@@ -236,7 +263,8 @@ setInterval(() => {
       j.state === "En cola" &&
       !workers.has(j.key) &&
       (j.notBefore || 0) <= Date.now() &&
-      workers.size < config.limit
+      workers.size < config.limit &&
+      online()
     )
       void work(j);
   if (workers.size) commit();
@@ -398,7 +426,7 @@ async function refreshSeason() {
     season &&
     now - season.at < 6 * 36e5 &&
     new Date(season.at).toDateString() === new Date(now).toDateString();
-  if (current || checking || now < recheck) return;
+  if (current || checking || now < recheck || !online()) return;
   checking = true;
   try {
     const found = await onAir(new Date(now));
@@ -421,6 +449,7 @@ async function refreshSeason() {
     };
     save("items", items);
     save("season", season);
+    await calendar(season);
     await describe(season);
   } catch (e) {
     // Sin conexión se sigue mostrando lo último conocido.
@@ -428,6 +457,110 @@ async function refreshSeason() {
     console.error("Temporada actual ·", explain(e).message);
   } finally {
     checking = false;
+  }
+}
+const pause = (ms: number) => new Promise((ok) => setTimeout(ok, ms).unref());
+async function calendar(target: Season) {
+  const followed = new Set(
+    profiles.flatMap((p) =>
+      Object.keys(p.flags)
+        .filter((id) => p.flags[id].status !== "Abandonado")
+        .map(Number),
+    ),
+  );
+  const start = new Date().setHours(0, 0, 0, 0);
+  target.week = await schedule(start - 6 * 864e5, start + 8 * 864e5, followed);
+  const missing = [...new Set(target.week.map((x) => x.id))].filter(
+    (id) => !items[id],
+  );
+  while (missing.length) {
+    await pause(1500);
+    for (const a of await catalog("", false, missing.splice(0, 24)))
+      items[a.id] = a;
+  }
+  save("items", items);
+  save("season", target);
+}
+// Fichas guardadas por versiones anteriores, sin duración ni estudio.
+async function fillItems() {
+  const old = Object.values(items)
+    .filter((a) => a.duration === undefined || a.idMal === undefined)
+    .map((a) => a.id);
+  while (old.length && online()) {
+    const batch = old.splice(0, 50);
+    try {
+      const found = new Map((await extras(batch)).map((a) => [a.id, a]));
+      for (const id of batch)
+        items[id] = {
+          ...items[id],
+          duration: null,
+          idMal: null,
+          ...found.get(id),
+        };
+    } catch {
+      return;
+    }
+    save("items", items);
+    await pause(2500);
+  }
+}
+type Skips = Record<string, { at: number; rows: Skip[] }>;
+const skipTimes = get<Skips>("skips", {});
+async function skips(k: string) {
+  const [id, , ep] = k.split(":").map(Number),
+    known = skipTimes[k],
+    file = files[k];
+  if (file && fs.existsSync(file)) {
+    const own = await chapters(file).catch(() => []);
+    if (own.length) return own;
+  }
+  const age = Date.now() - (known?.at || 0);
+  // Los capítulos recientes pueden tardar unos días en tener tiempos.
+  if (known && age < (known.rows.length ? 60 : 1) * 864e5) return known.rows;
+  if (!items[id] || !online()) return known?.rows || [];
+  try {
+    // Las fichas que venían con MEGU no traen el número que usa AniSkip.
+    if (items[id].idMal === undefined) {
+      const [more] = await extras([id]);
+      items[id] = { ...items[id], idMal: null, ...more };
+      save("items", items);
+    }
+    const mal = items[id].idMal;
+    if (!mal) return known?.rows || [];
+    const rows = await aniskip(mal, ep);
+    skipTimes[k] = { at: Date.now(), rows };
+    save("skips", skipTimes);
+    return rows;
+  } catch {
+    return known?.rows || [];
+  }
+}
+// Deja listos los tiempos de lo descargado, para que funcionen sin conexión.
+async function prepareSkips() {
+  for (const k of Object.keys(files)) {
+    if (skipTimes[k]?.rows.length || !online()) continue;
+    await skips(k);
+    await pause(1500);
+  }
+}
+// Una copia de cada perfil al día; se conservan las siete últimas de cada uno.
+async function dailyCopy() {
+  const dir = path.join(data, "copias");
+  await f.mkdir(dir, { recursive: true, mode: 0o700 });
+  for (const p of profiles) {
+    const label = p.name.replace(/[^\p{L}\d]+/gu, "-"),
+      name = today() + " " + label + ".json";
+    if (fs.existsSync(path.join(dir, name))) continue;
+    await f.writeFile(
+      path.join(dir, name),
+      JSON.stringify(backup(p, items, Object.keys(files))),
+      { mode: 0o600 },
+    );
+    const mine = (await f.readdir(dir))
+      .filter((x) => /^\d{4}-\d{2}-\d{2} /.test(x))
+      .filter((x) => x.slice(11) === label + ".json")
+      .sort();
+    for (const old of mine.slice(0, -7)) await f.unlink(path.join(dir, old));
   }
 }
 async function describe(target: Season) {
@@ -441,7 +574,7 @@ async function describe(target: Season) {
     .slice(0, 12);
   for (const id of missing) {
     // Despacio: son consultas de fondo a servicios con límite de peticiones.
-    await new Promise((ok) => setTimeout(ok, 3000).unref());
+    await pause(3000);
     try {
       await hydrate(id);
       const { description } = await availability(id);
@@ -586,6 +719,17 @@ await app.register(statics, { root: path.resolve("dist") });
 // Las portadas que falten se descargan al mostrarse, no todas al importar una lista.
 // Se responde sin esperar para no ocupar las conexiones del navegador, que reintenta.
 const covers = new Map<string, () => Promise<void>>();
+// Resultados de Explorar: solo pasan al catálogo si se abren o se añaden.
+const glimpsed = new Map<number, Anime>();
+const adopt = (id: number) => {
+  const a = items[id] || glimpsed.get(id);
+  if (!a) throw Error("Ficha inexistente");
+  if (!items[id]) {
+    items[id] = a;
+    save("items", items);
+  }
+};
+let looked = 0;
 let fetching = 0;
 async function fetchCovers() {
   if (fetching >= 4) return;
@@ -599,9 +743,10 @@ async function fetchCovers() {
 app.addHook("onRequest", async (req) => {
   const [, id, kind] =
     req.url.match(/^\/art\/(\d+)(cover|wide)\.jpg(?:\?|$)/) || [];
-  if (!id || !items[+id] || fs.existsSync(data + "/art/" + id + kind + ".jpg"))
+  const known = items[+id] || glimpsed.get(+id);
+  if (!id || !known || fs.existsSync(data + "/art/" + id + kind + ".jpg"))
     return;
-  covers.set(id + kind, () => art(items[+id], kind));
+  covers.set(id + kind, () => art(known, kind));
   void fetchCovers();
 });
 await app.register(statics, {
@@ -681,8 +826,12 @@ app.get("/thumb/:key", async (req, res) => {
   }
   return res.sendFile(path.basename(file), path.dirname(file));
 });
-app.get("/state", async (req) => ({
-  items: (req.query as any).items === String(revision) ? undefined : items,
+app.get("/state", async (req) => {
+  looked = Date.now();
+  return snapshot((req.query as any).items);
+});
+const snapshot = (version?: string) => ({
+  items: version === String(revision) ? undefined : items,
   revision,
   season,
   config,
@@ -695,7 +844,10 @@ app.get("/state", async (req) => ({
   jobs: jobs.map(({ url, path, page, partial, etag, ...j }) => j),
   scanning,
   report,
-}));
+  online: online(),
+  queue: queue.q,
+  sleep,
+});
 app.get("/disk", async () => {
   const sizes = await Promise.all(
     Object.values(files).map((p) =>
@@ -839,6 +991,27 @@ app.get("/sub/:key/:index", async (req, res) => {
   return res.type("text/vtt").send(v.stdout);
 });
 gateway(app);
+let sleep: Sleep = null;
+const onDisk = (k: string) => !!files[k] && fs.existsSync(files[k]);
+const queue = playlist(
+  get<Queue | undefined>("queue", undefined),
+  (q) => save("queue", q),
+  (k) => onDisk(k) || online(),
+);
+const sleepFor = z.union([
+  z.literal("episode"),
+  z.literal("off"),
+  z.int().min(1).max(600),
+]);
+function setSleep(value: unknown) {
+  const v = sleepFor.parse(value);
+  sleep =
+    v === "off"
+      ? null
+      : v === "episode"
+        ? { episode: true }
+        : { at: Date.now() + v * 6e4 };
+}
 const playable = new Map<string, { until: number; rows: Variant[] }>();
 setInterval(() => {
   for (const [url, v] of playable)
@@ -880,7 +1053,9 @@ app.post("/:op", async (req) => {
           { server: offer.provider, url: offer.url, kind: "mp4", quality: 0 },
         ];
       if (mode === "stream") {
-        rows = await expand(rows);
+        rows = (await expand(rows)).sort(
+          (a, b) => Number(!!a.external) - Number(!!b.external),
+        );
         if (rows.length && op === "variants")
           playable.set(offer.url, { rows, until: Date.now() + 45000 });
       }
@@ -894,12 +1069,19 @@ app.post("/:op", async (req) => {
       );
     if (op === "variants")
       return {
-        rows: rows.map(({ server, quality, kind }) => ({
+        rows: rows.map(({ server, quality, kind, external }) => ({
           server,
           quality,
           kind,
+          external,
         })),
       };
+    // Servidores que ya fallaron en el reproductor.
+    const avoid = z
+      .array(z.string().max(80))
+      .max(20)
+      .parse(b.avoid || []);
+    rows = rows.filter((x) => !avoid.includes(x.server));
     const requested = z
       .string()
       .max(80)
@@ -910,13 +1092,57 @@ app.post("/:op", async (req) => {
       .max(16000)
       .parse(b.quality ?? 0);
     const v =
-      rows
+      // Sin un servidor elegido, lo que solo abre MPV queda para el final.
+      (requested || rows.every((x) => x.external)
+        ? rows
+        : rows.filter((x) => !x.external)
+      )
         .filter((x) => !b.kind || x.kind === b.kind)
         .find(
           (x) =>
             (!requested || x.server === requested) && x.quality === quality,
         ) || pick(rows, requested, quality);
-    return session(k, v);
+    return { ...session(k, v), server: v.server, external: !!v.external };
+  }
+  if (op === "playlist") return queue.apply(b);
+  if (op === "skips") return { rows: await skips(key.parse(b.key)) };
+  if (op === "network") return { online: await checkNetwork() };
+  if (op === "explore") {
+    const found = await explore(
+      z
+        .object({
+          genres: z.array(z.string().max(30)).max(8).default([]),
+          year: z.int().min(0).max(2100).default(0),
+          season: z
+            .enum(["", "WINTER", "SPRING", "SUMMER", "FALL"])
+            .default(""),
+          format: z
+            .enum(["", "TV", "MOVIE", "OVA", "ONA", "SPECIAL"])
+            .default(""),
+          status: z
+            .enum(["", "RELEASING", "FINISHED", "NOT_YET_RELEASED"])
+            .default(""),
+          sort: z
+            .enum([
+              "POPULARITY_DESC",
+              "SCORE_DESC",
+              "TRENDING_DESC",
+              "START_DATE_DESC",
+            ])
+            .default("POPULARITY_DESC"),
+          page: z.int().min(1).max(200).default(1),
+        })
+        .parse(b),
+    );
+    for (const a of found.media) {
+      glimpsed.delete(a.id);
+      glimpsed.set(a.id, a);
+    }
+    for (const id of glimpsed.keys()) {
+      if (glimpsed.size <= 1500) break;
+      glimpsed.delete(id);
+    }
+    return found;
   }
   if (op === "inspect") {
     await hydrate(number.parse(b.id));
@@ -1027,7 +1253,13 @@ app.post("/:op", async (req) => {
     save("items", items);
     save("profiles", profiles);
     return result;
+  } else if (op === "sleep") {
+    setSleep(b.value);
+  } else if (op === "dismiss") {
+    p.dismissed[number.parse(b.id)] = Date.now();
+    save("profiles", profiles);
   } else if (op === "flags") {
+    adopt(number.parse(b.id));
     p.flags[number.parse(b.id)] = flag.parse({
       ...(b.value as object),
       at: Date.now(),
@@ -1060,10 +1292,18 @@ app.post("/:op", async (req) => {
         throw Error("Episodio no emitido o inválido");
     }
     const value = progress.parse({ ...(b.value as object), at: Date.now() });
+    // El reproductor acumula el tiempo si un guardado se retrasa o falla.
+    value.seconds = Math.min(900, value.seconds);
+    const before = owner.watch[keys[0]];
+    if (value.seconds || (keys.length === 1 && before?.seconds)) {
+      const day = (owner.days[today()] ??= { seconds: 0, episodes: 0 });
+      day.seconds += value.seconds;
+      if (value.seen && !before?.seen) day.episodes++;
+    }
     for (const k of keys)
       owner.watch[k] = {
         ...value,
-        seconds: (owner.watch[k]?.seconds || 0) + Math.min(10, value.seconds),
+        seconds: (owner.watch[k]?.seconds || 0) + value.seconds,
       };
     save("profiles", profiles);
   } else if (op === "queue" || op === "auto") {
@@ -1263,15 +1503,20 @@ app.post("/:op", async (req) => {
       saved = last,
       position = -1,
       duration = 0,
-      seconds = p.watch[k]?.seconds || 0;
+      seconds = 0;
     function update() {
       if (position < 0) return;
+      const seen = complete(position, duration),
+        day = (p.days[today()] ??= { seconds: 0, episodes: 0 });
+      day.seconds += seconds;
+      if (seen && !p.watch[k]?.seen) day.episodes++;
       p.watch[k] = {
         pos: position,
-        seen: complete(position, duration),
+        seen,
         at: Date.now(),
-        seconds,
+        seconds: (p.watch[k]?.seconds || 0) + seconds,
       };
+      seconds = 0;
       saved = Date.now();
       save("profiles", profiles);
     }
@@ -1327,29 +1572,53 @@ function remoteEpisode(k: string) {
     local,
   };
 }
-const listenRemote = await remote(
-  app,
-  () =>
-    Object.keys(files)
-      .sort((a, b) => a.localeCompare(b, "es", { numeric: true }))
-      .flatMap((k) => {
-        const row = remoteEpisode(k);
-        return row?.local ? [row] : [];
-      }),
-  async (query) => {
-    const results = await search(query);
-    return results.slice(0, 15).flatMap((anime) =>
-      episodes(items, anime, Object.keys(files))
-        .filter((k) => k.startsWith(anime.id + ":"))
-        .flatMap((k) => {
-          const row = remoteEpisode(k);
-          return row ? [row] : [];
-        }),
-    );
+const rows = (keys: string[]) => keys.flatMap((k) => remoteEpisode(k) || []);
+const listenRemote = await remote(app, {
+  library: () =>
+    rows(
+      Object.keys(files).sort((a, b) =>
+        a.localeCompare(b, "es", { numeric: true }),
+      ),
+    ).filter((row) => row.local),
+  explore: async (query) =>
+    (await search(query))
+      .slice(0, 15)
+      .flatMap((anime) =>
+        rows(
+          episodes(items, anime, Object.keys(files)).filter((k) =>
+            k.startsWith(anime.id + ":"),
+          ),
+        ),
+      ),
+  resume: () => {
+    const p = profiles[active];
+    return rows(
+      resume(items, p, Object.keys(files), durations, online()).slice(0, 12),
+    ).map((row) => ({
+      ...row,
+      progress: durations[row.key]
+        ? Math.min(1, (p.watch[row.key]?.pos || 0) / durations[row.key])
+        : 0,
+    }));
   },
-  remoteEpisode,
-  path.join(data, "art"),
-);
+  marathon: (id) =>
+    items[id]
+      ? marathon(
+          items,
+          items[id],
+          profiles[active],
+          Object.keys(files),
+          durations,
+          online(),
+        )
+      : [],
+  identify: remoteEpisode,
+  art: path.join(data, "art"),
+  queue,
+  online,
+  sleep: () => sleep,
+  setSleep,
+});
 try {
   await app.listen({ host: "127.0.0.1", port });
 } catch (error) {
@@ -1366,4 +1635,15 @@ console.log("Megu " + localUrl);
 if (!process.env.MEGU_TEST || process.env.MEGU_SEASON) {
   void refreshSeason();
   setInterval(refreshSeason, 60000).unref();
+}
+watchNetwork(() => Date.now() - looked < 15000 || workers.size > 0);
+if (!process.env.MEGU_TEST) {
+  const copy = () =>
+    void dailyCopy().catch((e) => console.error("Copia diaria", e));
+  copy();
+  setInterval(copy, 36e5).unref();
+  setTimeout(() => {
+    void fillItems();
+    void prepareSkips();
+  }, 45000).unref();
 }
