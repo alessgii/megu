@@ -237,6 +237,21 @@ export function SettingsPage({
           </select>
         </Setting>
         <Setting
+          label="Openings, endings y resúmenes"
+          help="Con tiempos de AniSkip. En maratón se saltan siempre."
+        >
+          <select
+            value={prefs.skip || "button"}
+            onChange={(e) =>
+              prefer({ skip: e.target.value as Profile["prefs"]["skip"] })
+            }
+          >
+            <option value="button">Mostrar un botón</option>
+            <option value="auto">Saltar solos</option>
+            <option value="off">No saltar</option>
+          </select>
+        </Setting>
+        <Setting
           label="Seguir con el siguiente episodio"
           help="Al terminar uno, empieza el que sigue."
         >
@@ -247,6 +262,26 @@ export function SettingsPage({
             onChange={() => prefer({ auto: !prefs.auto })}
           />
         </Setting>
+      </section>
+      <section className="panel">
+        <h2>Teclas del reproductor</h2>
+        <dl className="shortcuts">
+          {[
+            ["Espacio", "Pausar o seguir"],
+            ["← →", "10 segundos"],
+            ["↑ ↓", "Volumen"],
+            ["S", "Saltar opening o avanzar 85 s"],
+            ["N", "Siguiente capítulo"],
+            ["F", "Pantalla completa"],
+            ["M", "Silenciar"],
+            ["Esc", "Salir"],
+          ].map(([k, text]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{text}</dd>
+            </div>
+          ))}
+        </dl>
       </section>
     </div>
   );

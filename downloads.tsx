@@ -6,6 +6,7 @@ import {
   Pause,
   Play,
   RotateCw,
+  WifiOff,
 } from "lucide-react";
 import type { Anime } from "./catalog";
 import type { Job } from "./download";
@@ -167,7 +168,8 @@ export function Downloads({
   post,
   open,
   explore,
-}: Tools & { jobs: Job[]; explore: () => void }) {
+  online,
+}: Tools & { jobs: Job[]; explore: () => void; online: boolean }) {
   const active = jobs.filter(pending),
     failed = jobs.filter((j) => j.state === "Error"),
     done = jobs.filter((j) => j.state === "Completa");
@@ -183,12 +185,17 @@ export function Downloads({
           Abre un anime y elige «Descargar» en un episodio o en la temporada.
         </p>
         <button className="primary" onClick={explore}>
-          Buscar anime
+          Explorar anime
         </button>
       </div>
     );
   return (
     <>
+      {!online && !!going.length && (
+        <p className="calm">
+          <WifiOff /> Sin conexión. Las descargas siguen solas cuando vuelva.
+        </p>
+      )}
       {!!active.length && (
         <section>
           <div className="row heading">

@@ -4,7 +4,8 @@ import { back } from "./route";
 // Las flechas de los carruseles son para el ratón: con el teclado se avanza tarjeta a tarjeta.
 const controls =
   "button:not(:disabled), a[href], select:not(:disabled), input:not(:disabled), summary";
-const skipped = "section > h2 button, .dots button, [inert] *, [hidden]";
+const skipped =
+  "section > h2 button:not(.all), .dismiss, .dots button, [inert] *, [hidden]";
 const directions: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],
@@ -24,6 +25,14 @@ function opened(select: Element) {
     // Sin forma de saberlo, el desplegable conserva sus propias teclas.
     return true;
   }
+}
+
+// La cabecera es fija, pero al recorrer la página cuenta como su principio.
+function place(e: HTMLElement, from: HTMLElement) {
+  const r = e.getBoundingClientRect();
+  return e.closest("header") && !from.closest("header")
+    ? new DOMRect(r.x, r.y - scrollY, r.width, r.height)
+    : r;
 }
 
 export function closest(
@@ -104,7 +113,7 @@ export function useArrows() {
           target.getBoundingClientRect(),
           list
             .filter((x) => x !== target)
-            .map((item) => ({ item, rect: item.getBoundingClientRect() })),
+            .map((item) => ({ item, rect: place(item, target) })),
           way,
           innerWidth,
           column,

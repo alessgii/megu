@@ -1,21 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Anime } from "./catalog";
-import { picture, type State } from "./shared";
+import type { Index } from "./series";
+import { picture, shuffle, type State } from "./shared";
 
 export const popular = [
   16498, 101922, 113415, 154587, 11061, 21087, 1535, 21, 127230, 20605, 20,
   21519, 20958, 20665, 21355, 5114, 21459, 21507, 101759, 11757, 21856, 110277,
   99147, 20755, 20954,
 ];
-const shuffle = <T>(list: T[]) =>
-  list
-    .map((x) => [Math.random(), x] as const)
-    .sort((a, b) => a[0] - b[0])
-    .map(([, x]) => x);
 
 // Sobre todo lo que se emite esta temporada, con algún clásico que falte por ver.
-export function choose(d: State): Anime[] {
-  const { items, season, p } = d;
+export function choose(d: State, items: Index): Anime[] {
+  const { season, p } = d;
   const wanted = (ids: number[]) =>
     ids
       .map((id) => items[id])
@@ -25,6 +21,12 @@ export function choose(d: State): Anime[] {
           a.status !== "NOT_YET_RELEASED" &&
           !["Terminado", "Abandonado"].includes(p.flags[a.id]?.status),
       );
+  // Sin conexión solo se propone lo que se puede ver.
+  if (!d.online) {
+    const ids = [...new Set(d.files.map((k) => +k.split(":")[0]))];
+    const saved = shuffle(ids.map((id) => items[id]).filter(Boolean));
+    if (saved.length) return saved.slice(0, 7);
+  }
   const today = season?.today.map((x) => x.id) || [];
   const fresh = [...new Set(wanted([...(season?.ids || []), ...today]))];
   const classics = shuffle(
@@ -36,11 +38,11 @@ export function choose(d: State): Anime[] {
   return list.length ? list : popular.map((id) => items[id]).filter(Boolean);
 }
 
-export function useCarousel(d: State | undefined, running: boolean) {
+export function useCarousel(d: State, items: Index, running: boolean) {
   const [slide, show] = useState(0);
   const slides = useMemo(
-    () => (d ? choose(d) : []),
-    [!d, d?.season?.at, d?.active],
+    () => choose(d, items),
+    [d.season?.at, d.active, d.online, !Object.keys(items).length],
   );
   const at = slides.length ? slide % slides.length : 0;
   useEffect(() => {

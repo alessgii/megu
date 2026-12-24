@@ -6,6 +6,9 @@ const pages: Record<string, string> = {
   lista: "Mi lista",
   descargas: "Descargas",
   buscar: "Buscar",
+  explorar: "Explorar",
+  calendario: "Calendario",
+  resumen: "Resumen",
   configuracion: "Configuración",
   perfil: "Perfil",
 };

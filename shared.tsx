@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { useApp } from "./app";
 import type { Anime, Season } from "./catalog";
 import { Cover } from "./cover";
 import type { Job } from "./download";
@@ -19,12 +20,27 @@ export type State = {
   jobs: Job[];
   report: string;
   scanning: boolean;
+  online: boolean;
+  queue: { keys: string[]; marathon: boolean };
+  sleep: { at?: number; episode?: boolean } | null;
+};
+export type Flag = {
+  favorite: boolean;
+  list: boolean;
+  status: string;
+  rating: number;
+  at: number;
 };
 export type Props = {
   post: (s: string, b: unknown) => Promise<boolean>;
   msg: (s: string) => void;
 };
-export type Choice = { server: string; quality: number; kind: string };
+export type Choice = {
+  external?: boolean;
+  server: string;
+  quality: number;
+  kind: string;
+};
 export type Intent = {
   key: string;
   provider: string;
@@ -36,9 +52,18 @@ export type Online = {
   hls: boolean;
   local?: boolean;
   provider: string;
+  server?: string;
+  // Solo MPV puede abrirlo.
+  external?: boolean;
+  // Elegido a mano: si falla no se cambia por otro.
+  chosen?: boolean;
 };
-export const time = (n: number) =>
-  Math.floor(n / 60) + ":" + String(Math.floor(n % 60)).padStart(2, "0");
+export const time = (n: number) => {
+  const two = (x: number) => String(Math.floor(x)).padStart(2, "0");
+  return n >= 3600
+    ? Math.floor(n / 3600) + ":" + two((n % 3600) / 60) + ":" + two(n % 60)
+    : Math.floor(n / 60) + ":" + two(n % 60);
+};
 export const genres: Record<string, string> = {
   Action: "Acción",
   Adventure: "Aventura",
@@ -52,6 +77,34 @@ export const genres: Record<string, string> = {
   Sports: "Deportes",
   "Sci-Fi": "Ciencia ficción",
   "Slice of Life": "Vida cotidiana",
+  Drama: "Drama",
+  Romance: "Romance",
+  Mecha: "Mecha",
+  Thriller: "Suspenso",
+  Ecchi: "Ecchi",
+  "Mahou Shoujo": "Chicas mágicas",
+};
+export const formats: Record<string, string> = {
+  TV: "Serie",
+  TV_SHORT: "Corto",
+  MOVIE: "Película",
+  SPECIAL: "Especial",
+  OVA: "OVA",
+  ONA: "ONA",
+  MUSIC: "Música",
+};
+export const clock = (at: number) =>
+  new Date(at).toLocaleTimeString("es", { hour: "numeric", minute: "2-digit" });
+// Minutos por capítulo: AniList los publica casi siempre.
+export const minutes = (a?: Anime) =>
+  a?.duration || (a?.format === "MOVIE" ? 100 : 24);
+export const span = (seconds: number) => {
+  const m = Math.round(seconds / 60);
+  if (m < 60) return m + " min";
+  const h = Math.floor(m / 60);
+  return h < 48
+    ? h + " h" + (m % 60 ? " " + (m % 60) + " min" : "")
+    : Math.floor(h / 24) + " días" + (h % 24 ? " y " + (h % 24) + " h" : "");
 };
 export const relations: Record<string, string> = {
   SEQUEL: "Secuela",
@@ -82,6 +135,11 @@ export const plain = (html = "") =>
     .trim();
 export const title = (a: Anime) =>
   a.title.romaji || a.title.english || a.title.native;
+export const shuffle = <T,>(list: T[]) =>
+  list
+    .map((x) => [Math.random(), x] as const)
+    .sort((a, b) => a[0] - b[0])
+    .map(([, x]) => x);
 export const picture = (a: Anime, wide = false) =>
   "/art/" + a.id + (wide && a.bannerImage ? "wide" : "cover") + ".jpg";
 export const descriptions: Record<number, string> = {
@@ -96,33 +154,42 @@ export const descriptions: Record<number, string> = {
   20605:
     "Un encuentro inesperado transforma a Ken Kaneki en un ser atrapado entre dos mundos, el de los humanos y el de los ghouls.",
 };
-export async function api(url: string, body?: unknown) {
-  const r = await fetch(
-    "/" + url,
-    body
-      ? {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        }
-      : {},
-  );
+export class Down extends Error {}
+export async function api(url: string, body?: unknown, keepalive = false) {
+  let r: Response;
+  try {
+    r = await fetch(
+      "/" + url,
+      body
+        ? {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+            keepalive,
+          }
+        : {},
+    );
+  } catch {
+    throw new Down("MEGU no responde");
+  }
   const v = await r.json();
   if (!r.ok) throw Error(v.error || r.statusText);
   return v;
 }
 export function Rail({
   label,
+  more,
   children,
 }: {
   label: string;
+  more?: { label: string; run: () => void };
   children: React.ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null),
     [scrolls, set] = useState(false);
   const check = () => {
-    const box = ref.current!;
-    set(box.scrollWidth > box.clientWidth + 1);
+    const box = ref.current;
+    if (box) set(box.scrollWidth > box.clientWidth + 1);
   };
   useEffect(check);
   useEffect(() => {
@@ -135,6 +202,11 @@ export function Rail({
       <h2 className={scrolls ? "" : "fits"}>
         {label}
         <span />
+        {more && (
+          <button className="all" onClick={more.run}>
+            {more.label}
+          </button>
+        )}
         <button
           aria-label="Anterior"
           onClick={() =>
@@ -158,7 +230,7 @@ export function Rail({
     </section>
   );
 }
-export const empty = {
+export const empty: Flag = {
   favorite: false,
   list: false,
   status: "",
@@ -173,26 +245,66 @@ export const statuses = [
   "Abandonado",
 ];
 
+export function Poster({ a, note }: { a: Anime; note?: string }) {
+  const { open, done, d } = useApp();
+  const seen = done.get(a.id) || 0,
+    total = a.episodes || 0,
+    status = d.p.flags[a.id]?.status;
+  return (
+    <button className="poster" onClick={() => open(a.id)}>
+      <span className="art">
+        <Cover id={a.id} />
+        {status === "Terminado" || (total > 0 && seen >= total) ? (
+          <b className="badge">
+            <Check /> Visto
+          </b>
+        ) : (
+          seen > 0 &&
+          total > 0 && (
+            <i className="bar" style={{ width: (seen / total) * 100 + "%" }} />
+          )
+        )}
+      </span>
+      <strong title={title(a)}>{title(a)}</strong>
+      <small>
+        {note ||
+          [
+            a.startDate.year,
+            formats[a.format] || a.format,
+            a.episodes > 1 ? a.episodes + " ep." : "",
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+      </small>
+    </button>
+  );
+}
 export function Posters({
   list,
-  open,
   notes,
 }: {
   list: Anime[];
-  open: (id: number) => void;
   notes?: Record<number, string>;
 }) {
-  return list.map((x) => (
-    <button key={x.id} className="poster" onClick={() => open(x.id)}>
-      <Cover id={x.id} />
-      <strong>{title(x)}</strong>
-      <small>
-        {notes?.[x.id] ||
-          x.startDate.year +
-            " · " +
-            x.format +
-            (x.episodes ? " · " + x.episodes + " ep." : "")}
-      </small>
-    </button>
-  ));
+  return list.map((a) => <Poster key={a.id} a={a} note={notes?.[a.id]} />);
+}
+export function Blank({
+  icon,
+  title,
+  text,
+  children,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  text: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="blank">
+      {icon}
+      <h2>{title}</h2>
+      <p>{text}</p>
+      {children}
+    </div>
+  );
 }

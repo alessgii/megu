@@ -5,6 +5,7 @@ import {
   ListPlus,
   Pencil,
   Plus,
+  Sparkles,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -14,16 +15,11 @@ import { parseList, type Entry } from "./list";
 import { Cover } from "./cover";
 import { Modal } from "./modal";
 import { display } from "./series";
+import { minutes, span } from "./shared";
 
 type Post = (op: string, body: unknown) => Promise<boolean>;
 const count = (n: number, one: string, many: string) =>
   n.toLocaleString("es") + " " + (n === 1 ? one : many);
-const duration = (seconds: number) => {
-  const minutes = Math.floor(seconds / 60);
-  return minutes < 60
-    ? minutes + " min"
-    : Math.floor(minutes / 60) + " h " + (minutes % 60) + " min";
-};
 function day(at: number) {
   const start = (n: number) => new Date(n).setHours(0, 0, 0, 0);
   const days = Math.round((start(Date.now()) - start(at)) / 864e5);
@@ -294,6 +290,8 @@ function AddList({
 }
 
 export function ProfilePage({
+  recap,
+  online,
   importList,
   p,
   profiles,
@@ -304,6 +302,8 @@ export function ProfilePage({
   msg,
   open,
 }: {
+  recap: () => void;
+  online: boolean;
   importList: ImportList;
   p: Profile;
   profiles: string[];
@@ -334,7 +334,10 @@ export function ProfilePage({
     if (items[id]) history.set(id, [...(history.get(id) || []), k]);
   }
   const seen = Object.keys(p.watch).filter(finished).length,
-    seconds = Object.values(p.watch).reduce((n, w) => n + w.seconds, 0);
+    seconds = Object.values(p.watch).reduce((n, w) => n + w.seconds, 0),
+    total = Object.keys(p.watch)
+      .filter(finished)
+      .reduce((n, k) => n + minutes(items[+k.split(":")[0]]) * 60, 0);
   const rows = [...history].slice(0, all ? undefined : 12);
   return (
     <>
@@ -363,11 +366,18 @@ export function ProfilePage({
             <h2>{p.name}</h2>
             <small>
               {count(seen, "episodio visto", "episodios vistos")} ·{" "}
-              {count(history.size, "serie", "series")} · {duration(seconds)}{" "}
-              reproducidos en MEGU
+              {count(history.size, "título", "títulos")} · unos {span(total)} de
+              anime
+            </small>
+            <small>
+              {span(seconds)} medidos en MEGU. Lo importado o marcado a mano no
+              suma tiempo medido.
             </small>
           </div>
           <div className="tools">
+            <button className="primary" onClick={recap}>
+              <Sparkles /> Ver tu resumen
+            </button>
             <button className="secondary" onClick={() => show("rename")}>
               <Pencil /> Renombrar
             </button>
@@ -381,7 +391,10 @@ export function ProfilePage({
         <div className="setting">
           <div>
             <strong>Copia de seguridad</strong>
-            <small>Progreso, listas y calificaciones. No incluye vídeos.</small>
+            <small>
+              Progreso, listas y calificaciones. MEGU guarda además una al día
+              en data/copias.
+            </small>
           </div>
           <div className="tools">
             <a className="secondary" href="/export">
@@ -420,12 +433,15 @@ export function ProfilePage({
           <div>
             <strong>Traer tu lista de otra app</strong>
             <small>
-              Archivo XML de MyAnimeList o Legion. Se suma a lo que ya tienes.
+              {online
+                ? "Archivo XML de MyAnimeList o Legion. Se suma a lo que ya tienes."
+                : "Necesita conexión para reconocer los títulos."}
             </small>
           </div>
           <div className="tools">
             <button
               className="secondary"
+              disabled={!online}
               onClick={() => chooser.current!.click()}
             >
               <ListPlus /> Importar lista
