@@ -1,5 +1,5 @@
 import type { Profile } from "./model.ts";
-import { identify } from "./model.ts";
+import { identify } from "./identify.ts";
 import type { Anime } from "./catalog.ts";
 export type Index = Record<number, Anime>;
 export const norm = (s: string) =>

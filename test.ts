@@ -1,7 +1,8 @@
 import { relinkCli } from "./series.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { select, identify, merge, fresh, source } from "./model.ts";
+import { select, merge, fresh, source } from "./model.ts";
+import { identify } from "./identify.ts";
 import { mkdtempSync, copyFileSync, readFileSync, mkdirSync } from "node:fs";
 import { spawn, execFileSync } from "node:child_process";
 import { createServer } from "node:http";
