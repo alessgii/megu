@@ -79,6 +79,15 @@ export function series(items: Index, a: Anime) {
         x.id - y.id,
     );
 }
+// Primera entrega de la serie, que identifica a todas sus temporadas.
+const leaders = new WeakMap<Index, Map<number, number>>();
+export function leader(items: Index, a: Anime) {
+  let known = leaders.get(items);
+  if (!known) leaders.set(items, (known = new Map()));
+  let id = known.get(a.id);
+  if (id === undefined) known.set(a.id, (id = series(items, a)[0]?.id ?? a.id));
+  return id;
+}
 export function units(items: Index, a: Anime, season = numbering(a).season) {
   return series(items, a).filter((x) => numbering(x).season === season);
 }
@@ -103,6 +112,9 @@ export const label = (a: Anime) =>
           string
         >
       )[a.format] || a.format;
+// Un capítulo cuenta como visto al llegar al 90 %, antes de los créditos.
+export const complete = (pos = 0, duration = 0) =>
+  duration > 0 && pos / duration >= 0.9;
 // El segmento 1 es el espacio local de la ficha AniList, nunca una temporada visible.
 export const episodeKey = (id: number, ep: number) => id + ":1:" + ep;
 export function atEpisode(items: Index, a: Anime, season: number, ep: number) {

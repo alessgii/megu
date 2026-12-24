@@ -1,4 +1,6 @@
-import { File } from "megajs";
+import { API, File } from "megajs";
+import { Readable } from "node:stream";
+import { get } from "./net.ts";
 import type { Anime } from "./catalog.ts";
 import {
   atEpisode,
@@ -27,7 +29,7 @@ export const agent =
   "Megu/1.0 (personal anime library for Fedora; user-initiated media downloads)";
 const av = "https://animeav1.com";
 async function page(url: string, signal?: AbortSignal) {
-  const r = await fetch(url, {
+  const r = await get(url, {
     headers: { "User-Agent": agent },
     redirect: "manual",
     signal: AbortSignal.any([
@@ -225,8 +227,41 @@ export async function resolve(o: Offer, signal?: AbortSignal) {
     throw Error("Sin descarga directa autorizada compatible");
   return choices[0];
 }
+export class Quota extends Error {
+  until: number;
+  constructor(seconds: number) {
+    super("Cuota de MEGA agotada");
+    this.until = Date.now() + seconds * 1000;
+  }
+}
+// megajs lee el cuerpo en una promesa sin capturar: al cortar la descarga (cuota agotada, pausa)
+// el rechazo termina el proceso. Un Readable usa su rama pipe y además respeta la contrapresión.
+const megaApi = new API(false, {
+  fetch: async (url: string, init: RequestInit = {}) => {
+    if (init.method === "POST") return get(url, init);
+    const r = await fetch(url, init);
+    if (r.status !== 200) {
+      void r.body?.cancel().catch(() => {});
+      if (r.status === 509)
+        throw new Quota(Number(r.headers.get("x-mega-time-left")) || 3600);
+      throw Error("MEGA HTTP " + r.status);
+    }
+    if (!r.body) throw Error("MEGA no devolvió datos");
+    const body = Readable.fromWeb(r.body as any);
+    return {
+      status: r.status,
+      headers: r.headers,
+      body: {
+        pipe(target: import("node:stream").Duplex) {
+          body.on("error", (e) => target.destroy(e));
+          return body.pipe(target);
+        },
+      },
+    };
+  },
+} as any);
 export async function megaFile(url: string) {
-  const file = File.fromURL(url);
+  const file = File.fromURL(url, { api: megaApi } as any);
   await file.loadAttributes();
   if (!file.size || !file.name?.match(/\.(mp4|mkv|webm|m4v)$/i))
     throw Error("Archivo no compatible");

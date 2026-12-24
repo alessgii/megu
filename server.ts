@@ -1,8 +1,10 @@
+import { explain, get as download } from "./net.ts";
 import { remote } from "./remote.ts";
 import { gateway, mpvPath, session, expand } from "./streaming.ts";
 import { jkCatalog, jkVariants, pick, type Variant } from "./jkanime.ts";
 import { avStreams } from "./providers.ts";
 import {
+  complete,
   display,
   episodes,
   relinkCli,
@@ -17,9 +19,16 @@ import {
   offset,
   serial,
 } from "./series.ts";
-import { discover, resolve, type Listing, type Offer } from "./providers.ts";
+import {
+  discover,
+  Quota,
+  resolve,
+  type Listing,
+  type Offer,
+} from "./providers.ts";
 import type { Source } from "./model.ts";
 import { backup, restored } from "./backup.ts";
+import { addList, entry } from "./merge-list.ts";
 import Fastify from "fastify";
 import statics from "@fastify/static";
 import { DatabaseSync } from "node:sqlite";
@@ -45,7 +54,7 @@ import {
   type Profile,
 } from "./model.ts";
 import { identify } from "./identify.ts";
-import { transfer, type Job } from "./download.ts";
+import { forgetQuota, transfer, type Job } from "./download.ts";
 const port = Number(process.env.PORT || 4317);
 const localUrl = "http://127.0.0.1:" + port;
 async function existingMegu() {
@@ -72,6 +81,10 @@ function alreadyRunning() {
 }
 if (await existingMegu()) alreadyRunning();
 
+// Una promesa suelta de una dependencia no debe tumbar la reproducción ni las descargas.
+process.on("unhandledRejection", (e) =>
+  console.error("Error en segundo plano", e),
+);
 const run = promisify(execFile);
 const db = new DatabaseSync(data + "/megu.sqlite");
 db.exec(
@@ -81,7 +94,10 @@ function get<T>(k: string, d: T): T {
   const row = db.prepare("SELECT v FROM kv WHERE k=?").get(k);
   return row ? JSON.parse(String(row.v)) : d;
 }
+// Cambia con el catálogo: la página solo lo vuelve a pedir cuando hace falta.
+let revision = Date.now();
 function save(k: string, v: unknown) {
+  if (k === "items") revision++;
   db.prepare("INSERT OR REPLACE INTO kv VALUES(?,?)").run(k, JSON.stringify(v));
 }
 const seed: Anime[] = fs.existsSync(data + "/discover.json")
@@ -97,6 +113,10 @@ const config = get("config", {
 });
 const profiles = get<Profile[]>("profiles", [fresh("Ales")]);
 let active = get("active", 0);
+if (!profiles[active]) active = 0;
+// Borrar un perfil recorre las posiciones: cada uno conserva su número hasta reiniciar.
+const owners = profiles.map((_, i) => i);
+let nextOwner = owners.length;
 const files = get<Record<string, string>>("files", {});
 const jobs = get<Job[]>("jobs", []);
 const workers = new Map<string, AbortController>();
@@ -104,7 +124,7 @@ const commit = () => save("jobs", jobs);
 for (const j of jobs)
   if (["Descargando", "Verificando"].includes(j.state)) j.state = "En cola";
 const inside = (root: string, p: string) => p.startsWith(root + "/");
-async function directory(p: string) {
+async function directory(p: string, create = true) {
   if (
     !path.isAbsolute(p) ||
     p.includes("\0") ||
@@ -125,8 +145,13 @@ async function directory(p: string) {
     base = path.join(base, part);
     if (part.startsWith(".")) throw Error("Ruta oculta");
     try {
-      await f.mkdir(base);
+      if (create) await f.mkdir(base);
+      else await f.stat(base);
     } catch (e: any) {
+      if (e.code === "ENOENT")
+        throw Error(
+          "No se encuentra " + p + ". Comprueba que el disco esté conectado.",
+        );
       if (e.code !== "EEXIST") throw e;
     }
     if ((await f.realpath(base)) !== base)
@@ -139,6 +164,7 @@ async function work(j: Job) {
   workers.set(j.key, c);
   j.state = "Descargando";
   j.error = "";
+  j.notBefore = undefined;
   commit();
   try {
     await directory(path.dirname(j.path));
@@ -171,8 +197,17 @@ async function work(j: Job) {
     save("files", files);
     j.state = "Completa";
   } catch (e: any) {
-    if (!c.signal.aborted) {
-      j.error = String(e.message);
+    if (e instanceof Quota && !c.signal.aborted) {
+      j.state = "En cola";
+      j.notBefore = e.until;
+      j.error =
+        "Cuota de MEGA agotada. Se reintentará a las " +
+        new Date(e.until).toLocaleTimeString("es", {
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+    } else if (!c.signal.aborted) {
+      j.error = explain(e).message;
       j.state =
         ++j.tries < 3 &&
         !/HTTP (?:40[0134]|3)|403|429|509|Sin fuente|Sin descarga|no permitido|existente|corrupto/i.test(
@@ -180,8 +215,7 @@ async function work(j: Job) {
         )
           ? "En cola"
           : "Error";
-      if (j.state === "En cola")
-        await new Promise((r) => setTimeout(r, 2000 * j.tries));
+      if (j.state === "En cola") j.notBefore = Date.now() + 2000 * j.tries;
     }
   } finally {
     workers.delete(j.key);
@@ -194,6 +228,7 @@ setInterval(() => {
     if (
       j.state === "En cola" &&
       !workers.has(j.key) &&
+      (j.notBefore || 0) <= Date.now() &&
       workers.size < config.limit
     )
       void work(j);
@@ -323,7 +358,7 @@ async function availability(id: number) {
         listings[unit.id] = group;
         save("listings", listings);
       } catch (e: any) {
-        errors.push(e.message);
+        errors.push(explain(e).message);
         if (!group) continue;
         if (/403|429/.test(e.message)) continue;
       }
@@ -350,14 +385,30 @@ async function search(q: string) {
 let scanning = false,
   report = "";
 const video = /\.(mp4|m4v|webm|mkv|avi|mov)$/i;
+const indexed = (root: string) =>
+  Object.values(files).some((p) => inside(root, p));
 async function scan(root: string) {
   scanning = true;
   report = "Escaneando…";
   const found: Record<string, string> = {},
-    missing = new Set<string>();
+    missing = new Set<string>(),
+    unreadable: string[] = [];
   async function walk(dir: string, depth = 0) {
     if (depth > 10) return;
-    for (const entry of await f.readdir(dir, { withFileTypes: true })) {
+    let entries;
+    try {
+      entries = await f.readdir(dir, { withFileTypes: true });
+    } catch (e) {
+      if (!depth) throw e;
+      unreadable.push(dir);
+      missing.add("Carpeta sin acceso " + path.relative(root, dir));
+      return;
+    }
+    if (!depth && !entries.length && indexed(root))
+      throw Error(
+        "La carpeta está vacía. Se conserva la biblioteca por si el disco está desconectado.",
+      );
+    for (const entry of entries) {
       if (entry.name.startsWith(".")) continue;
       const file = path.join(dir, entry.name);
       if (entry.isDirectory()) {
@@ -418,6 +469,7 @@ async function scan(root: string) {
     for (const [k, p] of Object.entries(files))
       if (
         inside(root, p) &&
+        !unreadable.some((dir) => inside(dir, p)) &&
         (!fs.existsSync(p) ||
           Object.entries(found).some(
             ([key, value]) => key !== k && value === p,
@@ -431,7 +483,7 @@ async function scan(root: string) {
       " episodios identificados" +
       (missing.size ? " · Sin identificar: " + [...missing].join(", ") : "");
   } catch (e) {
-    report = String(e);
+    report = explain(e).message;
   } finally {
     scanning = false;
   }
@@ -453,17 +505,83 @@ app.addHook("onRequest", async (req, res) => {
       "default-src 'self'; media-src 'self' blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
     );
 });
-app.setErrorHandler((e: any, _, res) =>
-  res.code(400).send({
-    error: e instanceof z.ZodError ? "Formato o valores inválidos" : e.message,
-  }),
-);
+app.setErrorHandler((e: any, req, res) => {
+  if (e instanceof z.ZodError)
+    return res.code(400).send({ error: "Formato o valores inválidos" });
+  const { status, message } = explain(e);
+  if (status === 500) console.error(req.method, req.url, e);
+  return res.code(status).send({ error: message });
+});
 await app.register(statics, { root: path.resolve("dist") });
+// Las portadas que falten se descargan al mostrarse, no todas al importar una lista.
+// Se responde sin esperar para no ocupar las conexiones del navegador, que reintenta.
+const covers = new Map<string, () => Promise<void>>();
+let fetching = 0;
+async function fetchCovers() {
+  if (fetching >= 4) return;
+  fetching++;
+  for (const [name, task] of covers) {
+    covers.delete(name);
+    await task();
+  }
+  fetching--;
+}
+app.addHook("onRequest", async (req) => {
+  const [, id, kind] =
+    req.url.match(/^\/art\/(\d+)(cover|wide)\.jpg(?:\?|$)/) || [];
+  if (!id || !items[+id] || fs.existsSync(data + "/art/" + id + kind + ".jpg"))
+    return;
+  covers.set(id + kind, () => art(items[+id], kind));
+  void fetchCovers();
+});
 await app.register(statics, {
   root: path.resolve(data, "art"),
   prefix: "/art/",
   decorateReply: false,
 });
+// Las miniaturas de vídeos locales se extraen de una en una para no saturar el equipo.
+const frames = new Map<string, Promise<void>>();
+let extracting: Promise<unknown> = Promise.resolve();
+function frame(k: string, output: string) {
+  let task = frames.get(k);
+  if (!task) {
+    const tmp = output + ".tmp.jpg";
+    task = extracting.then(async () => {
+      const input = await local(k);
+      try {
+        await run(
+          "ffmpeg",
+          [
+            "-nostdin",
+            "-v",
+            "error",
+            "-y",
+            ...safe,
+            "-ss",
+            String(Math.floor((durations[k] || 0) * 0.3)),
+            "-i",
+            input,
+            "-frames:v",
+            "1",
+            "-vf",
+            "scale=480:-2",
+            "-update",
+            "1",
+            tmp,
+          ],
+          { timeout: 20000 },
+        );
+        await f.rename(tmp, output);
+      } finally {
+        await f.unlink(tmp).catch(() => {});
+      }
+    });
+    extracting = task.catch(() => {});
+    task = task.finally(() => frames.delete(k));
+    frames.set(k, task);
+  }
+  return task;
+}
 app.get("/thumb/:key", async (req, res) => {
   const k = key.parse((req.params as any).key);
   const [id, , ep] = k.split(":").map(Number);
@@ -471,7 +589,11 @@ app.get("/thumb/:key", async (req, res) => {
   if (!fs.existsSync(file)) {
     const link =
       listings[id]?.offers[k]?.thumbnail ||
-      episodeMeta(items[id], ep)?.thumbnail;
+      (items[id] && episodeMeta(items[id], ep)?.thumbnail);
+    if (!link && files[k]) {
+      await frame(k, file);
+      return res.sendFile(path.basename(file), path.dirname(file));
+    }
     if (
       !link ||
       !/^https:\/\/(cdn\.animeav1\.com\/screenshots|img1\.ak\.crunchyroll\.com\/i)\//.test(
@@ -479,7 +601,7 @@ app.get("/thumb/:key", async (req, res) => {
       )
     )
       return res.code(404).send();
-    const r = await fetch(link, {
+    const r = await download(link, {
       redirect: "error",
       signal: AbortSignal.timeout(8000),
     });
@@ -489,11 +611,13 @@ app.get("/thumb/:key", async (req, res) => {
   }
   return res.sendFile(path.basename(file), path.dirname(file));
 });
-app.get("/state", async () => ({
-  items,
+app.get("/state", async (req) => ({
+  items: (req.query as any).items === String(revision) ? undefined : items,
+  revision,
   config,
   profiles: profiles.map((p) => p.name),
   active,
+  owner: owners[active],
   p: profiles[active],
   durations,
   files: Object.keys(files),
@@ -501,12 +625,26 @@ app.get("/state", async () => ({
   scanning,
   report,
 }));
-app.get("/disks", async () =>
-  (await run("df", ["-B1", "--output=source,size,used,avail,target"])).stdout
-    .split("\n")
-    .filter((l) => l.startsWith("/dev/"))
-    .map((l) => l.split(/\s+/)),
-);
+app.get("/disk", async () => {
+  const sizes = await Promise.all(
+    Object.values(files).map((p) =>
+      inside(config.root, p)
+        ? f.stat(p).then(
+            (s) => s.size,
+            () => 0,
+          )
+        : 0,
+    ),
+  );
+  const disk = await f.statfs(config.root).catch(() => undefined);
+  return {
+    available: !!disk,
+    size: disk ? disk.blocks * disk.bsize : 0,
+    free: disk ? disk.bavail * disk.bsize : 0,
+    videos: sizes.reduce((a, b) => a + b, 0),
+    files: sizes.length,
+  };
+});
 app.get("/export", async (_, r) =>
   r
     .header("Content-Disposition", "attachment; filename=megu.json")
@@ -524,6 +662,26 @@ const safe = [
   "-format_whitelist",
   "mov,matroska,webm,avi",
 ];
+// Cada copia pesa casi lo mismo que el episodio: se conservan las usadas más recientemente.
+const audioLimit = Number(process.env.MEGU_AUDIO_LIMIT) || 5e9,
+  converting = new Map<string, Promise<void>>();
+async function trimAudio(dir: string, keep: string) {
+  const list = await Promise.all(
+    (await f.readdir(dir)).map(async (name) => {
+      const stat = await f.stat(path.join(dir, name)).catch(() => undefined);
+      return { name, size: stat?.size || 0, at: stat?.mtimeMs || 0 };
+    }),
+  );
+  let total = 0;
+  for (const x of list.sort((a, b) => b.at - a.at)) {
+    total += x.size;
+    const busy =
+      x.name === keep ||
+      [...converting.keys()].some((k) => x.name.startsWith(k));
+    if (total > audioLimit && !busy)
+      await f.unlink(path.join(dir, x.name)).catch(() => {});
+  }
+}
 app.get("/audio/:key/:index", async (req, res) => {
   const p = req.params as any,
     file = await local(key.parse(p.key));
@@ -531,36 +689,57 @@ app.get("/audio/:key/:index", async (req, res) => {
   const stat = await f.stat(file);
   const dir = path.resolve(data, "audio");
   await f.mkdir(dir, { recursive: true });
-  const cached = path.join(
-    dir,
-    p.key + "-" + stat.ino + "-" + stat.mtimeMs + "-" + index + ".mp4",
-  );
+  const name =
+      p.key + "-" + stat.ino + "-" + stat.mtimeMs + "-" + index + ".mp4",
+    cached = path.join(dir, name);
   if (!fs.existsSync(cached)) {
-    const tmp = cached + crypto.randomUUID() + ".mp4";
-    try {
-      await run("ffmpeg", [
-        "-nostdin",
-        "-v",
-        "error",
-        ...safe,
-        "-i",
-        file,
-        "-map",
-        "0:v:0",
-        "-map",
-        "0:" + index,
-        "-c:v",
-        "copy",
-        "-c:a",
-        "aac",
-        tmp,
-      ]);
-      await f.rename(tmp, cached);
-    } finally {
-      await f.unlink(tmp).catch(() => {});
+    // El navegador puede pedir el mismo audio varias veces mientras se prepara.
+    let task = converting.get(name);
+    if (!task) {
+      task = (async () => {
+        const tmp = cached + crypto.randomUUID() + ".mp4";
+        const { stdout: codec } = await run("ffprobe", [
+          "-v",
+          "error",
+          ...safe,
+          "-select_streams",
+          String(index),
+          "-show_entries",
+          "stream=codec_name",
+          "-of",
+          "csv=p=0",
+          file,
+        ]);
+        try {
+          await run("ffmpeg", [
+            "-nostdin",
+            "-v",
+            "error",
+            ...safe,
+            "-i",
+            file,
+            "-map",
+            "0:v:0",
+            "-map",
+            "0:" + index,
+            "-c:v",
+            "copy",
+            "-c:a",
+            // Si el navegador ya lo entiende se copia: segundos en vez de medio minuto.
+            /^aac\b/.test(codec) ? "copy" : "aac",
+            tmp,
+          ]);
+          await f.rename(tmp, cached);
+        } finally {
+          await f.unlink(tmp).catch(() => {});
+        }
+      })().finally(() => converting.delete(name));
+      converting.set(name, task);
     }
-  }
-  return res.sendFile(path.basename(cached), dir);
+    await task;
+    await trimAudio(dir, name);
+  } else await f.utimes(cached, new Date(), new Date()).catch(() => {});
+  return res.sendFile(name, dir);
 });
 app.get("/play/:key", async (req, res) => {
   const file = await local(key.parse((req.params as any).key));
@@ -694,18 +873,45 @@ app.post("/:op", async (req) => {
     config.limit = limit;
     save("config", config);
   } else if (op === "scan") {
-    if (!scanning) void scan(await directory(config.root));
+    if (!scanning) {
+      scanning = true;
+      try {
+        void scan(await directory(config.root, !indexed(config.root)));
+      } catch (e) {
+        scanning = false;
+        throw e;
+      }
+    }
   } else if (op === "profile") {
-    if (b.name) {
-      const n = name.parse(b.name);
-      if (profiles.some((x) => x.name === n)) throw Error("Perfil existente");
-      active = profiles.push(fresh(n)) - 1;
-    } else
-      active = z
-        .int()
-        .min(0)
-        .max(profiles.length - 1)
-        .parse(b.index);
+    const at =
+      b.index === undefined
+        ? -1
+        : z
+            .int()
+            .min(0)
+            .max(profiles.length - 1)
+            .parse(b.index);
+    const n = b.name === undefined ? "" : name.parse(b.name);
+    if (b.remove === true) {
+      // El nombre confirma que la lista no cambió desde que se mostró.
+      if (at < 0 || profiles[at].name !== n)
+        throw Error("Perfil no encontrado");
+      if (profiles.length === 1)
+        throw Error("No puedes borrar el único perfil");
+      profiles.splice(at, 1);
+      owners.splice(at, 1);
+      if (active === at) active = 0;
+      else if (active > at) active--;
+    } else if (n) {
+      if (profiles.some((x, i) => x.name === n && i !== at))
+        throw Error("Ya hay un perfil con ese nombre");
+      if (at >= 0) profiles[at].name = n;
+      else {
+        active = profiles.push(fresh(n)) - 1;
+        owners.push(nextOwner++);
+      }
+    } else if (at >= 0) active = at;
+    else throw Error("Escribe un nombre");
     save("profiles", profiles);
     save("active", active);
   } else if (op === "import") {
@@ -715,6 +921,8 @@ app.post("/:op", async (req) => {
       b.input,
       z.enum(["latest", "keep", "replace"]).parse(b.mode),
     );
+    // Se restauran los datos, no el nombre: podría repetirse con otro perfil.
+    profiles[active].name = p.name;
     for (const a of list) items[a.id] ??= a;
     migrate();
     save("items", items);
@@ -722,6 +930,32 @@ app.post("/:op", async (req) => {
     void (async () => {
       for (const a of list) await art(a);
     })();
+  } else if (op === "list") {
+    const entries = z.array(entry).min(1).max(5000).parse(b.entries),
+      seen = z.boolean().parse(b.seen);
+    const ids = [...new Set(entries.map((e) => e.mal))],
+      groups = Array.from({ length: Math.ceil(ids.length / 50) }, (_, i) =>
+        ids.slice(i * 50, (i + 1) * 50),
+      ),
+      media: Anime[] = [];
+    // Primero se consulta todo: si algo falla, el perfil queda como estaba.
+    await Promise.all(
+      Array.from({ length: 3 }, async () => {
+        for (let ids; (ids = groups.shift());)
+          media.push(...(await catalog("", false, ids, true)));
+      }),
+    );
+    if (!profiles.includes(p)) throw Error("Ese perfil ya no existe");
+    await f.writeFile(
+      data + "/antes-importar-" + Date.now() + ".json",
+      JSON.stringify(backup(p, items, Object.keys(files))),
+      { mode: 0o600 },
+    );
+    for (const a of media) items[a.id] = a;
+    const result = addList(p, entries, media, seen);
+    save("items", items);
+    save("profiles", profiles);
+    return result;
   } else if (op === "flags") {
     p.flags[number.parse(b.id)] = flag.parse({
       ...(b.value as object),
@@ -732,6 +966,12 @@ app.post("/:op", async (req) => {
     p.prefs = prefs.parse(b);
     save("profiles", profiles);
   } else if (op === "watch") {
+    // El reproductor indica su perfil: puede cambiarse mientras el vídeo sigue abierto.
+    const owner =
+      b.profile === undefined
+        ? p
+        : profiles[owners.indexOf(z.int().parse(b.profile))];
+    if (!owner) throw Error("Ese perfil ya no existe");
     const keys = z
       .array(key)
       .min(1)
@@ -750,9 +990,9 @@ app.post("/:op", async (req) => {
     }
     const value = progress.parse({ ...(b.value as object), at: Date.now() });
     for (const k of keys)
-      p.watch[k] = {
+      owner.watch[k] = {
         ...value,
-        seconds: (p.watch[k]?.seconds || 0) + Math.min(10, value.seconds),
+        seconds: (owner.watch[k]?.seconds || 0) + Math.min(10, value.seconds),
       };
     save("profiles", profiles);
   } else if (op === "queue" || op === "auto") {
@@ -863,23 +1103,44 @@ app.post("/:op", async (req) => {
     }
     commit();
     if (!added) throw Error("Duplicado o proveedor sin episodios disponibles");
-  } else if (op === "task") {
-    const j = jobs.find((x) => x.key === key.parse(b.key));
-    if (!j || j.state === "Completa") throw Error("Tarea no disponible");
+  } else if (op === "task" || op === "tasks") {
+    const keys =
+      op === "task" ? [key.parse(b.key)] : z.array(key).min(1).parse(b.keys);
     const action = z.enum(["Pausada", "Cancelada", "En cola"]).parse(b.action);
-    if (action === "En cola" && workers.has(j.key))
+    const list = jobs.filter(
+      (j) =>
+        keys.includes(j.key) && !["Completa", "Cancelada"].includes(j.state),
+    );
+    if (!list.length) throw Error("Tarea no disponible");
+    if (op === "task" && action === "En cola" && workers.has(list[0].key))
       throw Error("Espera a que se detenga");
-    j.state = action;
-    j.tries = 0;
-    workers.get(j.key)?.abort();
+    if (action === "En cola") forgetQuota();
+    for (const j of list) {
+      if (action === "En cola" && workers.has(j.key)) continue;
+      j.state = action;
+      j.tries = 0;
+      j.notBefore = undefined;
+      j.error = "";
+      workers.get(j.key)?.abort();
+    }
     commit();
-    if (
-      action === "Cancelada" &&
-      inside(config.root, j.path) &&
-      (await f.realpath(path.dirname(j.path)).catch(() => "")) ===
-        path.dirname(j.path)
-    )
-      await f.unlink(j.partial).catch(() => {});
+    if (action === "Cancelada")
+      for (const j of list)
+        if (
+          inside(config.root, j.path) &&
+          (await f.realpath(path.dirname(j.path)).catch(() => "")) ===
+            path.dirname(j.path)
+        )
+          await f.unlink(j.partial).catch(() => {});
+  } else if (op === "clear") {
+    // Solo vacía la lista: los vídeos siguen en la biblioteca.
+    for (let i = jobs.length - 1; i >= 0; i--)
+      if (
+        ["Completa", "Cancelada"].includes(jobs[i].state) &&
+        !workers.has(jobs[i].key)
+      )
+        jobs.splice(i, 1);
+    commit();
   } else if (op === "mpv" || op === "tracks") {
     const k = key.parse(b.key),
       file =
@@ -936,7 +1197,7 @@ app.post("/:op", async (req) => {
       if (position < 0) return;
       p.watch[k] = {
         pos: position,
-        seen: duration > 0 && duration - position < 1,
+        seen: complete(position, duration),
         at: Date.now(),
         seconds,
       };

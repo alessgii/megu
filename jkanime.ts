@@ -1,5 +1,6 @@
 // Adaptación GPL-3.0 de ani-cli-mx-core: search_jkanime, jkanime_catalog_open/page,
 // jkanime_internal_player_name, extract_jkanime_links y resolve_jkanime_episode.
+import { explain, get } from "./net.ts";
 import { agent, mega, type Offer } from "./providers.ts";
 import {
   norm,
@@ -26,7 +27,7 @@ async function site(
     !url.startsWith("https://c1.jkplayers.com/d/")
   )
     throw Error("Dominio de catálogo inválido");
-  const r = await fetch(url, {
+  const r = await get(url, {
     ...init,
     headers: { "User-Agent": agent, ...init.headers },
     redirect: "manual",
@@ -165,7 +166,9 @@ export async function jkCatalog(items: Index, id: number) {
       Object.assign(offers, await entry.task);
     } catch (e: any) {
       cache.delete(a.id);
-      errors.push(e.message);
+      errors.push(
+        "JKAnime · " + explain(e).message.replace(/^JKAnime(?: · | )/, ""),
+      );
     }
   }
   return { offers, errors };

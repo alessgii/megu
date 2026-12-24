@@ -7,4 +7,4 @@ const list = [
 ];
 fs.writeFileSync(data + "/discover.json", JSON.stringify(list));
 for (let i = 0; i < list.length; i += 5)
-  await Promise.all(list.slice(i, i + 5).map(art));
+  await Promise.all(list.slice(i, i + 5).map((a) => art(a)));

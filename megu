@@ -7,7 +7,7 @@ ready(){ curl -fsS "$url/state" -o /dev/null 2>/dev/null; }
 if ! ready; then
   mkdir -p data
   umask 077
-  if ! systemd-run --user --quiet --collect --unit=megu-local --working-directory="$PWD" --property=UMask=0077 "$(command -v node)" server.ts; then
+  if ! systemd-run --user --quiet --collect --unit=megu-local --working-directory="$PWD" --property=UMask=0077 --property=Restart=on-failure "$(command -v node)" server.ts; then
     nohup node server.ts >> data/server.log 2>&1 </dev/null &
   fi
   for i in {1..60}; do ready && break; sleep .2; done
