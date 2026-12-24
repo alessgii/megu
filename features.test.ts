@@ -334,6 +334,119 @@ test("explorar, calendario, resumen y mi lista", async (t) => {
   assert.deepEqual(errors, []);
 });
 
+test("protector de pantalla", async (t) => {
+  const { tmp, base, call, b, p, errors } = await server(t, 4379, {
+    MEGU_REMOTE_HOST: "127.0.0.1",
+    MEGU_REMOTE_PORT: "4398",
+  });
+  mkdirSync(tmp + "/art", { recursive: true });
+  for (const [id, color] of [
+    [20, "red"],
+    [21202, "blue"],
+    [21355, "green"],
+  ])
+    execFileSync("ffmpeg", [
+      ..."-nostdin -v error -y -f lavfi -i".split(" "),
+      "color=" + color + ":s=190x40",
+      "-frames:v",
+      "1",
+      tmp + "/art/" + id + "wide.jpg",
+    ]);
+  await call("watch", {
+    keys: ["20:1:1"],
+    value: { pos: 0, seen: true, seconds: 0 },
+  });
+  const saver = p.getByRole("region", { name: "Protector de pantalla" });
+  const gone = () => saver.waitFor({ state: "detached" });
+  await p.clock.install();
+  await p.goto(base + "#/biblioteca");
+  await p.locator(".poster").first().waitFor();
+  await p.clock.fastForward(170000);
+  await sleep(1300);
+  assert.equal(await saver.count(), 0);
+  await p.clock.fastForward(20000);
+  await saver.waitFor();
+  assert.match(await saver.locator("time").innerText(), /^\d{1,2}:\d{2}/);
+
+  // La tecla que lo quita no pulsa lo que hay detrás.
+  await p.locator(".poster").first().focus();
+  await p.keyboard.press("Enter");
+  await gone();
+  assert.equal(await p.evaluate(() => location.hash), "#/biblioteca");
+  await p.clock.fastForward(185000);
+  await saver.waitFor();
+  await sleep(1000);
+  await p.mouse.move(200, 200);
+  await p.mouse.move(260, 260);
+  await gone();
+  await p.clock.fastForward(185000);
+  await saver.waitFor();
+  await p.mouse.click(260, 260);
+  await gone();
+  assert.equal(await p.evaluate(() => location.hash), "#/biblioteca");
+
+  // El control remoto lo quita y reproduce.
+  await p.clock.fastForward(185000);
+  await saver.waitFor();
+  const c = await b.newPage();
+  await until(
+    () => call("remote-info", {}),
+    (i) => i.urls.length,
+  );
+  await c.goto("http://127.0.0.1:4398/");
+  await c.getByRole("button", { name: "Biblioteca" }).click();
+  await c.locator("#shows .card").first().click();
+  await c.getByRole("button", { name: "Reproducir T1 E2" }).click();
+  await p.waitForFunction(
+    () => (document.querySelector("video")?.currentTime || 0) > 0.3,
+  );
+  assert.equal(await saver.count(), 0);
+  // Mientras hay vídeo no aparece; en pausa sí.
+  await p.clock.fastForward(200000);
+  await sleep(1300);
+  assert.equal(await saver.count(), 0);
+  await p.evaluate(() => document.querySelector("video")!.pause());
+  await sleep(1300);
+  await p.clock.fastForward(185000);
+  await saver.waitFor();
+  await c.getByRole("button", { name: "Reproductor" }).click();
+  await c.locator("#toggle").click();
+  await gone();
+  await p.waitForFunction(() => !document.querySelector("video")!.paused);
+
+  // «Nunca» lo desactiva y «Probar ahora» lo muestra igualmente.
+  await p.keyboard.press("Escape");
+  await p.locator(".player").waitFor({ state: "detached" });
+  await p.goto(base + "#/configuracion");
+  await p.getByLabel("Aparece tras").selectOption("0");
+  await until(
+    () => call("state"),
+    (s) => s.p.prefs.saver === 0,
+  );
+  await sleep(2500);
+  await p.clock.fastForward(400000);
+  await sleep(1300);
+  assert.equal(await saver.count(), 0);
+  await p.getByRole("button", { name: "Probar ahora" }).click();
+  await saver.locator(".scene").first().waitFor();
+  // La imagen cambia y el reloj se mueve de sitio.
+  const look = () =>
+    saver.evaluate((e) => [
+      e.getAttribute("data-spot"),
+      [...e.querySelectorAll<HTMLElement>(".scene")].at(-1)!.style
+        .backgroundImage,
+    ]);
+  const first = await look();
+  for (let i = 0; i < 12 && (await look())[1] === first[1]; i++) {
+    await p.clock.fastForward(20000);
+    await sleep(500);
+  }
+  const second = await look();
+  assert.notEqual(second[1], first[1]);
+  assert.notEqual(second[0], first[0]);
+  assert.deepEqual(errors, []);
+});
+
 test("control remoto · cola que persiste, maratón, saltar y dormir", async (t) => {
   const { base, call, b, p, errors } = await server(t, 4390, {
     MEGU_REMOTE_HOST: "127.0.0.1",

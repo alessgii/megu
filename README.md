@@ -34,6 +34,10 @@ MEGU detecta cuándo no hay internet y muestra «Sin conexión». Oculta o desha
 
 **Resumen**, en Perfil, reúne episodios, géneros, estudios y épocas, y guarda una imagen. El total se calcula con la duración de cada episodio. El tiempo medido solo incluye lo reproducido en MEGU, por eso lo importado o marcado a mano cuenta en «Todo» pero no en un mes o año.
 
+## Protector de pantalla
+
+A los 3 minutos sin actividad ni reproducción aparece la fecha y la hora sobre imágenes de lo que has visto, con alguna sugerencia. También aparece con un vídeo en pausa. La imagen y la posición del reloj cambian cada 20 segundos. Se quita moviendo el ratón, pulsando una tecla, tocando la pantalla o con cualquier orden del control remoto. El tiempo y el difuminado se cambian en Configuración.
+
 ## Descarga autorizada
 
 Inicio muestra la temporada actual y los episodios que salen hoy según AniList, en la hora de tu equipo. Se actualiza al cambiar el día y cada seis horas. La hora es la de emisión: los proveedores pueden tardar más en publicar el episodio. El carrusel avanza cada ocho segundos, cambia en cada visita y omite lo que tengas en Terminado o Abandonado.

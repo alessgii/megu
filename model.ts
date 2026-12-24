@@ -28,6 +28,9 @@ export const prefs = z.object({
   sub: z.string().max(12).default("spa"),
   // Opening, ending y resúmenes: preguntar con un botón, saltarlos o dejarlos.
   skip: z.enum(["button", "auto", "off"]).default("button"),
+  // Minutos sin actividad hasta el protector de pantalla (0, nunca) y su fondo.
+  saver: z.int().min(0).max(60).default(3),
+  blur: z.enum(["strong", "soft", "none"]).default("strong"),
 });
 export const name = z.string().trim().min(1).max(40);
 export const profile = z.object({
@@ -65,6 +68,8 @@ export const today = (at = Date.now()) => {
 export function upgrade(p: Profile) {
   p.dismissed ??= {};
   p.prefs.skip ??= "button";
+  p.prefs.saver ??= 3;
+  p.prefs.blur ??= "strong";
   if (!p.days) {
     p.days = {};
     for (const w of Object.values(p.watch)) {

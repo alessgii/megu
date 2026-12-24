@@ -264,6 +264,45 @@ export function SettingsPage({
         </Setting>
       </section>
       <section className="panel">
+        <h2>Protector de pantalla</h2>
+        <Setting
+          label="Aparece tras"
+          help="Solo cuando no se está reproduciendo nada."
+        >
+          <select
+            value={prefs.saver ?? 3}
+            onChange={(e) => prefer({ saver: +e.target.value })}
+          >
+            {[...new Set([1, 3, 5, 10, 20, prefs.saver || 3])]
+              .sort((a, b) => a - b)
+              .map((n) => (
+                <option key={n} value={n}>
+                  {n === 1 ? "1 minuto" : n + " minutos"}
+                </option>
+              ))}
+            <option value={0}>Nunca</option>
+          </select>
+        </Setting>
+        <Setting
+          label="Fondo"
+          help="Imágenes de lo que has visto y alguna sugerencia."
+        >
+          <select
+            value={prefs.blur || "strong"}
+            onChange={(e) =>
+              prefer({ blur: e.target.value as Profile["prefs"]["blur"] })
+            }
+          >
+            <option value="strong">Muy difuminado</option>
+            <option value="soft">Poco difuminado</option>
+            <option value="none">Nítido</option>
+          </select>
+        </Setting>
+        <button onClick={() => window.dispatchEvent(new Event("megu-saver"))}>
+          Probar ahora
+        </button>
+      </section>
+      <section className="panel">
         <h2>Teclas del reproductor</h2>
         <dl className="shortcuts">
           {[

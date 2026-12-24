@@ -23,6 +23,8 @@ export function useRemoteScreen(screen: {
           wait = 30000;
           return;
         }
+        // Cualquier orden del control quita el protector de pantalla.
+        if (orders.length) window.dispatchEvent(new Event("megu-wake"));
         for (const order of orders) {
           if (order.action === "play") live.current.play(order.key);
           else if (order.action === "close") {

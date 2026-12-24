@@ -33,6 +33,7 @@ import { Recap } from "./recap";
 import { navigate, useRoute } from "./route";
 import { useRemoteScreen } from "./screen";
 import { display, marathon, numbering, viewed } from "./series";
+import { Saver } from "./saver";
 import { SettingsPage } from "./settings";
 import {
   api,
@@ -548,6 +549,7 @@ function App() {
           </button>
         </div>
       )}
+      <Saver busy={!!opening} />
     </Context>
   );
 }
