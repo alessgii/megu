@@ -149,8 +149,15 @@ test(
       .click();
     await p.getByLabel("Proveedor").selectOption("JKAnime");
     const first = p.locator(".line").first();
-    const action = (s: string) =>
-      p.locator("aside").getByRole("button", { name: s, exact: true }).click();
+    const action = async (s: string) => {
+      // La barra del reproductor se oculta sola: mover el ratón la muestra.
+      await p.mouse.move(300, 300);
+      await p.mouse.move(310, 310);
+      await p
+        .locator("aside")
+        .getByRole("button", { name: s, exact: true })
+        .click();
+    };
     async function view(server: string) {
       await first.getByText("Ver en línea").click();
       await p.getByLabel("Servidor").selectOption(server);
@@ -178,7 +185,8 @@ test(
     await advance(pos + 0.5);
     assert.ok(paths.some((p) => p.endsWith(".ts")));
     assert.equal((await api("state")).files.length, 0);
-    await action("Abrir en MPV");
+    await action("Opciones de reproducción");
+    await p.getByRole("menuitem", { name: "Abrir en MPV" }).click();
     await p.locator(".player").waitFor({ state: "hidden" });
     await sleep(2500);
     assert.ok((await api("state")).p.watch[key].pos > pos + 1);
@@ -198,7 +206,8 @@ test(
       /403|compatible/,
     );
     deny = false;
-    await first.getByRole("button", { name: "Descargar", exact: true }).click();
+    await first.getByRole("button", { name: /Más opciones/ }).click();
+    await p.getByRole("menuitem", { name: "Descargar", exact: true }).click();
     await action("Descargar episodio");
     async function waitForFiles(n: number) {
       for (let i = 0; i < 150; i++) {
@@ -215,9 +224,13 @@ test(
     assert.ok((await api("stream", { key, provider: "JKAnime" })).local);
     await p.getByRole("button", { name: "Biblioteca", exact: true }).click();
     await p.locator(".poster").first().click();
-    await first.getByRole("button", { name: "Ver", exact: true }).click();
+    await first.getByRole("button", { name: "Continuar", exact: true }).click();
     await advance(pos);
-    assert.equal(paths.length, before);
+    // MPV puede releer un segmento al cerrar; la reproducción local no pide nada más.
+    assert.deepEqual(
+      paths.slice(before).filter((x) => !x.endsWith(".ts")),
+      [],
+    );
     await action("Volver");
     await p.getByLabel("Proveedor").selectOption("JKAnime");
     await p.getByText("Descargar disponibles").click();

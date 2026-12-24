@@ -83,10 +83,14 @@ test("HTTP, SQLite, FFmpeg y Chromium", async (t) => {
   const url = "http://127.0.0.1:" + (http.address() as any).port;
   let home = tmp;
   const start = async () => {
-    const proc = spawn(process.execPath, ["server.ts"], {
-      env: { ...process.env, MEGU_TEST: "1", MEGU_DATA: home, PORT: "4391" },
-      stdio: ["ignore", "pipe", "inherit"],
-    });
+    const proc = spawn(
+      process.execPath,
+      ["--import", "./tests/fixture.mjs", "server.ts"],
+      {
+        env: { ...process.env, MEGU_TEST: "1", MEGU_DATA: home, PORT: "4391" },
+        stdio: ["ignore", "pipe", "inherit"],
+      },
+    );
     await once(proc.stdout, "data");
     return proc;
   };
@@ -135,23 +139,31 @@ test("HTTP, SQLite, FFmpeg y Chromium", async (t) => {
   await p.waitForFunction(
     () => document.querySelector("video")!.currentTime > 1,
   );
-  await p.locator("aside").getByText("Volver").click();
+  // La barra del reproductor se oculta sola: mover el ratón la muestra.
+  await p.mouse.move(300, 300);
+  await p.mouse.move(310, 310);
+  await p.locator("aside").getByRole("button", { name: "Volver" }).click();
   await click("Perfil");
   const dl = p.waitForEvent("download");
-  await p.getByText("Exportar JSON").click();
+  await p.getByText("Guardar copia").click();
   const file = await (await dl).path();
   const exported = JSON.parse(readFileSync(file, "utf8"));
   assert.ok(exported.watch["20:1:2"].pos > 0);
   assert.ok(exported.catalog.some((x: any) => x.id === 20));
-  await p.locator("input[type=file]").setInputFiles({
+  await p.locator("input[accept='.json']").setInputFiles({
     name: "perfil.json",
     mimeType: "application/json",
     buffer: readFileSync(file),
   });
-  await p.getByText("Perfil importado").waitFor();
+  await p
+    .getByRole("dialog")
+    .getByRole("button", { name: "Restaurar", exact: true })
+    .click();
+  await p.getByText("Copia restaurada").waitFor();
   await click("Biblioteca");
   await p.locator(".poster").first().click();
-  await click("Importación avanzada");
+  await click("Opciones de la temporada");
+  await p.getByRole("menuitem", { name: "Importación avanzada" }).click();
   await p
     .locator("textarea")
     .fill(url + "/a.webm\n" + url + "/b.webm\n" + url + "/403");
