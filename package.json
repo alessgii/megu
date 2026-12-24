@@ -6,7 +6,7 @@
   "scripts": {
     "build": "tsc && vite build",
     "start": "node server.ts",
-    "test": "node --test --test-concurrency=1 test.ts streaming.test.ts stability.test.ts navigation.test.ts"
+    "test": "node --test --test-concurrency=1 test.ts streaming.test.ts stability.test.ts navigation.test.ts features.test.ts"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",
@@ -22,6 +22,7 @@
     "megajs": "^1.3.10",
     "playwright": "^1.66.0",
     "prettier": "^3.10.3",
+    "qrcode-generator": "^2.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^7.0.2",
