@@ -39,7 +39,14 @@ import path from "node:path";
 import { homedir } from "node:os";
 import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
-import { catalog, art, data, type Anime } from "./catalog.ts";
+import {
+  catalog,
+  art,
+  data,
+  type Anime,
+  onAir,
+  type Season,
+} from "./catalog.ts";
 import {
   key,
   flag,
@@ -382,6 +389,69 @@ async function search(q: string) {
     ? list.filter((a) => numbering(a).season === Number(requested[1]))
     : list;
 }
+let season = get<Season | undefined>("season", undefined),
+  checking = false,
+  recheck = 0;
+async function refreshSeason() {
+  const now = Date.now();
+  const current =
+    season &&
+    now - season.at < 6 * 36e5 &&
+    new Date(season.at).toDateString() === new Date(now).toDateString();
+  if (current || checking || now < recheck) return;
+  checking = true;
+  try {
+    const found = await onAir(new Date(now));
+    for (const a of found.media) items[a.id] = a;
+    migrate();
+    // El carrusel necesita la imagen lista: un fondo no se vuelve a pedir si falta.
+    // Las portadas se bajan al mostrarse.
+    await Promise.all(found.season.slice(0, 16).map((a) => art(a, "wide")));
+    const ids = found.season.map((a) => a.id);
+    season = {
+      at: now,
+      name: found.name,
+      ids,
+      today: found.today,
+      about: Object.fromEntries(
+        ids.flatMap((id) =>
+          season?.about[id] ? [[id, season.about[id]]] : [],
+        ),
+      ),
+    };
+    save("items", items);
+    save("season", season);
+    await describe(season);
+  } catch (e) {
+    // Sin conexión se sigue mostrando lo último conocido.
+    recheck = Date.now() + 15 * 6e4;
+    console.error("Temporada actual ·", explain(e).message);
+  } finally {
+    checking = false;
+  }
+}
+async function describe(target: Season) {
+  const missing = target.ids
+    .filter(
+      (id) =>
+        !target.about[id] &&
+        items[id].bannerImage &&
+        items[id].status !== "NOT_YET_RELEASED",
+    )
+    .slice(0, 12);
+  for (const id of missing) {
+    // Despacio: son consultas de fondo a servicios con límite de peticiones.
+    await new Promise((ok) => setTimeout(ok, 3000).unref());
+    try {
+      await hydrate(id);
+      const { description } = await availability(id);
+      if (!description) continue;
+      target.about[id] = description;
+      save("season", target);
+    } catch {}
+  }
+}
+
 let scanning = false,
   report = "";
 const video = /\.(mp4|m4v|webm|mkv|avi|mov)$/i;
@@ -614,6 +684,7 @@ app.get("/thumb/:key", async (req, res) => {
 app.get("/state", async (req) => ({
   items: (req.query as any).items === String(revision) ? undefined : items,
   revision,
+  season,
   config,
   profiles: profiles.map((p) => p.name),
   active,
@@ -1292,3 +1363,7 @@ try {
 
 listenRemote?.();
 console.log("Megu " + localUrl);
+if (!process.env.MEGU_TEST || process.env.MEGU_SEASON) {
+  void refreshSeason();
+  setInterval(refreshSeason, 60000).unref();
+}

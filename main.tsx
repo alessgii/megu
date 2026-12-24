@@ -13,6 +13,7 @@ import {
 import React, { useEffect, useLayoutEffect, useState, useRef } from "react";
 import { back, navigate, useRoute } from "./route";
 import { useArrows } from "./arrows";
+import { popular, useCarousel } from "./carousel";
 import { Cover } from "./cover";
 import { About, EpisodeList } from "./details";
 import { Downloads, pending } from "./downloads";
@@ -66,7 +67,6 @@ function App() {
   const [pairing, setPairing] = useState<{ urls: string[]; error?: string }>();
   const [d, set] = useState<State>(),
     { page, id, query, filter, entry } = useRoute(),
-    [slide, show] = useState(0),
     [results, result] = useState<number[]>([]),
     [busy, wait] = useState(false),
     [error, msg] = useState(""),
@@ -208,15 +208,25 @@ function App() {
         void document.exitFullscreen().catch(() => {});
     };
   }, [watching]);
+  const {
+    slides: hero,
+    at: slide,
+    show,
+  } = useCarousel(
+    d,
+    !id &&
+      page === "Inicio" &&
+      !watching &&
+      !intent &&
+      !pairing &&
+      download === 0,
+  );
   if (!d) return <main>{error || "Cargando biblioteca…"}</main>;
   const { items, p, files, jobs } = d,
     all = Object.values(items),
     flags = p.flags;
   const go = (s: string) => navigate({ page: s });
   const open = (i: number) => navigate({ id: i });
-  const hero = [113415, 154587, 16498, 101922, 20605]
-    .map((i) => items[i])
-    .filter(Boolean);
   const a = items[id] || hero[slide] || all[0],
     f = flags[a?.id] || empty;
   const flag = (value: object) =>
@@ -349,7 +359,10 @@ function App() {
   const proposed = resume.find((k) => mine.includes(k));
   const next = proposed || mine.find((k) => !finished(k)) || mine[0];
   const synopsis = a
-    ? info?.description || descriptions[a.id] || plain(a.description)
+    ? info?.description ||
+      descriptions[a.id] ||
+      d.season?.about[a.id] ||
+      plain(a.description)
     : "";
   const seen = (keys: string[], seen: boolean) =>
     post("watch", { keys, value: { pos: 0, seen } });
@@ -380,13 +393,23 @@ function App() {
       )
     : [];
   const cards = (list: Anime[]) => <Posters {...{ list, open }} />;
-  const ordered = [
-    16498, 101922, 113415, 154587, 11061, 21087, 1535, 21, 127230, 20605, 20,
-    21519, 20958, 20665, 21355, 5114, 21459, 21507, 101759, 11757, 21856,
-    110277, 99147, 20755, 20954,
-  ]
-    .map((i) => items[i])
-    .filter(Boolean);
+  const ordered = popular.map((i) => items[i]).filter(Boolean);
+  const day = new Date().toDateString(),
+    airings = (d.season?.today || []).filter(
+      (x) => items[x.id] && new Date(x.at).toDateString() === day,
+    );
+  const notes = Object.fromEntries(
+    airings.map((x) => [
+      x.id,
+      display(items, x.id + ":1:" + x.ep) +
+        (x.at <= Date.now() ? " · Salió a las " : " · Sale a las ") +
+        new Date(x.at).toLocaleTimeString("es", {
+          hour: "numeric",
+          minute: "2-digit",
+        }),
+    ]),
+  );
+  const airingToday = [...new Set(airings.map((x) => items[x.id]))];
   const collection =
     page === "Buscar" && !query
       ? ordered
@@ -520,7 +543,11 @@ function App() {
                     <Star size={16} fill="currentColor" />{" "}
                     {a.averageScore ? a.averageScore / 10 : "—"}
                   </b>{" "}
-                  <i /> {a.startDate.year} <i />{" "}
+                  <i />{" "}
+                  {!id && a.status === "RELEASING"
+                    ? "En emisión"
+                    : a.startDate.year}{" "}
+                  <i />{" "}
                   {count
                     ? count + (count === 1 ? " episodio" : " episodios")
                     : a.format}{" "}
@@ -623,6 +650,16 @@ function App() {
               <div className="shelves">
                 {!!resume.length && (
                   <Rail label="Continuar viendo">{summaries(resume)}</Rail>
+                )}
+                {!!airingToday.length && (
+                  <Rail label="Episodios de hoy">
+                    <Posters list={airingToday} {...{ open, notes }} />
+                  </Rail>
+                )}
+                {!!d.season?.ids.length && (
+                  <Rail label={"Temporada de " + d.season.name.toLowerCase()}>
+                    {cards(d.season.ids.map((i) => items[i]).filter(Boolean))}
+                  </Rail>
                 )}
                 <Rail label="Populares en AniList">{cards(ordered)}</Rail>
                 <Rail label="Próximamente">

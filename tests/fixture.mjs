@@ -20,6 +20,26 @@ globalThis.fetch = async (input, init = {}) => {
     const { query, variables } = JSON.parse(init.body),
       { ids, q } = variables,
       field = query.includes("idMal_in") ? "idMal" : "id";
+    const airing = list.map((a) => ({ ...a, status: "RELEASING" }));
+    if (query.includes("seasonYear"))
+      return Response.json({ data: { Page: { media: airing.slice(0, 4) } } });
+    if (query.includes("airingSchedules"))
+      return Response.json({
+        data: {
+          Page: {
+            pageInfo: { hasNextPage: false },
+            airingSchedules: airing.slice(4, 7).map((media, i) => ({
+              episode: 3,
+              airingAt: variables.from + 1 + i,
+              media: {
+                ...media,
+                isAdult: i === 1,
+                popularity: i === 2 ? 5 : 5e4,
+              },
+            })),
+          },
+        },
+      });
     const media = ids.length
       ? list.filter((a) => ids.includes(a[field]))
       : list.filter((a) =>
@@ -46,6 +66,8 @@ globalThis.fetch = async (input, init = {}) => {
         })
       : new Response(body);
   }
+  if (process.env.MEGU_SEASON && url.startsWith("https://s4.anilist.co/"))
+    return new Response("", { status: 404 });
   if (/jkanime\.net|animeav1\.com/.test(url))
     return new Response("", { status: 503 });
   return real(input, init);

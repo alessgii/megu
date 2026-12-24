@@ -20,6 +20,8 @@ Para MP4 se admiten peticiones por rangos. Para HLS sin cifrar se usa el soporte
 
 ## Descarga autorizada
 
+Inicio muestra la temporada actual y los episodios que salen hoy según AniList, en la hora de tu equipo. Se actualiza al cambiar el día y cada seis horas. La hora es la de emisión: los proveedores pueden tardar más en publicar el episodio. El carrusel avanza cada ocho segundos, cambia en cada visita y omite lo que tengas en Terminado o Abandonado.
+
 Al abrir una ficha se consultan las relaciones de AniList y el catálogo compatible. **Descargar disponibles** añade los episodios publicados que faltan. También puedes descargar un solo episodio desde su menú «⋯», donde están además MPV y marcar como visto. En AnimeAV1, «Publicado» indica que el episodio está en el catálogo. El trabajador resuelve la sección de descargas cuando le corresponde su turno. Si no hay un archivo compatible o el servidor deniega acceso, la tarea muestra el motivo. Usa esta opción únicamente para material que tengas permiso de descargar.
 
 En JKAnime, **Descargar** consulta los enlaces de descarga que publique el episodio. **Descargar disponibles** usa como referencia el primer episodio pendiente. Escoge servidor y calidad y pulsa **Descargar temporada**. La cola vuelve a comprobar la selección en cada episodio, sin sustituirla si falta. Solo se aceptan descargas directas MP4 y enlaces públicos MEGA de la sección de descarga. Una fuente de reproducción no da permiso para descargarla.

@@ -380,3 +380,45 @@ test("revisión ligera y límite de copias de audio", async (t) => {
   assert.equal((await audio(1)).status, 200);
   assert.ok(existsSync(s.root + "/Naruto S01E01.mp4"));
 });
+
+test("inicio · temporada actual, episodios de hoy y carrusel que avanza", async (t) => {
+  const s = await server(t, 4382, { MEGU_SEASON: "1" });
+  const { season, items, p } = await until(
+    () => s.call("state"),
+    (v) => v.season,
+  );
+  assert.match(season.name, /^(Invierno|Primavera|Verano|Otoño) \d{4}$/);
+  assert.equal(season.ids.length, 4);
+  // Se descartan los de adultos y los que casi nadie sigue.
+  assert.equal(season.today.length, 1);
+  const done = season.ids[0];
+  await s.call("flags", {
+    id: done,
+    value: {
+      ...p.flags[done],
+      list: true,
+      favorite: false,
+      status: "Terminado",
+      rating: 0,
+    },
+  });
+  const b = await chromium.launch();
+  t.after(() => b.close());
+  const page = await b.newPage({ viewport: { width: 1200, height: 700 } });
+  page.setDefaultTimeout(12000);
+  await page.goto(s.base);
+  await page.getByRole("heading", { name: "Episodios de hoy" }).waitFor();
+  await page.getByText(/E3 · Salió a las/).waitFor();
+  assert.equal(
+    await page
+      .locator(".dots")
+      .getByRole("button", { name: items[done].title.romaji, exact: true })
+      .count(),
+    0,
+  );
+  const name = await page.locator(".hero h1").innerText();
+  await page.waitForFunction(
+    (old) => document.querySelector<HTMLElement>(".hero h1")!.innerText !== old,
+    name,
+  );
+});

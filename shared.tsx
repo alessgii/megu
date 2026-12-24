@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import type { Anime } from "./catalog";
+import type { Anime, Season } from "./catalog";
 import { Cover } from "./cover";
 import type { Job } from "./download";
 import type { Profile } from "./model";
 
 export type State = {
   revision: number;
+  season?: Season;
   items: Record<number, Anime>;
   p: Profile;
   files: string[];
@@ -175,17 +176,22 @@ export const statuses = [
 export function Posters({
   list,
   open,
+  notes,
 }: {
   list: Anime[];
   open: (id: number) => void;
+  notes?: Record<number, string>;
 }) {
   return list.map((x) => (
     <button key={x.id} className="poster" onClick={() => open(x.id)}>
       <Cover id={x.id} />
       <strong>{title(x)}</strong>
       <small>
-        {x.startDate.year} · {x.format}{" "}
-        {x.episodes ? " · " + x.episodes + " ep." : ""}
+        {notes?.[x.id] ||
+          x.startDate.year +
+            " · " +
+            x.format +
+            (x.episodes ? " · " + x.episodes + " ep." : "")}
       </small>
     </button>
   ));

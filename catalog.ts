@@ -23,6 +23,8 @@ export type Anime = {
     }[];
   };
 };
+const fields =
+  "id idMal nextAiringEpisode{episode} airingSchedule(perPage:50){nodes{episode airingAt}} streamingEpisodes{title thumbnail} title{romaji english native} synonyms description genres episodes status startDate{year month day} bannerImage coverImage{extraLarge} averageScore format relations{edges{relationType node{id type title{romaji}}}}";
 export async function catalog(
   term = "",
   upcoming = false,
@@ -45,15 +47,73 @@ export async function catalog(
     (mal ? 50 : 24) +
     "){media(type:ANIME,isAdult:false," +
     filter +
-    "){id idMal nextAiringEpisode{episode} airingSchedule(perPage:50){nodes{episode airingAt}} streamingEpisodes{title thumbnail} title{romaji english native} synonyms description genres episodes status startDate{year month day} bannerImage coverImage{extraLarge} averageScore format relations{edges{relationType node{id type title{romaji}}}}}}}";
+    "){" +
+    fields +
+    "}}}";
+  return (await ask(query, { q: term, ids })).Page.media as Anime[];
+}
+async function ask(query: string, variables: object) {
   const r = await get("https://graphql.anilist.co", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ query, variables: { q: term, ids } }),
+    body: JSON.stringify({ query, variables }),
     signal: AbortSignal.timeout(15000),
   });
   if (!r.ok) throw Error("AniList HTTP " + r.status);
-  return (await r.json()).data.Page.media as Anime[];
+  return (await r.json()).data;
+}
+export type Season = {
+  at: number;
+  name: string;
+  ids: number[];
+  today: { id: number; ep: number; at: number }[];
+  // Sinopsis en español del proveedor: AniList solo las tiene en inglés.
+  about: Record<number, string>;
+};
+// Lo más popular de la temporada actual y los episodios que salen hoy, en la hora de este equipo.
+export async function onAir(now = new Date()) {
+  const quarter = Math.floor(now.getMonth() / 3),
+    year = now.getFullYear();
+  const midnight = (days: number) =>
+    new Date(year, now.getMonth(), now.getDate() + days).getTime() / 1000;
+  const season = (
+    await ask(
+      "query($season:MediaSeason,$year:Int){Page(perPage:24){media(type:ANIME,isAdult:false,season:$season,seasonYear:$year,sort:POPULARITY_DESC){" +
+        fields +
+        "}}}",
+      { season: ["WINTER", "SPRING", "SUMMER", "FALL"][quarter], year },
+    )
+  ).Page.media as Anime[];
+  const today: { episode: number; airingAt: number; media: any }[] = [];
+  for (let page = 1; page < 5; page++) {
+    const { airingSchedules, pageInfo } = (
+      await ask(
+        "query($from:Int,$to:Int,$page:Int){Page(page:$page,perPage:50){pageInfo{hasNextPage} airingSchedules(airingAt_greater:$from,airingAt_lesser:$to,sort:TIME){episode airingAt media{isAdult popularity " +
+          fields +
+          "}}}}",
+        { from: midnight(0) - 1, to: midnight(1), page },
+      )
+    ).Page;
+    today.push(...airingSchedules);
+    if (!pageInfo.hasNextPage) break;
+  }
+  // Se omiten los estrenos que casi nadie sigue, como cortos infantiles sin portada.
+  const known = today
+    .filter((x) => !x.media.isAdult && x.media.popularity >= 1000)
+    .sort((a, b) => b.media.popularity - a.media.popularity);
+  return {
+    name: ["Invierno", "Primavera", "Verano", "Otoño"][quarter] + " " + year,
+    season,
+    today: known.map((x) => ({
+      id: x.media.id as number,
+      ep: x.episode,
+      at: x.airingAt * 1000,
+    })),
+    media: [
+      ...season,
+      ...known.map(({ media: { isAdult, popularity, ...a } }) => a as Anime),
+    ],
+  };
 }
 import fs from "node:fs";
 export const data = process.env.MEGU_DATA || "data";
