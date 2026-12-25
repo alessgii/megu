@@ -18,7 +18,7 @@ import { titleOf, type Rom, type System } from "./consolas";
 import { devices, esc, logo } from "./devices.js";
 import { swiping, wheeling, type Way } from "./gestures";
 import { calm, remember, speaker } from "./kit";
-import { pads } from "./pads";
+import { pads, plugged } from "./pads";
 import { mountRow, type Row } from "./row";
 import { backdrops, voices } from "./scenery";
 
@@ -551,7 +551,7 @@ export function mountStand(opt: {
   }
   function tick(t: number) {
     const dt = Math.min(0.1, (t - last) / 1000 || 0),
-      some = pads().length > 0,
+      some = plugged(),
       now = read(),
       // Lo que ya estaba pulsado al llegar no cuenta hasta soltarlo.
       old = before || {

@@ -64,8 +64,16 @@ export type News = {
 const tell = (detail: News) =>
   window.dispatchEvent(new CustomEvent("megu-pad", { detail }));
 const all = () => [...(navigator.getGamepads?.() || [])].filter((p) => !!p);
-const moved = (p: Gamepad) =>
-  p.buttons.some((b) => b.pressed) || !!learned(p.id)?.on(p);
+// También la cruceta y el palito: en Chromium, muchos mandos los entregan como ejes y no como botones.
+const moved = (p: Gamepad) => {
+  if (p.buttons.some((b) => b.pressed) || learned(p.id)?.on(p)) return true;
+  const t = translate(p);
+  return (
+    Math.abs(t.x) > 0.6 ||
+    Math.abs(t.y) > 0.6 ||
+    [6, 7, 12, 13, 14, 15].some(t.pressed)
+  );
+};
 function sit(p: Gamepad) {
   const free = { index: p.index, id: p.id, here: true };
   let i = seats.findIndex((s) => !s.here && s.id === p.id);
@@ -89,7 +97,9 @@ export const first = () => {
 };
 
 // Hay algún mando enchufado, aunque aún no haya pulsado nada.
-export const plugged = () => all().length > 0;
+export const plugged = () => all().length > 0 || wired > 0;
+// Los que ve el sistema, aunque el navegador aún no los enseñe.
+let wired = 0;
 // ---------- Botón guía ----------
 // En el orden estándar es el 16. Si un mando lo entrega en otro sitio se aprende y se guarda.
 const place = "arcade-guide:";
@@ -151,6 +161,10 @@ export function learn(done: (what: "ok" | "taken") => void) {
 let busy = false,
   // La guía ya está pulsada: no vuelve a contar hasta soltarla.
   still = false;
+const waiting: News = {
+  text: "Mando conectado",
+  more: "Pulsa cualquier botón para usarlo",
+};
 const typing = (e: KeyboardEvent) =>
   (e.target as Element).matches?.("input, select, textarea");
 // Mira los mandos siempre, también fuera del arcade, y avisa una vez por pulsación con «megu-guide».
@@ -166,15 +180,41 @@ export function watchPads() {
     const on = list.some(guides);
     if (on && !still && !busy) press();
     still = on;
-    timer = window.setTimeout(look, list.length ? 24 : 500);
+    timer = window.setTimeout(look, plugged() ? 24 : 500);
   };
+  // Mientras el navegador no enseñe ninguno, se le pregunta al sistema.
+  let asking = 0;
+  const ask = async () => {
+    let more = true;
+    try {
+      if (!document.hidden && !all().length) {
+        const r = await fetch("/mandos", { cache: "no-store" });
+        more = r.ok;
+        const now = r.ok ? ((await r.json()).plugged as number) : 0;
+        if (!all().length) {
+          if (now > wired) tell(waiting);
+          else if (now < wired)
+            tell({ text: "Mando desconectado", gone: true });
+        }
+        wired = now;
+        if (now) {
+          clearTimeout(timer);
+          look();
+        }
+      }
+    } catch {}
+    if (more && !left) asking = window.setTimeout(ask, 1000);
+  };
+  let left = false;
+  void ask();
   const joined = (e: GamepadEvent) => {
       clearTimeout(timer);
       look();
-      if (!seats.some((s) => s.here && s.index === e.gamepad.index))
-        tell({ text: "Mando conectado", more: "Pulsa un botón para jugar" });
+      if (!wired && !seats.some((s) => s.here && s.index === e.gamepad.index))
+        tell(waiting);
     },
     gone = (e: GamepadEvent) => {
+      wired = 0;
       const i = seats.findIndex((s) => s.here && s.index === e.gamepad.index);
       if (i < 0) return tell({ text: "Mando desconectado", gone: true });
       seats[i].here = false;
@@ -194,7 +234,9 @@ export function watchPads() {
   window.addEventListener("gamepaddisconnected", gone);
   window.addEventListener("keydown", key, true);
   return () => {
+    left = true;
     clearTimeout(timer);
+    clearTimeout(asking);
     window.removeEventListener("gamepadconnected", joined);
     window.removeEventListener("gamepaddisconnected", gone);
     window.removeEventListener("keydown", key, true);

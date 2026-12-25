@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { useGamepad } from "./arcade/gamepad";
 import { back } from "./route";
 
 // Las flechas de los carruseles son para el ratón: con el teclado se avanza tarjeta a tarjeta.
@@ -72,7 +73,58 @@ export function closest(
     .sort((a, b) => aside(a.rect) - aside(b.rect))[0]?.item;
 }
 
-export function useArrows() {
+// Lo que hace cada botón del mando fuera del arcade. Los nombres no son teclas: nadie más los oye.
+const map = {
+  a: "MeguA",
+  start: "MeguStart",
+  b: "MeguB",
+  x: "MeguX",
+  y: "MeguY",
+  l: "MeguL",
+  r: "MeguR",
+};
+// En un episodio, el mando hace lo mismo que el control remoto.
+const playing: Record<string, string> = {
+  MeguA: "toggle",
+  MeguX: "skip",
+  MeguY: "next",
+  MeguL: "back",
+  MeguR: "forward",
+  ArrowLeft: "back",
+  ArrowRight: "forward",
+  ArrowUp: "up",
+  ArrowDown: "down",
+};
+const press = (key: string, to: EventTarget) =>
+  to.dispatchEvent(
+    new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+  );
+// Un desplegable cerrado pasa a la opción siguiente: el del navegador no se maneja con mando.
+function turn(select: HTMLSelectElement) {
+  const some = [...select.options].filter((o) => !o.disabled),
+    next = some[(some.indexOf(select.selectedOptions[0]) + 1) % some.length];
+  if (!next || next.selected) return;
+  Object.getOwnPropertyDescriptor(
+    HTMLSelectElement.prototype,
+    "value",
+  )!.set!.call(select, next.value);
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+}
+// Con LB y RB se cambia de sección; al arcade se entra con la guía o eligiéndolo.
+function section(by: 1 | -1) {
+  const all = [
+      ...document.querySelectorAll<HTMLElement>("header nav button"),
+    ].filter((b) => !/^Arcade/.test(b.innerText)),
+    at = all.findIndex((b) => b.hasAttribute("aria-current")),
+    to = all[at < 0 ? 0 : (at + by + all.length) % all.length];
+  to?.click();
+  to?.focus({ preventScroll: true });
+}
+
+export function useArrows(pad: boolean, say: (text: string) => void) {
+  useGamepad(map, pad);
+  const tell = useRef(say);
+  tell.current = say;
   useEffect(() => {
     // Al volver a una página se sigue desde el último elemento abierto.
     const last = new Map<string, { at: number; text: string }>();
@@ -90,7 +142,64 @@ export function useArrows() {
       const at = reachable().indexOf(e);
       if (at >= 0) last.set(location.hash, { at, text: e.innerText });
     };
+    // Lo que pide el mando. Devuelve si ya está atendido.
+    const button = (e: KeyboardEvent) => {
+      const box = dialog(),
+        player = box?.matches(".player") ? box : undefined,
+        // Start abre las opciones del episodio; en lo demás es como A.
+        name = e.key === "MeguStart" && !player ? "MeguA" : e.key;
+      const focused = document.activeElement as HTMLElement | null,
+        menu = focused?.closest("[role=menu]");
+      if (menu && (directions[name] || /B|Start/.test(name))) {
+        press(directions[name] ? name : "Escape", focused!);
+        return true;
+      }
+      if (menu && name === "MeguA") {
+        focused!.click();
+        return true;
+      }
+      if (player) {
+        if (name === "MeguB")
+          press("Escape", player.contains(focused) ? focused! : player);
+        else if (name === "MeguStart")
+          player.querySelector<HTMLElement>("[aria-haspopup=menu]")?.click();
+        else if (playing[name])
+          window.dispatchEvent(
+            new CustomEvent("megu-remote", {
+              detail: { action: playing[name] },
+            }),
+          );
+        return true;
+      }
+      if (name === "MeguB") {
+        if (box) press("Escape", document.activeElement || document.body);
+        else if (location.hash.replace(/^#\/?/, "")) back();
+      } else if (name === "MeguL" || name === "MeguR") {
+        if (!box) section(name === "MeguR" ? 1 : -1);
+      } else if (name === "MeguA") {
+        if (!focused || !reachable().includes(focused)) {
+          // Aún no hay nada elegido: el primer toque lo elige.
+          press("ArrowDown", window);
+        } else if (focused.matches("select"))
+          turn(focused as HTMLSelectElement);
+        else if (
+          focused.matches("textarea, input:not([type=checkbox], [type=radio])")
+        )
+          tell.current(
+            "Para escribir hace falta un teclado, o el control remoto del teléfono.",
+          );
+        else {
+          if (!box) remember();
+          focused.click();
+        }
+      }
+      return name.startsWith("Megu");
+    };
     const key = (e: KeyboardEvent) => {
+      const pad = !e.isTrusted && e.target === window;
+      // Con el mando siempre se marca lo elegido; el ratón lo devuelve a su sitio.
+      if (pad) document.documentElement.dataset.pad = "";
+      if (pad && !e.defaultPrevented && button(e)) return;
       if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return;
       const target = document.activeElement as HTMLElement | null;
       if (e.key === "Escape") {
@@ -98,13 +207,23 @@ export function useArrows() {
         return;
       }
       const way = directions[e.key];
-      if (!way || e.shiftKey || document.querySelector(".player, .ma.vis, .room"))
+      if (
+        !way ||
+        e.shiftKey ||
+        document.querySelector(".player, .ma.vis, .room")
+      )
         return;
       if (target?.closest("[role=menu]")) return;
-      if (target?.matches("textarea, input[type=radio]")) return;
-      if (target?.matches("input:not([type=checkbox])") && (way[0] || dialog()))
-        return;
-      if (target?.matches("select") && opened(target)) return;
+      // Con el mando no se escribe: las flechas siempre salen del campo.
+      if (!pad) {
+        if (target?.matches("textarea, input[type=radio]")) return;
+        if (
+          target?.matches("input:not([type=checkbox])") &&
+          (way[0] || dialog())
+        )
+          return;
+        if (target?.matches("select") && opened(target)) return;
+      }
       const list = reachable();
       let next: HTMLElement | undefined;
       if (target && (way[0] || target !== moved))
@@ -151,11 +270,14 @@ export function useArrows() {
         clearInterval(waiting);
       }, 50);
     };
+    const mouse = () => delete document.documentElement.dataset.pad;
+    window.addEventListener("pointerdown", mouse, true);
     window.addEventListener("popstate", returned);
     window.addEventListener("keydown", before, true);
     window.addEventListener("keydown", key);
     return () => {
       clearInterval(waiting);
+      window.removeEventListener("pointerdown", mouse, true);
       window.removeEventListener("popstate", returned);
       window.removeEventListener("keydown", before, true);
       window.removeEventListener("keydown", key);

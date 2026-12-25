@@ -746,7 +746,8 @@ dt {
 dd {
   margin: 0;
 }
-:is(button, select, input, a, summary):focus-visible {
+:is(button, select, input, a, summary):focus-visible,
+[data-pad] :is(button, select, input, a, summary):focus {
   outline: 2px solid #ff8291;
   outline-offset: 2px;
 }

@@ -118,7 +118,7 @@ body:has(.mg) .pad-news {
   }
 }
 /* Aún sin jugador: la luz da la vuelta buscándolo. */
-.seek .pad-ring > svg:first-child path {
+.joining .pad-ring > svg:first-child path {
   animation: pad-seek 1s calc(var(--i) * 0.25s) infinite;
 }
 @keyframes pad-seek {

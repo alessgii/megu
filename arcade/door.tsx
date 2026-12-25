@@ -41,7 +41,7 @@ export function PadNews() {
       className={[
         "pad-news",
         news.gone && "gone",
-        news.player === undefined && !news.gone && "seek",
+        news.player === undefined && !news.gone && "joining",
         news.open && "open",
       ]
         .filter(Boolean)

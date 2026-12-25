@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { copyFileSync, mkdirSync } from "node:fs";
+import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
+import { plugged } from "./gamepads.ts";
 import { launch } from "./tests/browser.ts";
 import { temporary } from "./tests/temp.ts";
 
@@ -211,5 +212,216 @@ test("navegación, ventanas y capítulos vistos", async (t) => {
   await call("watch", { keys: ["20:1:3"], value: { pos: 40, seen: false } });
   await rail.getByText("T1 E3").waitFor({ timeout: 6000 });
   assert.equal(await rail.locator(".episode").count(), 1);
+  assert.deepEqual(errors, []);
+});
+
+// Como aparece un mando de Xbox en la lista del kernel, y un ratón que no lo es.
+const xbox = `I: Bus=0003 Vendor=045e Product=028e Version=0110
+N: Name="Microsoft X-Box 360 pad"
+H: Handlers=event20 js0
+B: EV=20000b
+B: KEY=7cdb000000000000 0 0 0 0
+B: ABS=3003f
+`,
+  mouse = `N: Name="Raton"
+H: Handlers=mouse3 event9
+B: KEY=ff0000 0 0 0 0
+`;
+test("mando: se ve al enchufarlo y recorre el anime", async (t) => {
+  assert.equal(plugged(xbox + "\n" + mouse), 1);
+  assert.equal(plugged(mouse), 0);
+  const tmp = temporary("mando"),
+    root = tmp + "/library",
+    base = "http://127.0.0.1:4347/",
+    list = tmp + "/mandos";
+  mkdirSync(root);
+  writeFileSync(list, mouse);
+  copyFileSync("data/discover.json", tmp + "/discover.json");
+  execFileSync("ffmpeg", [
+    ..."-nostdin -loglevel error -f lavfi -i testsrc2=size=160x90:rate=5 -t 60 -g 10 -c:v libvpx -deadline realtime".split(
+      " ",
+    ),
+    root + "/Naruto S01E01.webm",
+  ]);
+  const child = spawn(
+    process.execPath,
+    ["--import", "./tests/fixture.mjs", "server.ts"],
+    {
+      env: {
+        ...process.env,
+        MEGU_TEST: "1",
+        MEGU_DATA: tmp,
+        MEGU_MANDOS: list,
+        PORT: "4347",
+      },
+      stdio: ["ignore", "pipe", "inherit"],
+    },
+  );
+  t.after(() => {
+    child.kill();
+  });
+  await once(child.stdout, "data");
+  const call = async (op: string, body?: object) =>
+    (await (
+      await fetch(
+        base + op,
+        body && {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        },
+      )
+    ).json()) as any;
+  await call("config", { root, limit: 1 });
+  await call("scan", {});
+  while ((await call("state")).scanning) await sleep(100);
+  const b = await launch();
+  t.after(() => b.close());
+  const p = await b.newPage({ viewport: { width: 1200, height: 700 } });
+  p.setDefaultTimeout(6000);
+  const errors: string[] = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  // El navegador calla el mando hasta el primer botón, como Chromium. La cruceta llega como ejes.
+  await p.addInitScript(() => {
+    const w = window as any;
+    w.held = [];
+    w.axes = [0, 0, -1, 0, 0, -1, 0, 0];
+    let shown = false;
+    navigator.getGamepads = () => {
+      const pad = {
+        id: "Prueba",
+        index: 0,
+        connected: true,
+        mapping: "",
+        axes: w.axes,
+        buttons: Array.from({ length: 11 }, (_, i) => ({
+          pressed: w.held.includes(i),
+          touched: false,
+          value: +w.held.includes(i),
+        })),
+      };
+      shown ||= w.held.length > 0 || !!w.axes[6] || !!w.axes[7];
+      return (shown ? [pad] : []) as any;
+    };
+  });
+  const tap = async (n: number, ms = 90) => {
+      await p.evaluate((n) => ((window as any).held = [n]), n);
+      await sleep(ms);
+      await p.evaluate(() => ((window as any).held = []));
+      await sleep(90);
+    },
+    cross = async (x: number, y: number) => {
+      await p.evaluate(
+        ([x, y]) => ((window as any).axes = [0, 0, -1, 0, 0, -1, x, y]),
+        [x, y],
+      );
+      await sleep(90);
+      await p.evaluate(
+        () => ((window as any).axes = [0, 0, -1, 0, 0, -1, 0, 0]),
+      );
+      await sleep(90);
+    },
+    hash = (x: string) =>
+      p.waitForFunction((x) => location.hash.startsWith(x), x),
+    focused = () =>
+      p.evaluate(() => {
+        const e = document.activeElement as HTMLElement;
+        return {
+          tag: e.tagName,
+          ring: getComputedStyle(e).outlineStyle === "solid",
+        };
+      });
+  await p.goto(base);
+  await p.locator("header").waitFor();
+  await sleep(1500);
+  assert.equal(await p.locator(".pad-news").count(), 0);
+  // Se enchufa: Megu lo dice sin que se haya pulsado nada.
+  writeFileSync(list, xbox + "\n" + mouse);
+  await p.locator(".pad-news", { hasText: "Mando conectado" }).waitFor();
+  await sleep(900);
+  const said = (await p.locator(".pad-news").boundingBox())!;
+  assert.ok(said.y > 350 && said.y + said.height < 700, "aviso a la vista");
+  if (process.env.MEGU_FOTO) {
+    await p.screenshot({ path: process.env.MEGU_FOTO + "/aviso.png" });
+  }
+  // La cruceta basta para empezar, y lo elegido se ve.
+  await cross(0, 1);
+  await p.locator(".pad-news", { hasText: "Mando listo" }).waitFor();
+  await cross(0, 1);
+  assert.deepEqual(await focused(), { tag: "BUTTON", ring: true });
+  // RB y LB cambian de sección sin entrar al arcade.
+  const page = () =>
+      p.evaluate(() =>
+        document
+          .querySelector<HTMLElement>("header nav [aria-current]")
+          ?.innerText.trim(),
+      ),
+    start = await page(),
+    seen: (string | undefined)[] = [];
+  for (let i = 0; i < 12; i++) {
+    await tap(5);
+    seen.push(await page());
+    if (seen.at(-1) === start) break;
+  }
+  assert.equal(seen.at(-1), start);
+  assert.ok(seen.length > 2, seen.join());
+  assert.ok(!seen.some((x) => /Arcade/.test(x || "")));
+  // A abre, B vuelve.
+  await p.evaluate(() => (location.hash = "#/buscar?q=a"));
+  await p.locator(".poster").nth(8).waitFor();
+  const onPoster = () =>
+    p.evaluate(() => !!document.activeElement?.closest(".poster"));
+  for (let i = 0; i < 12 && !(await onPoster()); i++) await cross(0, 1);
+  await cross(1, 0);
+  assert.ok(await onPoster());
+  if (process.env.MEGU_FOTO)
+    await p.screenshot({ path: process.env.MEGU_FOTO + "/buscar.png" });
+  await tap(0);
+  await hash("#/anime/");
+  await tap(1);
+  await hash("#/buscar?q=a");
+  await p.waitForFunction(() => !!document.activeElement?.closest(".poster"));
+  // En un episodio: A pausa y sigue, B sale.
+  await p.evaluate(() => (location.hash = "#/anime/20"));
+  await p
+    .getByRole("button", { name: /^(Ver|Reproducir|Continuar)/ })
+    .first()
+    .click();
+  const playing = () =>
+    p.evaluate(() => !document.querySelector("video")!.paused);
+  await p.locator(".player video").waitFor();
+  await p.waitForFunction(
+    () =>
+      !document.querySelector("video")!.paused &&
+      document.querySelector("video")!.currentTime > 0,
+  );
+  await tap(0);
+  assert.equal(await playing(), false);
+  await tap(0);
+  assert.equal(await playing(), true);
+  // Start abre sus opciones, se recorren, y B las cierra sin salir del episodio.
+  await tap(7);
+  await p.locator(".player [role=menu]").waitFor();
+  await cross(0, 1);
+  assert.ok(
+    await p.evaluate(() => !!document.activeElement?.closest("[role=menu]")),
+  );
+  assert.equal((await focused()).ring, true);
+  if (process.env.MEGU_FOTO)
+    await p.screenshot({ path: process.env.MEGU_FOTO + "/opciones.png" });
+  await tap(1);
+  await p.locator(".player [role=menu]").waitFor({ state: "detached" });
+  assert.ok(await p.locator(".player").isVisible());
+  await tap(1);
+  await p.locator(".player").waitFor({ state: "detached" });
+  // La guía sigue preguntando, y ahí el mando maneja la pregunta y no lo de detrás.
+  await p.evaluate(() => ((window as any).held = [6, 7]));
+  await sleep(120);
+  await p.evaluate(() => ((window as any).held = []));
+  const door = p.getByRole("dialog", { name: "¿Entrar a Megu Arcade?" });
+  await door.waitFor();
+  await tap(1);
+  await door.waitFor({ state: "detached" });
+  await hash("#/anime/20");
   assert.deepEqual(errors, []);
 });

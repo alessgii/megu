@@ -83,6 +83,7 @@ import {
 } from "./model.ts";
 import { browserData } from "./browser-data.ts";
 import { energy, kiosk } from "./energy.ts";
+import { gamepads } from "./gamepads.ts";
 import { identify } from "./identify.ts";
 import { forgetQuota, transfer, type Job } from "./download.ts";
 const port = Number(process.env.PORT || 4317);
@@ -719,6 +720,7 @@ await consoles(app, data);
 volume(app);
 browserData(app, data);
 energy(app);
+gamepads(app);
 app.setErrorHandler((e: any, req, res) => {
   if (e instanceof z.ZodError)
     return res.code(400).send({ error: "Formato o valores inválidos" });

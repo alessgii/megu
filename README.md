@@ -111,6 +111,10 @@ Para repetir la auditoría en vivo ejecuta `node audit.ts` tras compilar. Utiliz
 
 El recorrido de `streaming.test.ts`, incluido en `npm test`, usa un catálogo JKAnime de prueba en un proceso aislado. Sirve vídeo creado con FFmpeg por HTTP, reproduce MP4 y HLS en Chromium y MPV, comprueba el manejo de HTTP 403 y verifica los archivos de una temporada tras reiniciar el servidor. La auditoría en vivo de Internet Archive comprueba también el streaming antes de descargar.
 
+## Mando
+
+El mando maneja también el anime. La cruceta o el palito mueven la selección, **A** abre, **B** vuelve y **LB** y **RB** cambian de sección. En un episodio, **A** pausa, izquierda y derecha saltan 10 segundos, arriba y abajo cambian el volumen, **X** salta el opening, **Y** pasa al siguiente, **Start** abre audio, subtítulos y velocidad, y **B** sale. El botón guía pregunta si entrar al arcade. Para escribir hace falta un teclado o el control remoto.
+
 ## Control remoto experimental
 
 En la computadora conectada a la TV, inicia MEGU con `MEGU_REMOTE_HOST=192.168.0.130 npm start`, usando la IP local de esa computadora. Para el lanzador habitual, escribe esa IP en `data/remote-host` y reinicia MEGU. El control remoto usa el puerto 8080 por defecto y MEGU conserva su dirección local habitual. Si esa IP ya no existe, MEGU usa la de la red local a la que esté conectada la computadora y lo comprueba cada 15 segundos, así que puedes cambiar de red sin tocar nada. El control no pide contraseña: cualquiera en la misma red puede usarlo. Para desactivarlo, borra `data/remote-host` y reinicia MEGU.

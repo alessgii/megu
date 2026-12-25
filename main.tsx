@@ -65,7 +65,6 @@ type Playing = {
 };
 
 function App() {
-  useArrows();
   const [d, set] = useState<State>(),
     { page, id, query, filter, game, rom, entry } = useRoute(),
     [extra, meet] = useState<Record<number, Anime>>({}),
@@ -300,6 +299,8 @@ function App() {
   // El botón guía pregunta si entrar al arcade desde cualquier parte. Un episodio espera en pausa.
   const halted = useRef<HTMLVideoElement>(undefined),
     inside = page === "Arcade" && !id && !watching && !opening;
+  // En el arcade y en la pregunta para entrar, el mando ya tiene quien lo atienda.
+  useArrows(!inside && !asking, msg);
   useEffect(watchPads, []);
   useEffect(() => {
     if (inside) return;
