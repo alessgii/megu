@@ -26,7 +26,7 @@ import {
 
 export const icons: Record<string, LucideIcon | undefined> = {
   resume: Play,
-  last: Play,
+  arcade: Gamepad2,
   save: Save,
   restart: RotateCcw,
   yes: RotateCcw,

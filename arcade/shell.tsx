@@ -58,11 +58,17 @@ function pass() {
   // De uno en uno: el último que se manda es el último que llega.
   queue = queue.then(() => say(what));
 }
-export function tell(app: Context["app"], titulo = "", imagen?: string) {
+export function tell(
+  app: Context["app"],
+  titulo = "",
+  imagen?: string,
+  detalle?: string,
+) {
   here = {
     app,
     titulo: titulo.trim().slice(0, 200) || "Megu",
     ...(imagen && { imagen }),
+    ...(detalle && { detalle: detalle.slice(0, 60) }),
   };
   pass();
 }

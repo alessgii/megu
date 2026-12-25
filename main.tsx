@@ -313,10 +313,11 @@ function App() {
         ? items[id]
         : undefined,
     called = showing ? title(showing) : page,
-    art = showing && picture(showing);
+    art = showing && picture(showing),
+    chapter = playing && display(items, playing.key);
   useEffect(() => {
-    if (ready && !inside) tell("anime", called, art);
-  }, [ready, inside, called, art]);
+    if (ready && !inside) tell("anime", called, art, chapter);
+  }, [ready, inside, called, art, chapter]);
   useEffect(() => {
     if (inside) return;
     const ring = () => door((on) => !on);

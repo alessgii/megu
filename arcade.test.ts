@@ -827,16 +827,17 @@ test("mando: P1, botón guía y entrada desde el anime", async (t) => {
   await tap(1, [16]);
   await menu.waitFor();
   await phase(p, "pause");
-  assert.deepEqual(await here(), ["Juego", "Seguir"]);
+  assert.deepEqual(await here(), ["Ahora", "Seguir jugando"]);
   for (const row of [
     "Guardar",
     "Reiniciar",
     "Cerrar el juego",
     "Volver al estante",
-    "Seguir",
+    "Ir al anime",
+    "Seguir jugando",
   ]) {
     await tap(1, [13]);
-    assert.deepEqual(await here(), ["Juego", row]);
+    assert.deepEqual(await here(), ["Ahora", row]);
   }
   await tap(1, [13]);
   await tap(1, [0]);
@@ -864,7 +865,7 @@ test("mando: P1, botón guía y entrada desde el anime", async (t) => {
   await tap(1, [5]);
   assert.deepEqual(await here(), ["Salir", "Volver a Megu anime"]);
   await tap(1, [5]);
-  assert.deepEqual(await here(), ["Juego", "Seguir"]);
+  assert.deepEqual(await here(), ["Ahora", "Seguir jugando"]);
   // A la izquierda están las secciones.
   await tap(1, [14]);
   await tap(1, [13]);
@@ -1000,10 +1001,21 @@ test("menú guía: guardar, cerrar y retomar una partida", async (t) => {
   assert.equal(before.mode, "classic");
   // Fuera de un juego ofrece lo último, y la partida espera donde estaba.
   await p.keyboard.press("g");
-  await menu.getByText("Lo último que jugaste").waitFor();
-  await pick("Jugar");
+  await menu.getByText("Lo último: Tetris").waitFor();
+  // La primera fila no lanza nada: solo cierra.
+  await p.keyboard.press("Enter");
+  await menu.waitFor({ state: "detached" });
+  assert.ok(p.url().endsWith("#/arcade"));
+  await p.keyboard.press("g");
+  await pick("Tetris");
   await phase(p, "pause");
   assert.deepEqual((await half()).one.piece, before.one.piece);
+  // Ya estaba en pausa: «Seguir jugando» la deja en pausa.
+  await p.keyboard.press("g");
+  await pick("Seguir jugando");
+  await menu.waitFor({ state: "detached" });
+  await sleep(300);
+  await phase(p, "pause");
   // Cerrar sin guardar se pregunta, y empieza de cero.
   await p.keyboard.press("g");
   await pick("Cerrar el juego");
@@ -1052,7 +1064,7 @@ test("menú guía: los cuatro diseños se recorren y se cambian", async (t) => {
     // La marca cambia en el acto, sin que la fila anterior siga encendida.
     assert.equal(
       await menu
-        .locator(".mg-rows")
+        .locator(".mg-rows:not(.mg-foot)")
         .evaluate((e) => e.getAnimations({ subtree: true }).length),
       0,
     );
@@ -1061,7 +1073,12 @@ test("menú guía: los cuatro diseños se recorren y se cambian", async (t) => {
     await p.mouse.move(x + 2, y + 1);
     assert.equal(await row(), second);
     if (style !== "ribbon") {
-      await p.mouse.move(x + 30, y, { steps: 3 });
+      // La lista ha podido desplazarse: se apunta a donde está ahora esa fila.
+      const now = (await menu
+        .locator(".mg-rows > button", { hasText: first.split("\n")[0] })
+        .first()
+        .boundingBox())!;
+      await p.mouse.move(x + 30, now.y + now.height / 2, { steps: 3 });
       assert.equal(await row(), first);
     }
     await p.mouse.move(2, 2);
@@ -1112,6 +1129,123 @@ test("menú guía: los cuatro diseños se recorren y se cambian", async (t) => {
     await press("Enter");
     await p.locator(".mg." + style).waitFor();
     assert.match(await row(), new RegExp("Diseño del menú\\s*" + name));
+  }
+  assert.deepEqual(errors, []);
+});
+test("menú guía: el cursor no cambia de fila si llega el volumen", async (t) => {
+  const { p, base, errors } = await open(t, 4371);
+  const menu = p.getByRole("dialog", { name: "Menú guía" }),
+    row = () => menu.locator(".mg-rows [aria-current]").innerText();
+  let come = () => {};
+  const wait = new Promise<void>((done) => (come = done));
+  await p.route("**/volumen", async (r) => {
+    await wait;
+    await r.fulfill({ json: { level: 31, muted: false } });
+  });
+  await p.goto(base);
+  await p.evaluate(() => (localStorage["arcade-menu"] = "service"));
+  await p.goto(base + "#/arcade");
+  await p.locator(".ma.vis").waitFor();
+  await p.keyboard.press("g");
+  await menu.waitFor();
+  while (!/Diseño/.test(await row())) await p.keyboard.press("ArrowDown");
+  assert.equal(await menu.getByText("Volumen del equipo").count(), 0);
+  come();
+  await menu.getByText("Volumen del equipo").waitFor();
+  assert.match(await row(), /Diseño/);
+  await p.keyboard.press("Enter");
+  await p.locator(".mg.panel").waitFor();
+  assert.deepEqual(errors, []);
+});
+test("menú guía: «Ahora» cabe entero y nada cruza la diagonal", async (t) => {
+  const { p, base, errors } = await open(t, 4376);
+  await p.addInitScript(() => {
+    localStorage["arcade-boot"] = "none";
+    localStorage["arcade-recent"] = JSON.stringify(
+      ["snake", "tetris", "buscaminas", "ajedrez"].map((id, i) => ({
+        id,
+        at: Date.now() - i * 6e5,
+      })),
+    );
+  });
+  const menu = p.getByRole("dialog", { name: "Menú guía" });
+  await p.goto(base + "#/arcade/snake");
+  await phase(p, "title");
+  await p.keyboard.press("Enter");
+  await phase(p, "play");
+  for (const [width, height] of [
+    [1920, 1080],
+    [1366, 768],
+    [1280, 720],
+  ]) {
+    await p.setViewportSize({ width, height });
+    for (const style of ["panel", "spines", "ribbon", "service"]) {
+      await p.evaluate((s) => (localStorage["arcade-menu"] = s), style);
+      await p.keyboard.press("g");
+      await menu.waitFor();
+      await sleep(250);
+      if (process.env.MEGU_FOTO)
+        await p.screenshot({
+          path: `${process.env.MEGU_FOTO}/w${width}-${style}.png`,
+        });
+      // Tres recientes como mucho, y sin el que está abierto.
+      const brief = await menu.locator(".brief").allInnerTexts();
+      assert.equal(brief.length, style === "service" ? 0 : 3);
+      assert.ok(!brief.some((x) => /Snake/.test(x)));
+      assert.match(await menu.locator(".mg-foot").innerText(), /Ir al anime/);
+      if (style === "panel") {
+        const over = await p.evaluate(() => {
+          const section = document.querySelector(".mg section")!,
+            box = section.getBoundingClientRect(),
+            lean = innerHeight * 0.25,
+            // El borde de la diagonal a esa altura.
+            edge = (y: number) => box.right - lean * (y / innerHeight),
+            red = parseFloat(getComputedStyle(section, "::before").width),
+            band = (y: number) => red - lean * (y / innerHeight),
+            bad: string[] = [];
+          const words = (e: Element) => {
+            const r = document.createRange();
+            r.selectNodeContents(e);
+            return r.getBoundingClientRect();
+          };
+          for (const e of section.querySelectorAll(".mg-rows > button")) {
+            const r = e.getBoundingClientRect();
+            if (r.right > edge(r.bottom) - 6)
+              bad.push(`${e.textContent} ${r.right} ${edge(r.bottom)}`);
+          }
+          for (const e of section.querySelectorAll(
+            ".mg-parts button span, .mg-parts kbd",
+          )) {
+            const r = words(e);
+            if (r.right > band(r.bottom) - 14)
+              bad.push(`${e.textContent} ${r.right} ${band(r.bottom)}`);
+          }
+          // La ayuda empieza donde el texto de las filas.
+          const help = section
+              .querySelector(".mg-keys kbd")!
+              .getBoundingClientRect().left,
+            text = words(section.querySelector(".mg-rows button span")!).left;
+          if (Math.abs(help - text) > 2) bad.push(`ayuda ${help} ${text}`);
+          return bad;
+        });
+        assert.deepEqual(over, [], `${width}x${height}`);
+      }
+      // Todas las filas se alcanzan, y la elegida siempre se ve entera.
+      const many = await menu.locator(".mg-rows > button").count(),
+        forth = style === "ribbon" ? "ArrowRight" : "ArrowDown";
+      for (let i = 0; i < many; i++) {
+        const ok = await p.evaluate(() => {
+          const e = document.querySelector(".mg-rows [aria-current]")!,
+            r = e.getBoundingClientRect(),
+            b = e.parentElement!.getBoundingClientRect();
+          return r.top >= b.top - 1 && r.bottom <= b.bottom + 1;
+        });
+        assert.ok(ok, `${width} ${style} fila ${i}`);
+        await p.keyboard.press(forth);
+      }
+      await p.keyboard.press("g");
+      await menu.waitFor({ state: "detached" });
+    }
   }
   assert.deepEqual(errors, []);
 });

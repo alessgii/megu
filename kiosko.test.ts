@@ -343,7 +343,7 @@ test("Shell: la guía se dibuja fuera, y sin él vuelve a la página", async (t)
   await guide.waitFor();
   assert.equal(await inside.count(), 0);
   assert.equal(await p.getByRole("dialog").count(), 0);
-  await guide.getByRole("button", { name: "Entrar al arcade" }).click();
+  await guide.getByRole("button", { name: "Ir al arcade" }).click();
   await p.waitForFunction(() => location.hash === "#/arcade");
   await p.locator(".ma.vis").waitFor();
   await guide.waitFor({ state: "detached" });
@@ -353,6 +353,20 @@ test("Shell: la guía se dibuja fuera, y sin él vuelve a la página", async (t)
   await guide.getByRole("button", { name: "Sonido", exact: true }).click();
   await guide.getByRole("button", { name: /^Silenciar Megu/ }).click();
   await p.waitForFunction(() => localStorage["arcade-quiet"] === "1");
+  await ring();
+  await guide.waitFor({ state: "detached" });
+  // Apagar se pregunta, empieza por «Cancelar» y en prueba solo se dice.
+  await ring();
+  await guide.waitFor();
+  await guide.getByRole("button", { name: "Salir", exact: true }).click();
+  await guide.getByRole("button", { name: "Apagar equipo" }).click();
+  await guide.getByRole("heading", { name: "¿Apagar el equipo?" }).waitFor();
+  assert.equal(
+    await guide.locator(".mg-rows [aria-current]").innerText(),
+    "Cancelar",
+  );
+  await guide.getByRole("button", { name: "Apagar", exact: true }).click();
+  await guide.getByText("Modo de prueba: aquí se apagaría").waitFor();
   await ring();
   await guide.waitFor({ state: "detached" });
   // Una partida: se pausa al abrir y sigue si Shell se cae.

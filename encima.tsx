@@ -167,7 +167,8 @@ function Menu({
             : {
                 image: here?.imagen,
                 ...(photo.anime && {
-                  note: "Megu anime",
+                  note: here?.detalle || "Megu anime",
+                  resume: here?.detalle ? "Seguir viendo" : "Seguir",
                   other: true,
                   enter: () => close({ type: "entrar" }),
                 }),
@@ -348,7 +349,8 @@ function Over() {
     <Context
       value={
         {
-          d: { p: { arcade: book } },
+          // Shell solo dibuja en la consola.
+          d: { p: { arcade: book }, kiosk: "real" },
           items: {},
           post: async () => false,
         } as unknown as App

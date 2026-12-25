@@ -33,6 +33,7 @@ import {
   volume,
 } from "./kit";
 import { pads } from "./pads";
+import { useApp } from "../app";
 import { leave, pointed, useGamepad, useLook, useMenu, type Row } from "./room";
 import { ago, Face, Moment, useHalf } from "./recents";
 import { recent, session, type Played } from "./session";
@@ -95,7 +96,7 @@ export const visit = (id: string) => {
 };
 
 const parts = {
-  game: "Juego",
+  game: "Ahora",
   recent: "Recientes",
   sound: "Sonido",
   settings: "Ajustes",
@@ -118,6 +119,11 @@ type Item = Row & {
   level?: number;
   set?: (n: number) => void;
   off?: boolean;
+  // Un título pequeño delante, y una fila más baja.
+  lead?: string;
+  brief?: boolean;
+  // Fija al pie del menú.
+  foot?: boolean;
 };
 // El volumen del equipo, si el servidor sabe cambiarlo. Al arrastrar solo se manda lo último.
 type Sound = { level: number | null; muted?: boolean };
@@ -166,7 +172,19 @@ function useSystem() {
 }
 const next = <T,>(all: T[], one: T, by: 1 | -1) =>
   all[(all.indexOf(one) + by + all.length) % all.length];
-type Ask = "restart" | "close" | "controls" | "boot" | undefined;
+// La lista se desvanece por el lado donde quedan filas sin ver.
+function fade(e: HTMLElement) {
+  const wide = e.scrollWidth > e.clientWidth + 1,
+    at = wide ? e.scrollLeft : e.scrollTop,
+    left = wide
+      ? e.scrollWidth - e.clientWidth - at
+      : e.scrollHeight - e.clientHeight - at;
+  e.classList.toggle("before", at > 2);
+  e.classList.toggle("after", left > 2);
+}
+
+type Ask =
+  "restart" | "close" | "controls" | "boot" | "off" | "quit" | undefined;
 
 // Si la imagen no llega, el título ocupa su sitio.
 function Picture({ src }: { src: string }) {
@@ -199,6 +217,8 @@ export default function Guide({
     title: string;
     note?: string;
     image?: string;
+    // Cómo se dice «Seguir» aquí.
+    resume?: string;
     // No es el arcade: no hay juego ni estante a los que volver.
     other?: boolean;
     // Cómo entrar en el arcade o cerrar lo que hay.
@@ -237,6 +257,8 @@ export default function Guide({
     machine = isSystem(name) ? systems[name as System] : undefined,
     look = useLook(own[name]?.look || name),
     game = shown ? session() : undefined,
+    // En la consola, salir es apagar el equipo.
+    kiosk = !!useApp().d.kiosk,
     others = recent().filter((r) => r.id !== shown && about(r.id).title),
     last = others[0],
     half = useHalf();
@@ -294,8 +316,14 @@ export default function Guide({
     close(false);
     game?.restart();
   };
+  // La primera fila no cambia nada: cierra, y sigue solo lo que la guía detuvo.
+  const resume = (text = "Seguir"): Item => ({
+    id: "resume",
+    text,
+    act: () => close(),
+  });
   const inGame: Item[] = [
-    { id: "resume", text: "Seguir", act: () => close(true) },
+    resume("Seguir jugando"),
     ...(game?.live
       ? [
           { id: "save", text: "Guardar", act: () => void kept() },
@@ -313,28 +341,56 @@ export default function Guide({
       act: () => void kept(leave),
     },
   ];
-  const elsewhere: Item[] = [
-    { id: "resume", text: "Seguir", act: () => close(true) },
-    ...(place?.enter
-      ? [{ id: "shelf", text: "Entrar al arcade", act: place.enter }]
-      : []),
-    ...(place?.quit ? [{ id: "close", text: "Cerrar", act: place.quit }] : []),
-  ];
-  const onShelf: Item[] = [
-    ...(last
-      ? [
-          {
-            id: "last",
-            text: "Jugar",
-            act: () => {
-              close(false);
-              visit(last.id);
-            },
-          },
-        ]
-      : []),
-    { id: "shelf", text: "Volver al estante", act: () => close(false) },
-  ];
+  const reopen = (r: Played): Item => ({
+    id: r.id,
+    text: about(r.id).title!,
+    game: r,
+    act: () =>
+      void kept(() => {
+        if (shown) swap(r.id);
+        else visit(r.id);
+      }),
+  });
+  // Al otro lado de Megu, siempre en el mismo sitio.
+  const mode: Item | undefined = place?.quit
+    ? { id: "anime", text: "Volver a Megu", act: () => enter("quit") }
+    : place?.enter
+      ? { id: "arcade", text: "Ir al arcade", act: place.enter }
+      : place?.other
+        ? undefined
+        : {
+            id: "anime",
+            text: "Ir al anime",
+            act: () => void kept(() => navigate({})),
+          };
+  async function powerOff() {
+    if (busy.current) return;
+    busy.current = true;
+    say("Guardando…");
+    try {
+      await session()?.save();
+    } catch {
+      busy.current = false;
+      return say("No se pudo guardar. El equipo sigue encendido.");
+    }
+    try {
+      const r = await fetch("/energia", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: '{"action":"poweroff"}',
+      });
+      if (!r.ok) throw Error();
+      say(
+        (await r.json()).simulated
+          ? "Modo de prueba: aquí se apagaría el equipo."
+          : "Hasta luego",
+      );
+    } catch {
+      say("No se pudo apagar el equipo.");
+    } finally {
+      busy.current = false;
+    }
+  }
   const system = useSystem(),
     quiet = hushed(),
     set = (n: number) => {
@@ -344,17 +400,18 @@ export default function Guide({
     };
   const byId = (id: string) => look.rows.find((r) => r.id === id)!;
   const lists: Record<Part, Item[]> = {
-    game: shown ? inGame : place?.other ? elsewhere : onShelf,
-    recent: others.slice(0, 6).map((r) => ({
-      id: r.id,
-      text: about(r.id).title!,
-      game: r,
-      act: () =>
-        void kept(() => {
-          if (shown) swap(r.id);
-          else visit(r.id);
-        }),
-    })),
+    game: [
+      ...(shown ? inGame : [resume(place?.resume)]),
+      // En «Servicio», los recientes ya están justo debajo.
+      ...(whole || place?.other
+        ? []
+        : others.slice(0, 3).map((r, i) => ({
+            ...reopen(r),
+            brief: true,
+            lead: i ? undefined : "Recientes",
+          }))),
+    ],
+    recent: others.slice(0, 6).map(reopen),
     sound: [
       ...(system.level === null
         ? []
@@ -415,18 +472,8 @@ export default function Guide({
       ...(place ? [] : [{ ...byId("full"), text: "Pantalla completa" }]),
       { id: "controls", text: "Controles", act: () => enter("controls") },
     ],
-    exit: place?.other
-      ? [
-          {
-            id: "anime",
-            text: place.quit
-              ? "Cerrar " + place.title
-              : place.enter
-                ? "Volver a Megu anime"
-                : "Volver",
-            act: place.quit ?? (() => close(true)),
-          },
-        ]
+    exit: kiosk
+      ? [{ id: "off", text: "Apagar equipo", act: () => enter("off") }]
       : [
           {
             id: "anime",
@@ -444,7 +491,12 @@ export default function Guide({
           },
         ],
   };
-  const all = order.flatMap((part) => lists[part].map((r) => ({ ...r, part })));
+  const foot: Item[] =
+    mode && (whole || part !== "exit") ? [{ ...mode, foot: true }] : [];
+  const all: Item[] = [
+    ...order.flatMap((part) => lists[part].map((r) => ({ ...r, part }))),
+    ...foot.map((r) => ({ ...r, part: "exit" as const })),
+  ];
   const rows: Item[] =
     ask === "restart"
       ? [back, { id: "yes", text: "Reiniciar", act: restart }]
@@ -507,17 +559,26 @@ export default function Guide({
                     ]),
                 { ...back, text: "Volver" },
               ]
-            : whole
-              ? all
-              : lists[part];
-  const here = useRef<HTMLButtonElement>(null);
-  useEffect(
-    () =>
-      void here.current?.scrollIntoView({
-        block: "nearest",
-        inline: "nearest",
-      }),
-  );
+            : ask === "off"
+              ? [
+                  back,
+                  {
+                    id: "off",
+                    text: "Apagar",
+                    act: () => void powerOff(),
+                  },
+                ]
+              : ask === "quit"
+                ? [back, { id: "close", text: "Cerrar", act: place!.quit! }]
+                : whole
+                  ? all
+                  : [...lists[part], ...foot];
+  const here = useRef<HTMLButtonElement>(null),
+    list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    here.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (list.current) fade(list.current);
+  });
   const leaveAsk = () => {
     if (ask) enter(undefined);
     else close();
@@ -537,6 +598,25 @@ export default function Guide({
       (whole ? all : lists.settings).findIndex((r) => r.id === "look"),
     );
   }, [style]);
+  // Si llegan filas nuevas por encima (el volumen del equipo tarda un instante),
+  // el cursor sigue en la suya: si no, Intro elegiría otra.
+  const tag = (r?: Item) => r && [r.foot, r.part, r.id].join(),
+    page = [ask, part, style].join(),
+    held = useRef({ page, at: menu.cursor, name: tag(row) });
+  useLayoutEffect(() => {
+    const was = held.current,
+      moved = rows.findIndex((r) => tag(r) === was.name);
+    if (
+      was.page === page &&
+      was.at === menu.cursor &&
+      was.name !== tag(row) &&
+      moved >= 0
+    ) {
+      was.at = moved;
+      return menu.point(moved);
+    }
+    held.current = { page, at: menu.cursor, name: tag(row) };
+  });
   // Un volumen se agarra; lo demás se elige o pasa a su siguiente valor.
   const choose = (i: number) => {
     const r = rows[i];
@@ -632,13 +712,12 @@ export default function Guide({
         );
     }
   }, [spot, style]);
-  const label = place?.title || it?.title || (last && about(last.id).title),
+  const label = place?.title || it?.title || "Megu Arcade",
     // Lo último que se jugó se dice aparte: no es lo que hay en pantalla.
-    note = place
-      ? (place.note ??
-        it?.on ??
-        (last ? "Lo último: " + about(last.id).title : ""))
-      : undefined;
+    note =
+      place?.note ??
+      it?.on ??
+      (last ? "Lo último: " + about(last.id).title : "Elige un juego");
   const heading =
     ask === "restart"
       ? ["¿Reiniciar " + it?.title + "?", "Se pierde la partida que llevas."]
@@ -656,23 +735,31 @@ export default function Guide({
             ]
           : ask === "controls"
             ? ["Controles", machine?.name || own[name].name]
-            : whole
-              ? [label || "Megu Arcade", note ?? (it?.on || "")]
-              : part === "game"
-                ? label
-                  ? [label, note ?? (it ? it.on : "Lo último que jugaste")]
-                  : ["Elige un juego", ""]
-                : part === "recent" && !others.length
-                  ? ["Recientes", "Aquí saldrán los juegos que abras."]
-                  : part === "settings"
-                    ? ["Ajustes", machine?.name || own[name].name]
-                    : [parts[part], ""];
+            : ask === "off"
+              ? [
+                  "¿Apagar el equipo?",
+                  game?.live ? "Antes se guarda la partida." : "",
+                ]
+              : ask === "quit"
+                ? [
+                    "¿Cerrar " + place!.title + "?",
+                    "Lo que no hayas guardado se pierde.",
+                  ]
+                : whole
+                  ? [label, note]
+                  : part === "game"
+                    ? [label, note]
+                    : part === "recent" && !others.length
+                      ? ["Recientes", "Aquí saldrán los juegos que abras."]
+                      : part === "settings"
+                        ? ["Ajustes", machine?.name || own[name].name]
+                        : [parts[part], ""];
   const pictured =
-    place && !ask && (whole || part === "game") ? (
+    !ask && (whole || part === "game") ? (
       shown && it ? (
         <Face id={shown} key={shown} />
       ) : (
-        place.image && <Picture src={place.image} key={place.image} />
+        place?.image && <Picture src={place.image} key={place.image} />
       )
     ) : undefined;
   const words = (
@@ -708,6 +795,73 @@ export default function Guide({
           ? []
           : [[padded ? ["LB", "RB"] : ["Q", "E"], "Sección"]]),
       ];
+  const cell = (r: Item, i: number) => {
+    const on = i === menu.cursor && !aside,
+      Icon = icons[r.id];
+    return (
+      <React.Fragment key={(r.foot ? "foot" : r.part || "") + r.id}>
+        {r.lead && <h3 className="lead">{r.lead}</h3>}
+        {r.part && !r.foot && r.part !== rows[i - 1]?.part && (
+          <h3 className={r.part}>{parts[r.part]}</h3>
+        )}
+        <button
+          ref={on ? here : undefined}
+          type="button"
+          tabIndex={-1}
+          className={
+            [
+              on && "on",
+              r.level !== undefined && "dial",
+              r.game && "game",
+              r.brief && "brief",
+              grab === r.id && "held",
+            ]
+              .filter(Boolean)
+              .join(" ") || undefined
+          }
+          aria-current={on || undefined}
+          onPointerMove={(e) => {
+            if (!pointed(e)) return;
+            step(false);
+            if (i !== menu.cursor) hold("");
+            menu.point(i);
+          }}
+          onClick={(e) => {
+            step(false);
+            const bar = e.currentTarget.querySelector("i");
+            if (!bar || !r.set) return menu.run(i);
+            // En una barra cuenta dónde se toca.
+            const b = bar.getBoundingClientRect();
+            menu.point(i);
+            if (e.clientY >= b.top - 14)
+              r.set(Math.round(((e.clientX - b.left) / b.width) * 20) * 5);
+          }}
+        >
+          {r.game ? (
+            <Face id={r.id} />
+          ) : (
+            style === "ribbon" && Icon && <Icon aria-hidden="true" />
+          )}
+          <span>
+            {r.text}
+            {r.game && (!r.brief || style === "ribbon") && (
+              <small>
+                {half(r.id) && <em>A medias </em>}
+                {[about(r.id).on, ago(r.game.at)].filter(Boolean).join(" · ")}
+              </small>
+            )}
+          </span>
+          {r.level !== undefined && (
+            <i
+              className={r.off ? "off" : undefined}
+              style={{ "--v": r.level + "%" } as React.CSSProperties}
+            />
+          )}
+          {r.value && <b>{r.value}</b>}
+        </button>
+      </React.Fragment>
+    );
+  };
   return createPortal(
     <div
       className={["mg", style, watching && "away"].filter(Boolean).join(" ")}
@@ -731,6 +885,9 @@ export default function Guide({
           aria-label="Secciones"
           ref={tabs}
         >
+          <p aria-hidden="true">
+            <kbd>{padded ? "LB" : "Q"}</kbd>
+          </p>
           {order.map((p, i) => (
             <button
               key={p}
@@ -751,7 +908,6 @@ export default function Guide({
             </button>
           ))}
           <p aria-hidden="true">
-            <kbd>{padded ? "LB" : "Q"}</kbd>
             <kbd>{padded ? "RB" : "E"}</kbd>
           </p>
         </div>
@@ -770,80 +926,21 @@ export default function Guide({
               ))}
             </dl>
           )}
-          <div className="mg-rows">
-            {rows.map((r, i) => {
-              const on = i === menu.cursor && !aside,
-                Icon = icons[r.id];
-              return (
-                <React.Fragment key={(r.part || "") + r.id}>
-                  {r.part && r.part !== rows[i - 1]?.part && (
-                    <h3>{parts[r.part]}</h3>
-                  )}
-                  <button
-                    ref={on ? here : undefined}
-                    type="button"
-                    tabIndex={-1}
-                    className={
-                      [
-                        on && "on",
-                        r.level !== undefined && "dial",
-                        r.game && "game",
-                        grab === r.id && "held",
-                      ]
-                        .filter(Boolean)
-                        .join(" ") || undefined
-                    }
-                    aria-current={on || undefined}
-                    onPointerMove={(e) => {
-                      if (!pointed(e)) return;
-                      step(false);
-                      if (i !== menu.cursor) hold("");
-                      menu.point(i);
-                    }}
-                    onClick={(e) => {
-                      step(false);
-                      const bar = e.currentTarget.querySelector("i");
-                      if (!bar || !r.set) return menu.run(i);
-                      // En una barra cuenta dónde se toca.
-                      const b = bar.getBoundingClientRect();
-                      menu.point(i);
-                      if (e.clientY >= b.top - 14)
-                        r.set(
-                          Math.round(((e.clientX - b.left) / b.width) * 20) * 5,
-                        );
-                    }}
-                  >
-                    {r.game ? (
-                      <Face id={r.id} />
-                    ) : (
-                      style === "ribbon" && Icon && <Icon aria-hidden="true" />
-                    )}
-                    <span>
-                      {r.text}
-                      {r.game && (
-                        <small>
-                          {half(r.id) && <em>A medias </em>}
-                          {[about(r.id).on, ago(r.game.at)]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </small>
-                      )}
-                    </span>
-                    {r.level !== undefined && (
-                      <i
-                        className={r.off ? "off" : undefined}
-                        style={{ "--v": r.level + "%" } as React.CSSProperties}
-                      />
-                    )}
-                    {r.value && <b>{r.value}</b>}
-                  </button>
-                </React.Fragment>
-              );
-            })}
+          <div
+            className="mg-rows"
+            ref={list}
+            onScroll={(e) => fade(e.currentTarget)}
+          >
+            {rows.map((r, i) => !r.foot && cell(r, i))}
           </div>
           <p className="mg-said" role="status">
             {said}
           </p>
+          {rows.some((r) => r.foot) && (
+            <div className="mg-rows mg-foot">
+              {rows.map((r, i) => r.foot && cell(r, i))}
+            </div>
+          )}
         </div>
         <p className="mg-keys" aria-hidden="true">
           {hints.map(([keys, what]) => (

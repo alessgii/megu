@@ -13,6 +13,8 @@ const message = z.looseObject({ type: z.string().max(40) });
 const context = z.object({
   app: z.enum(["anime", "arcade"]),
   titulo: z.string().trim().min(1).max(200),
+  // «T2 E1»: qué episodio se está viendo.
+  detalle: z.string().trim().min(1).max(60).optional(),
   // Solo imágenes que sirve Megu.
   imagen: z
     .string()

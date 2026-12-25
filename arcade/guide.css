@@ -67,8 +67,9 @@
 }
 .panel .mg-parts button {
   min-height: 74px;
-  padding: 0 0 0 52px;
-  font-size: 34px;
+  /* «Recientes», la más larga, no llega a la diagonal. */
+  padding: 0 0 0 44px;
+  font-size: 31px;
   font-weight: 800;
   letter-spacing: -0.03em;
 }
@@ -82,10 +83,16 @@
   color: #17141c;
   background: #fff;
 }
+/* LB encima de la lista y RB debajo: cada uno, hacia donde lleva. */
 .panel .mg-parts p {
-  display: flex;
-  gap: 8px;
-  margin: 24px 52px;
+  margin: 14px 44px;
+}
+.panel .mg-parts p:first-child {
+  position: absolute;
+  bottom: 100%;
+}
+.panel .mg-parts [data-part="exit"] {
+  margin-top: 22px;
 }
 .mg kbd {
   min-width: 40px;
@@ -97,7 +104,10 @@
   text-align: center;
 }
 .panel .mg-body {
+  display: flex;
+  flex-direction: column;
   min-height: 0;
+  padding-bottom: 84px;
 }
 .panel .mg-body h2 {
   display: -webkit-box;
@@ -126,7 +136,39 @@
   border-radius: 8px;
 }
 .panel .mg-rows {
+  flex: 0 1 auto;
+  min-height: 0;
   margin-top: 26px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+/* Abajo la diagonal ya se ha comido parte del panel. */
+.panel .mg-foot {
+  flex: none;
+  width: 280px;
+  margin-top: auto;
+  padding-top: 14px;
+}
+.panel .mg-foot > button:not(.on) {
+  box-shadow: inset 0 0 0 2px #ffffff2e;
+}
+/* Los recientes de «Ahora»: una línea, y acaban antes que la diagonal. */
+.mg-rows h3.lead {
+  margin: 18px 20px 8px;
+  font-size: 17px;
+  font-weight: 700;
+  opacity: 0.7;
+}
+.panel .mg-rows > button.game.brief {
+  width: calc(100% - 64px);
+  min-height: 56px;
+}
+.panel .mg-rows > button.game.brief span:not(.mg-face) {
+  -webkit-line-clamp: 1;
+}
+.brief .mg-face {
+  width: 44px;
+  height: 44px;
 }
 .panel .mg-rows > button.on {
   color: #17141c;
@@ -348,11 +390,32 @@
   }
   .panel .mg-parts button {
     min-height: 58px;
-    padding-left: 34px;
-    font-size: 27px;
+    padding-left: 28px;
+    font-size: 24px;
   }
   .panel .mg-parts p {
-    margin: 18px 34px;
+    margin: 10px 28px;
+  }
+  .panel .mg-parts [data-part="exit"] {
+    margin-top: 16px;
+  }
+  /* La ayuda empieza donde el texto del panel. */
+  .panel .mg-keys {
+    left: calc(var(--band) + 42px);
+  }
+  .panel .mg-body {
+    padding-bottom: 72px;
+  }
+  .panel .mg-rows {
+    margin-top: 18px;
+  }
+  .panel .mg-foot {
+    width: 250px;
+    margin-top: auto;
+  }
+  .mg-rows h3.lead {
+    margin: 12px 20px 6px;
+    font-size: 15px;
   }
   .panel .mg-body h2 {
     font-size: 36px;
@@ -525,5 +588,76 @@
   }
   .panel .mg-head.pictured h2.long {
     font-size: 24px;
+  }
+}
+/* Las filas bajas de «Ahora», también en pantallas medianas. */
+@media (max-width: 1500px) {
+  .panel .mg-rows > button.game.brief {
+    min-height: 46px;
+  }
+  .brief .mg-face {
+    width: 36px;
+    height: 36px;
+  }
+}
+@media (max-width: 760px) {
+  .mg.panel section {
+    max-height: 92dvh;
+    overflow-y: auto;
+  }
+  .panel .mg-body {
+    padding-bottom: 0;
+  }
+  .panel .mg-parts [data-part="exit"] {
+    margin-top: 0;
+  }
+  .panel .mg-foot,
+  .panel .mg-rows > button.game.brief {
+    width: 100%;
+  }
+}
+/* Más filas de las que caben: el borde se desvanece en vez de cortarlas. */
+.mg-rows:not(.mg-foot) {
+  --way: to bottom;
+  --fade: 44px;
+  scroll-padding: var(--fade);
+}
+.mg-rows.before {
+  --in: var(--fade);
+}
+.mg-rows.after {
+  --out: var(--fade);
+}
+.mg-rows.before,
+.mg-rows.after {
+  mask-image: linear-gradient(
+    var(--way),
+    #0000,
+    #000 var(--in, 0px),
+    #000 calc(100% - var(--out, 0px)),
+    #0000
+  );
+}
+/* Pantallas bajas: filas más juntas, para que asomen los recientes. */
+@media (max-height: 800px) and (min-width: 761px) {
+  .panel .mg-rows > button:not(.game, .dial) {
+    min-height: 42px;
+  }
+  .panel .mg-rows > button.game.brief {
+    min-height: 40px;
+  }
+  .brief .mg-face {
+    width: 32px;
+    height: 32px;
+  }
+  .panel .mg-rows {
+    margin-top: 12px;
+  }
+  .panel .mg-foot {
+    margin-top: auto;
+    padding-top: 10px;
+  }
+  .mg-rows h3.lead {
+    margin: 8px 20px 4px;
   }
 }

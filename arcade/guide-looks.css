@@ -459,7 +459,6 @@
 .service .mg-rows {
   min-height: 0;
   overflow-y: auto;
-  scroll-padding: 90px 0;
   scrollbar-width: none;
 }
 .service h3 {
@@ -719,5 +718,90 @@
 @media (prefers-reduced-motion: reduce) {
   .mg section {
     animation: none;
+  }
+}
+
+/* ---------- El pie, los recientes de «Ahora» y «Salir» aparte ---------- */
+.spines .mg-parts [data-part="exit"] {
+  margin-left: 14px;
+}
+.spines .mg-foot {
+  flex: none;
+  padding-top: 10px;
+  border-top: 2px solid #211b2b1f;
+}
+.spines .game.brief {
+  min-height: 48px !important;
+}
+.spines .brief .mg-face {
+  width: 40px;
+  height: 40px;
+}
+.spines .mg-said:empty {
+  margin-bottom: 0;
+}
+.ribbon .mg-parts [data-part="exit"] {
+  margin-top: 14px;
+}
+.ribbon .mg-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.ribbon .mg-body > * {
+  grid-column: 1 / -1;
+}
+.ribbon .mg-rows:not(:last-child) {
+  grid-column: 1;
+}
+.ribbon .mg-foot {
+  grid-column: 2;
+  padding-left: 22px;
+  border-left: 2px solid #ffffff24;
+}
+.ribbon .mg-foot > button {
+  width: 170px;
+}
+/* En la fila de tarjetas, los recientes se separan con un hueco. */
+.ribbon h3.lead {
+  width: 10px;
+  margin: 0;
+  font-size: 0;
+}
+.service h3.exit {
+  margin-top: 26px;
+  border-top: 2px solid #5dff9b66;
+}
+.service .mg-foot {
+  flex: none;
+  padding-top: 14px;
+}
+@media (max-width: 760px) {
+  .spines .mg-parts [data-part="exit"] {
+    margin: 10px 0 0;
+  }
+  .ribbon .mg-parts [data-part="exit"] {
+    margin-top: 0;
+  }
+  .ribbon .mg-foot > button {
+    width: 120px;
+  }
+}
+.ribbon .mg-rows:not(.mg-foot) {
+  --way: to right;
+  --fade: 72px;
+}
+@media (max-height: 800px) and (min-width: 761px) {
+  .spines .mg-rows > button:not(.game, .dial) {
+    min-height: 40px;
+  }
+  .spines .game.brief {
+    min-height: 40px !important;
+  }
+  .spines .brief .mg-face {
+    width: 32px;
+    height: 32px;
+  }
+  .spines .mg-rows {
+    padding-block: 8px;
   }
 }
