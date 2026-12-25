@@ -111,7 +111,9 @@
 }
 .panel .mg-body h2 {
   display: -webkit-box;
-  margin: 6px 20px 8px;
+  margin: 6px 20px calc(8px - 0.1em);
+  /* Sitio para la cola de la «g». */
+  padding-bottom: 0.1em;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;

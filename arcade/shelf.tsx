@@ -25,14 +25,11 @@ import { coverSnake } from "./play-snake";
 import { coverTetris } from "./play-tetris";
 import { PowerAsk } from "./power";
 import { recent } from "./session";
-import Sheet, { add, allowed, pointless } from "./sheet";
+import Sheet, { add, allowed, howto, pointless } from "./sheet";
 import { mountStand, type Shelf, type Some } from "./stand";
 
 // De arriba abajo: las consolas y, al final, los clásicos.
 const order: System[] = ["neo", "ps1", "advance", "super"];
-
-// Sus discos no se copian desde la página: son varios archivos, y grandes.
-const howto = "Pon cada juego en su carpeta, en data/roms/ps1";
 
 function useScenes(): Some[] {
   const { book, best } = useRecords();

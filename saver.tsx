@@ -194,7 +194,15 @@ export function Saver({ busy }: { busy: boolean }) {
       window.dispatchEvent(new Event("megu-idle"));
       turn(true);
     };
+    // Con un juego de otro programa delante, aquí no se toca nada, pero alguien está jugando.
+    let native = false;
+    const front = (e: Event) => {
+      native = (e as CustomEvent<boolean>).detail;
+      wake();
+    };
+    window.addEventListener("megu-native", front);
     const running = () =>
+      native ||
       [...document.querySelectorAll("video")].some(
         (v) => !v.paused && !v.ended && !v.error,
       );
@@ -238,6 +246,7 @@ export function Saver({ busy }: { busy: boolean }) {
     window.addEventListener("megu-saver", start);
     document.addEventListener("visibilitychange", visible);
     return () => {
+      window.removeEventListener("megu-native", front);
       clearInterval(timer);
       window.removeEventListener("pointermove", move, true);
       for (const x of presses) window.removeEventListener(x, press, true);

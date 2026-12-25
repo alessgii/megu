@@ -154,9 +154,9 @@ export const systems: Record<System, Look> = {
       text: "#f2f1ec",
     },
     help: [
-      ["CRUCETA O PALANCA", "MOVER"],
-      ["A / B", "EQUIS / CIRCULO"],
-      ["X / Y", "CUADRADO / TRIANGULO"],
+      ["CRUCETA / PALANCA", "MOVER"],
+      ["A / B", "EQUIS / CÍRCULO"],
+      ["X / Y", "CUADRADO / TRIÁNGULO"],
       ["LB / RB", "L1 / R1"],
       ["LT / RT", "L2 / R2"],
     ],

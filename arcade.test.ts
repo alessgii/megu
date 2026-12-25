@@ -1015,8 +1015,25 @@ test("estante: PS1 enseña sus juegos y dice por qué no se abren aquí", async 
     (await sheet.locator("button span").allInnerTexts()).sort(),
     ["Agregar juego", "Controles", "Pantalla completa"],
   );
+  // Los botones conservan sus mayúsculas.
+  await sheet.getByRole("button", { name: "Controles" }).click();
+  assert.match(await sheet.locator("dl").innerText(), /LB \/ RB\s+L1 \/ R1/);
+  await p.keyboard.press("Escape");
   await p.keyboard.press("Escape");
   await sheet.waitFor({ state: "detached" });
+  // Un disco soltado encima no se copia para luego rechazarlo.
+  let sent = 0;
+  p.on(
+    "request",
+    (r) => void (r.method() === "PUT" && /\/roms\//.test(r.url()) && sent++),
+  );
+  await p.evaluate(() => {
+    const data = new DataTransfer();
+    data.items.add(new File(["x"], "Juego.bin"));
+    window.dispatchEvent(new DragEvent("drop", { dataTransfer: data }));
+  });
+  await sleep(300);
+  assert.equal(sent, 0);
   const gone = await fetch(
     base + "roms/ps1/" + encodeURIComponent("Juego Vol. 2 (Europe)"),
     { method: "DELETE" },
@@ -1033,6 +1050,32 @@ test("estante: PS1 enseña sus juegos y dice por qué no se abren aquí", async 
     errors.filter((e) => !e.includes("/nativos/abrir")),
     [],
   );
+});
+test("protector: no salta con un juego nativo delante, y al cerrarlo sigue el estante", async (t) => {
+  const { p, base } = await open(t, 4395),
+    shelf = p.locator(".ma.vis"),
+    native = (on: boolean) =>
+      p.evaluate(
+        (detail) =>
+          window.dispatchEvent(new CustomEvent("megu-native", { detail })),
+        on,
+      );
+  await p.clock.install();
+  await p.addInitScript(() => (localStorage["arcade-boot"] = "none"));
+  await p.goto(base + "#/arcade/ps1");
+  await p.clock.runFor(3000);
+  await shelf.waitFor();
+  await native(true);
+  await p.clock.runFor(5 * 6e4);
+  assert.equal(await p.locator(".saver").count(), 0);
+  await native(false);
+  await p.clock.runFor(1500);
+  assert.equal(await shelf.count(), 1);
+  // Sin juego delante vuelve a contar desde cero.
+  await p.clock.runFor(2 * 6e4);
+  assert.equal(await p.locator(".saver").count(), 0);
+  await p.clock.runFor(2 * 6e4);
+  assert.equal(await p.locator(".saver").count(), 1);
 });
 test("aviso del mando: nunca hay dos, y el texto cambia dentro del círculo", async (t) => {
   const { p, base, errors } = await open(t, 4394);

@@ -20,7 +20,13 @@ import { pointed, useGamepad, useLook, useMenu, type Row } from "./room";
 // Un mando no puede abrir la ventana de archivos: el navegador solo lo permite con teclado o ratón.
 export const pointless =
   "Con el mando no se pueden elegir archivos: usa el teclado o el ratón";
+// Los discos de PS1 no se copian desde la página.
+export const howto = "Pon cada juego en su carpeta, en data/roms/ps1";
 export const allowed = () => navigator.userActivation?.isActive !== false;
+
+// En la consola van en mayúsculas; aquí solo las conservan los botones: «L1 / R1».
+const calm = (text: string) =>
+  text.replace(/\p{L}{3,}/gu, (w) => w.toLowerCase());
 
 type Page = "main" | "remove" | "controls";
 export default function Sheet({
@@ -165,8 +171,8 @@ export default function Sheet({
             <dl>
               {it.help.map(([a, b]) => (
                 <React.Fragment key={a}>
-                  <dt>{a.toLowerCase()}</dt>
-                  <dd>{b.toLowerCase()}</dd>
+                  <dt>{calm(a)}</dt>
+                  <dd>{calm(b)}</dd>
                 </React.Fragment>
               ))}
               <dt>Botón guía</dt>
@@ -211,6 +217,9 @@ export default function Sheet({
 export async function add(list: Iterable<File>, tell: (text: string) => void) {
   const all = [...list];
   if (!all.length) return;
+  // Un disco son varios archivos y cientos de megas: no se copia para luego rechazarlo.
+  if (all.some((f) => /\.(cue|iso|bin|chd|pbp|m3u)$/i.test(f.name)))
+    return tell(howto);
   const { good, said } = await addRoms(all, tell);
   tell(said);
   play(good ? "bonus" : "lose");
