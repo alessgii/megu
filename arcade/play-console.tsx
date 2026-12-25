@@ -24,7 +24,7 @@ import {
   useInterruption,
   useKeys,
 } from "./kit";
-import { useSession } from "./session";
+import { moment, useSession } from "./session";
 import { pads, plugged } from "./pads";
 import type { Spot } from "./lcd";
 import {
@@ -61,6 +61,7 @@ type Machine = {
   press: (player: number, button: Button, down: boolean) => void;
   battery: () => Promise<Uint8Array | undefined>;
   snapshot: () => Promise<Uint8Array | undefined>;
+  picture: () => Promise<string | undefined>;
   hold: (on: boolean) => void;
   freeze: (on: boolean, sound?: boolean) => void;
   loud: (v: number) => void;
@@ -326,11 +327,13 @@ export default function ConsoleGame({
     release();
     go("pause");
     menu.pause.point(0);
-    m.hold(true);
     m.volume(false);
     busy(true);
     writing.current = (async () => {
       try {
+        // Un cuadro más, para la imagen del momento, y la consola se detiene.
+        moment(system + "/" + rom.file, await m.picture());
+        m.hold(true);
         const cart = await m.battery(),
           point = await m.snapshot();
         if (!point) return false;

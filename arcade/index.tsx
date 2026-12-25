@@ -1,7 +1,8 @@
 import "./arcade.css";
 import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { isSystem, type System } from "./consolas";
-import Guide from "./guide";
+import Guide, { visit } from "./guide";
+import Swap from "./swap";
 import ConsoleGame from "./play-console";
 import MinesGame from "./play-mines";
 import SnakeGame from "./play-snake";
@@ -53,12 +54,15 @@ export default function Arcade({
   // La guía detiene lo que haya y abre su menú; otra pulsación lo cierra y todo sigue.
   const [guide, open] = useState(false),
     was = useRef(false);
+  // El juego al que se está cambiando sin pasar por el estante.
+  const [swap, turn] = useState(""),
+    [covering, cover] = useState(false);
   const close = (go = was.current) => {
     open(false);
     if (go) session()?.resume();
   };
   useEffect(() => {
-    if (!active || flight) return;
+    if (!active || flight || swap) return;
     const toggle = () => {
       if (guide) return close();
       was.current = !!session()?.playing;
@@ -66,11 +70,14 @@ export default function Arcade({
     };
     window.addEventListener("megu-guide", toggle);
     return () => window.removeEventListener("megu-guide", toggle);
-  }, [active, flight, guide]);
+  }, [active, flight, guide, swap]);
   // Si la dirección cambia por debajo, el menú ya no habla de lo que hay.
   useEffect(() => open(false), [game]);
   useEffect(() => {
-    if (shown && flight !== "out") played(shown);
+    if (!shown || flight === "out") return;
+    played(shown);
+    // Cuenta cuándo se dejó, no solo cuándo se abrió.
+    return () => played(shown);
   }, [shown]);
   // El ajedrez pesa más: se trae mientras se mira el estante.
   useEffect(() => {
@@ -90,13 +97,38 @@ export default function Arcade({
             <Game
               key={shown}
               rom={file.join("/")}
-              active={active && !flight && !guide}
+              active={active && !flight && !guide && !covering}
               leaving={flight === "out"}
             />
           </Suspense>
         )}
       </div>
-      {guide && <Guide {...{ shown, at, active, close }} />}
+      {guide && (
+        <Guide
+          {...{ shown, at, active, close }}
+          swap={(id) => {
+            open(false);
+            cover(true);
+            turn(id);
+          }}
+        />
+      )}
+      {swap && (
+        <Swap
+          to={swap}
+          go={() => {
+            visit(swap);
+            cover(false);
+          }}
+          ready={() => {
+            const stage = room.current?.querySelector<HTMLElement>(
+              "[data-screen][data-ready]",
+            );
+            return !!stage && stage.dataset.phase !== "load";
+          }}
+          done={() => turn("")}
+        />
+      )}
     </>
   );
 }

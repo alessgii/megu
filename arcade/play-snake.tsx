@@ -23,7 +23,7 @@ import {
   useMenu,
   type Row,
 } from "./room";
-import { stash, stashed, useSession } from "./session";
+import { snap, stash, stashed, useSession } from "./session";
 import {
   begin,
   delay,
@@ -147,6 +147,7 @@ export default function SnakeGame({
   const rest = () => {
     if (phase !== "play") return;
     stash("snake", { id, game: game.current });
+    snap("snake", canvas.current);
     go("pause");
   };
   useInterruption(rest, active);

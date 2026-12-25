@@ -14,7 +14,8 @@ import {
 import { hushed, play, setVolume, silence, useKeys, volume } from "./kit";
 import { pads } from "./pads";
 import { leave, useGamepad, useLook, useMenu, type Row } from "./room";
-import { recent, session } from "./session";
+import { ago, Face, Moment, useHalf } from "./recents";
+import { recent, session, type Played } from "./session";
 
 const own: Record<string, { name: string; look: string; help: string[][] }> = {
   tetris: {
@@ -68,20 +69,26 @@ export function about(id: string) {
     rom,
   };
 }
-const open = (id: string) => {
+export const visit = (id: string) => {
   const [game, ...file] = id.split("/");
   navigate({ page: "Arcade", game, rom: file.join("/") || undefined });
 };
 
 const parts = {
   game: "Juego",
+  recent: "Recientes",
   sound: "Sonido",
   settings: "Ajustes",
   exit: "Salir",
 } as const;
 type Part = keyof typeof parts;
 const order = Object.keys(parts) as Part[];
-type Item = Row & { level?: number; set?: (n: number) => void; off?: boolean };
+type Item = Row & {
+  game?: Played;
+  level?: number;
+  set?: (n: number) => void;
+  off?: boolean;
+};
 // El volumen del equipo, si el servidor sabe cambiarlo. Al arrastrar solo se manda lo último.
 type Sound = { level: number | null; muted?: boolean };
 function useSystem() {
@@ -134,6 +141,7 @@ export default function Guide({
   at,
   active,
   close,
+  swap,
 }: {
   shown: string;
   // La consola que se ve en el estante.
@@ -141,6 +149,8 @@ export default function Guide({
   active: boolean;
   // Cierra el menú; con «true», la partida sigue aunque estuviera en pausa.
   close: (go?: boolean) => void;
+  // Cambia el juego abierto por otro.
+  swap: (id: string) => void;
 }) {
   useRoms();
   const [part, turn] = useState<Part>("game"),
@@ -155,7 +165,9 @@ export default function Guide({
     machine = isSystem(name) ? systems[name as System] : undefined,
     look = useLook(own[name]?.look || name),
     game = shown ? session() : undefined,
-    last = recent().find((r) => about(r.id).title);
+    others = recent().filter((r) => r.id !== shown && about(r.id).title),
+    last = others[0],
+    half = useHalf();
 
   const to = (p: Part) => {
     turn(p);
@@ -226,7 +238,7 @@ export default function Guide({
             text: "Jugar",
             act: () => {
               close(false);
-              open(last.id);
+              visit(last.id);
             },
           },
         ]
@@ -243,6 +255,16 @@ export default function Guide({
   const byId = (id: string) => look.rows.find((r) => r.id === id)!;
   const lists: Record<Part, Item[]> = {
     game: shown ? inGame : onShelf,
+    recent: others.slice(0, 6).map((r) => ({
+      id: r.id,
+      text: about(r.id).title!,
+      game: r,
+      act: () =>
+        void kept(() => {
+          if (shown) swap(r.id);
+          else visit(r.id);
+        }),
+    })),
     sound: [
       ...(system.level === null
         ? []
@@ -345,6 +367,8 @@ export default function Guide({
               { ...back, text: "Volver" },
             ]
           : lists[part];
+  const here = useRef<HTMLButtonElement>(null);
+  useEffect(() => void here.current?.scrollIntoView({ block: "nearest" }));
   const menu = useMenu(rows, () => {
     if (ask) enter(undefined);
     else close();
@@ -399,15 +423,20 @@ export default function Guide({
             ? label
               ? [label, it ? it.on : "Lo último que jugaste"]
               : ["Elige un juego", ""]
-            : part === "settings"
-              ? ["Ajustes", machine?.name || own[name].name]
-              : [parts[part], ""];
+            : part === "recent" && !others.length
+              ? ["Recientes", "Aquí saldrán los juegos que abras."]
+              : part === "settings"
+                ? ["Ajustes", machine?.name || own[name].name]
+                : [parts[part], ""];
   const help = [
     ...(machine?.help || own[name].help),
     padded ? ["Select + Start", "Guía"] : ["G", "Guía"],
   ];
   return createPortal(
     <div className="mg" onClick={() => close()}>
+      {part === "recent" && rows[menu.cursor]?.game && (
+        <Moment of={rows[menu.cursor].game!} />
+      )}
       <section
         role="dialog"
         aria-modal="true"
@@ -457,10 +486,15 @@ export default function Guide({
             return (
               <button
                 key={r.id}
+                ref={on ? here : undefined}
                 type="button"
                 tabIndex={-1}
                 className={
-                  [on && "on", r.level !== undefined && "dial"]
+                  [
+                    on && "on",
+                    r.level !== undefined && "dial",
+                    r.game && "game",
+                  ]
                     .filter(Boolean)
                     .join(" ") || undefined
                 }
@@ -483,7 +517,18 @@ export default function Guide({
                     );
                 }}
               >
-                <span>{r.text}</span>
+                {r.game && <Face id={r.id} />}
+                <span>
+                  {r.text}
+                  {r.game && (
+                    <small>
+                      {half(r.id) && <em>A medias </em>}
+                      {[about(r.id).on, ago(r.game.at)]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </small>
+                  )}
+                </span>
                 {r.level !== undefined && (
                   <i
                     className={r.off ? "off" : undefined}

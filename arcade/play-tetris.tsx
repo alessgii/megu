@@ -44,7 +44,7 @@ import {
   useMenu,
   type Row,
 } from "./room";
-import { stash, stashed, useSession } from "./session";
+import { snap, stash, stashed, useSession } from "./session";
 import * as now from "./tetris";
 import { music } from "./tune";
 
@@ -259,6 +259,7 @@ export default function TetrisGame({
   const rest = () => {
     if (phase !== "play") return;
     store();
+    snap("tetris", canvas.current);
     go("pause");
   };
   useInterruption(() => {

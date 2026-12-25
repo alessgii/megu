@@ -207,12 +207,7 @@ export default function ShelfPage({
           now.current.change(s.shown, "out");
           refresh();
           made.place(...split(s.shown));
-          // Lo que se estuviera guardando termina antes de soltar el juego.
-          for (const until = performance.now() + 6000; ;) {
-            await new Promise(requestAnimationFrame);
-            if (!e.querySelector("[data-saving]")) break;
-            if (performance.now() > until) break;
-          }
+          await saved(e);
           // Un cuadro para que el juego enseñe su menú, que es lo que hay en la portada.
           await new Promise(requestAnimationFrame);
           await new Promise(requestAnimationFrame);
@@ -225,6 +220,11 @@ export default function ShelfPage({
             return shut();
           }
         } else {
+          // De un juego a otro, el que se deja también se detiene y se guarda.
+          if (to && e && s.active) {
+            now.current.change(s.shown, "out");
+            await saved(e);
+          }
           refresh();
           last = split(s.shown)[0];
           s.shown = to;
@@ -422,6 +422,20 @@ const split = (shown: string): [string, string?] => {
   const [id, ...file] = shown.split("/");
   return [id, file.join("/") || undefined];
 };
+// Lo que se estuviera guardando termina antes de soltar el juego.
+async function saved(e: Element) {
+  await frame();
+  for (const until = performance.now() + 6000; performance.now() < until;) {
+    await frame();
+    if (!e.querySelector("[data-saving]")) return;
+  }
+}
+// Con la pestaña escondida no hay cuadros: no se espera por ellos.
+const frame = () =>
+  Promise.race([
+    new Promise(requestAnimationFrame),
+    new Promise((r) => setTimeout(r, 100)),
+  ]);
 async function waitFor(
   room: React.RefObject<HTMLElement | null>,
   what: string,

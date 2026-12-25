@@ -821,6 +821,7 @@ test("mando: P1, botón guía y entrada desde el anime", async (t) => {
   await tap(1, [0]);
   await menu.getByText("Guardado", { exact: true }).waitFor();
   await tap(1, [5]);
+  await tap(1, [5]);
   // Detrás del volumen del equipo y su silencio.
   await tap(1, [13]);
   await tap(1, [13]);
@@ -837,7 +838,7 @@ test("mando: P1, botón guía y entrada desde el anime", async (t) => {
   // A la izquierda están las secciones.
   await tap(1, [14]);
   await tap(1, [13]);
-  assert.deepEqual(await here(), ["Sonido"]);
+  assert.deepEqual(await here(), ["Recientes"]);
   await tap(1, [12]);
   await tap(1, [15]);
   await tap(1, [16]);
@@ -910,6 +911,63 @@ test("menú guía: guardar, cerrar y retomar una partida", async (t) => {
   await p.locator("header").waitFor();
   assert.deepEqual(errors, []);
 });
+test("menú guía: cambio en caliente, ida y vuelta", async (t) => {
+  const { p, base, errors } = await open(t, 4377);
+  const menu = p.getByRole("dialog", { name: "Menú guía" }),
+    half = (id: string) =>
+      p.evaluate(
+        (id) => JSON.parse(localStorage["arcade-half-" + id] || "null"),
+        id,
+      ),
+    swap = async (to: RegExp) => {
+      await p.keyboard.press("g");
+      await menu.getByRole("button", { name: "Recientes" }).click();
+      await menu.getByRole("button", { name: to }).click();
+      await p.locator(".mg-swap").waitFor();
+      await p.locator(".mg-swap").waitFor({ state: "detached" });
+    };
+  await p.goto(base + "#/arcade/tetris");
+  await phase(p, "title");
+  await p.keyboard.press("Enter");
+  await phase(p, "play");
+  await p.goto(base + "#/arcade/snake");
+  await p.locator("main.snake").waitFor();
+  await p.keyboard.press("Enter");
+  await phase(p, "play");
+  await sleep(300);
+  await swap(/^Tetris/);
+  await p.locator("main.tetris").waitFor();
+  await phase(p, "pause");
+  // Uno solo montado, y el que se fue conserva su sitio y una imagen del momento.
+  assert.equal(await p.locator("main.room").count(), 1);
+  const left = await half("snake");
+  assert.ok(left.game.body.length >= 3);
+  assert.match(
+    await p.evaluate(() => localStorage["arcade-moment-snake"]),
+    /^data:image\//,
+  );
+  const piece = (await half("tetris")).one.piece;
+  await swap(/^Snake A medias/);
+  await phase(p, "pause");
+  assert.deepEqual((await half("snake")).game.body, left.game.body);
+  await swap(/^Tetris A medias/);
+  await phase(p, "pause");
+  assert.deepEqual((await half("tetris")).one.piece, piece);
+  // Si no se puede guardar, avisa y el juego sigue ahí.
+  await p.keyboard.press("Enter");
+  await phase(p, "play");
+  await p.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new Error("lleno");
+    };
+  });
+  await p.keyboard.press("g");
+  await menu.getByRole("button", { name: "Recientes" }).click();
+  await menu.getByRole("button", { name: /^Snake/ }).click();
+  await menu.getByText("No se pudo guardar").waitFor();
+  await p.locator("main.tetris").waitFor();
+  assert.deepEqual(errors, []);
+});
 test("volumen del equipo: valores válidos y solo desde Megu", async (t) => {
   const { p, base, tmp, errors } = await open(t, 4376),
     url = base + "volumen",
@@ -964,6 +1022,7 @@ test("volumen del equipo: valores válidos y solo desde Megu", async (t) => {
   await p.keyboard.press("g");
   await menu.waitFor();
   await p.keyboard.press("e");
+  await p.keyboard.press("e");
   await menu.getByRole("button", { name: /Volumen del equipo ?45/ }).waitFor();
   await p.keyboard.press("ArrowRight");
   for (let i = 0; i < 40 && speaker() !== "0.50 0"; i++) await sleep(50);
@@ -974,6 +1033,7 @@ test("volumen del equipo: valores válidos y solo desde Megu", async (t) => {
   writeFileSync(tmp + "/altavoz", "roto");
   await p.keyboard.press("g");
   await menu.waitFor();
+  await p.keyboard.press("e");
   await p.keyboard.press("e");
   await menu.getByRole("button", { name: "Volumen de Megu" }).waitFor();
   await sleep(600);

@@ -76,7 +76,8 @@ window.AudioContext = function (o) {
   contexts.push(c);
   return c;
 };
-let loud = 1;
+let loud = 1,
+  shoot;
 // A 60 cuadros aunque la pantalla vaya a 120 o 144.
 const raf = window.requestAnimationFrame.bind(window),
   beat = 1000 / 60;
@@ -103,6 +104,10 @@ window.requestAnimationFrame = (f) => {
       parent.postMessage("consola-rota", location.origin);
       return;
     }
+    // La imagen solo está en el lienzo hasta que acaba el cuadro: se copia aquí mismo.
+    const shot = shoot;
+    shoot = undefined;
+    shot?.();
     busy += performance.now() - from;
   };
   return raf(turn);
@@ -259,6 +264,24 @@ window.consola = {
     module._cmd_save_state();
     return written(state);
   },
+  // El cuadro que se está viendo, o nada si la consola no pinta.
+  picture: () =>
+    new Promise((done) => {
+      const timer = setTimeout(done, 120);
+      shoot = () => {
+        clearTimeout(timer);
+        const from = document.getElementById("canvas"),
+          to = document.createElement("canvas");
+        to.width = from.width;
+        to.height = from.height;
+        try {
+          to.getContext("2d").drawImage(from, 0, 0);
+          done(to.toDataURL("image/webp", 0.8));
+        } catch {
+          done();
+        }
+      };
+    }),
   hold(on) {
     if (on) module._cmd_pause();
     else module._cmd_unpause();

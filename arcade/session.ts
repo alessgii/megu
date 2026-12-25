@@ -49,6 +49,23 @@ const forget = (key: string) => {
   } catch {}
 };
 
+// Una imagen pequeña de cómo se dejó cada juego.
+export function moment(id: string, picture?: string) {
+  if (picture === undefined) return kept("moment-" + id) || undefined;
+  if (!remember("moment-" + id, picture)) return;
+  return picture;
+}
+// Reduce lo que se ve en un lienzo.
+export function snap(id: string, from: HTMLCanvasElement | null | undefined) {
+  if (!from?.width) return;
+  const to = document.createElement("canvas"),
+    k = Math.min(1, 480 / from.width);
+  to.width = Math.round(from.width * k);
+  to.height = Math.round(from.height * k);
+  to.getContext("2d")!.drawImage(from, 0, 0, to.width, to.height);
+  moment(id, to.toDataURL("image/webp", 0.8));
+}
+
 // Lo último a lo que se ha jugado, lo más nuevo primero: «snake» o «neo/kof98.zip».
 export type Played = { id: string; at: number };
 export function recent(): Played[] {
@@ -61,13 +78,9 @@ export function recent(): Played[] {
     return [];
   }
 }
-export const played = (id: string) =>
-  remember(
-    "recent",
-    JSON.stringify(
-      [{ id, at: Date.now() }, ...recent().filter((r) => r.id !== id)].slice(
-        0,
-        24,
-      ),
-    ),
-  );
+export function played(id: string) {
+  const list = [{ id, at: Date.now() }, ...recent().filter((r) => r.id !== id)];
+  // Con el que sale de la lista se va su imagen.
+  for (const old of list.splice(12)) forget("moment-" + old.id);
+  remember("recent", JSON.stringify(list));
+}
