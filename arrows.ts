@@ -246,6 +246,9 @@ export function useArrows(pad: boolean, say: (text: string) => void) {
       if (!next) {
         // Al pasar por un desplegable cerrado no se cambia su valor.
         if (target?.matches("select")) e.preventDefault();
+        // Con teclas, el navegador desplaza lo que quede de página. Con el mando se hace aquí.
+        if (pad && way[1] && !dialog())
+          scrollBy({ top: way[1] * innerHeight * 0.6, behavior: "smooth" });
         return;
       }
       e.preventDefault();
@@ -254,6 +257,14 @@ export function useArrows(pad: boolean, say: (text: string) => void) {
       moved = next;
       next.focus({ preventScroll: true });
       next.scrollIntoView({ block: "nearest", inline: "nearest" });
+      // En el carrusel y en la cabecera ya no hay nada más arriba: se ve el principio entero.
+      const r = next.getBoundingClientRect();
+      if (
+        way[1] < 0 &&
+        (next.closest("header") ||
+          (next.closest(".hero") && r.bottom + scrollY < innerHeight))
+      )
+        scrollTo({ top: 0, behavior: "smooth" });
     };
     // Lo abierto con el teclado recupera la selección al volver, cuando ya se ha dibujado.
     let waiting = 0;

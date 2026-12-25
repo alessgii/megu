@@ -349,6 +349,12 @@ test("mando: se ve al enchufarlo y recorre el anime", async (t) => {
   await p.locator(".pad-news", { hasText: "Mando listo" }).waitFor();
   await cross(0, 1);
   assert.deepEqual(await focused(), { tag: "BUTTON", ring: true });
+  // Bajar y volver a subir enseña el carrusel entero, como con las flechas del teclado.
+  for (let i = 0; i < 6; i++) await cross(0, 1);
+  await sleep(400);
+  assert.ok((await p.evaluate(() => scrollY)) > 50, "ha bajado");
+  for (let i = 0; i < 9; i++) await cross(0, -1);
+  await p.waitForFunction(() => scrollY === 0);
   // RB y LB cambian de sección sin entrar al arcade.
   const page = () =>
       p.evaluate(() =>
