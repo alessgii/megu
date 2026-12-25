@@ -489,25 +489,26 @@ export default function ConsoleGame({
     const read = () => {
       const all = pads(),
         on = new Set<string>();
-      all.slice(0, 2).forEach((p, player) => {
+      all.forEach((p) => {
+        const { player } = p;
+        if (player > 1) return;
         for (const [i, b] of gamepad) if (p.pressed(i)) on.add(player + b);
         const { x, y } = p;
         if (x < -0.5) on.add(player + "left");
         if (x > 0.5) on.add(player + "right");
         if (y < -0.5) on.add(player + "up");
         if (y > 0.5) on.add(player + "down");
-        if (
-          p.pressed(16) ||
-          (on.has(player + "start") && on.has(player + "select"))
-        )
-          on.add("pause");
+        // Juntos son la guía: el juego no los recibe.
+        if (on.has(player + "start") && on.has(player + "select")) {
+          on.delete(player + "start");
+          on.delete(player + "select");
+        }
       });
       // El botón con el que se eligió «Seguir» no cuenta hasta soltarlo.
       stale ??= new Set(on);
       for (const x of stale)
         if (on.has(x)) on.delete(x);
         else stale.delete(x);
-      if (on.has("pause")) return halt();
       for (const x of on)
         if (!before.has(x)) {
           before.add(x);

@@ -408,10 +408,33 @@ test("protector de pantalla", async (t) => {
   await c.locator("#toggle").click();
   await gone();
   await p.waitForFunction(() => !document.querySelector("video")!.paused);
+  // La guía pausa el episodio para preguntar por el arcade, y al decir que no sigue donde estaba.
+  const stopped = () =>
+      p.evaluate(() => document.querySelector("video")!.paused),
+    door = p.getByRole("dialog", { name: "¿Entrar a Megu Arcade?" });
+  await p.keyboard.press("g");
+  await door.waitFor();
+  assert.equal(await stopped(), true);
+  await p.keyboard.press("Escape");
+  await door.waitFor({ state: "detached" });
+  await p.waitForFunction(() => !document.querySelector("video")!.paused);
+  assert.equal(await p.locator(".player").count(), 1);
+
+  // Al aceptar se cierra el episodio y se entra; «atrás» vuelve a la página de antes.
+  const before = await p.evaluate(() => location.hash);
+  await p.keyboard.press("g");
+  await door.getByRole("button", { name: "Entrar" }).click();
+  await p.waitForURL(/#\/arcade$/);
+  await p.locator(".player").waitFor({ state: "detached" });
+  await sleep(700);
+  assert.match(p.url(), /#\/arcade$/);
+  await p.goBack();
+  await until(
+    () => p.evaluate(() => location.hash),
+    (hash) => hash === before,
+  );
 
   // «Nunca» lo desactiva y «Probar ahora» lo muestra igualmente.
-  await p.keyboard.press("Escape");
-  await p.locator(".player").waitFor({ state: "detached" });
   await p.goto(base + "#/configuracion");
   await p.getByLabel("Aparece tras").selectOption("0");
   await until(

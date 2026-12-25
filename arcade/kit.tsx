@@ -207,7 +207,7 @@ export function useKeys(
     };
   }, [enabled]);
 }
-// Pausa al cambiar de pestaña, al salir el protector o al abrirse algo encima.
+// Pausa al cambiar de pestaña, al salir el protector, sin el mando de P1 o al abrirse algo encima.
 export function useInterruption(pause: () => void, active: boolean) {
   const live = useRef(pause);
   live.current = pause;
@@ -219,10 +219,13 @@ export function useInterruption(pause: () => void, active: boolean) {
       hidden = () => document.hidden && stop();
     window.addEventListener("blur", stop);
     window.addEventListener("megu-idle", stop);
+    // P1 se ha quedado sin mando.
+    window.addEventListener("megu-alone", stop);
     document.addEventListener("visibilitychange", hidden);
     return () => {
       window.removeEventListener("blur", stop);
       window.removeEventListener("megu-idle", stop);
+      window.removeEventListener("megu-alone", stop);
       document.removeEventListener("visibilitychange", hidden);
     };
   }, []);

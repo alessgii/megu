@@ -48,6 +48,16 @@ export default function Arcade({
     room = useRef<HTMLDivElement>(null),
     [name, ...file] = shown.split("/"),
     Game = games[name];
+  // La guía detiene la partida, y otra pulsación la retoma.
+  useEffect(() => {
+    if (!active || !shown || flight) return;
+    const toggle = () =>
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "p", cancelable: true }),
+      );
+    window.addEventListener("megu-guide", toggle);
+    return () => window.removeEventListener("megu-guide", toggle);
+  }, [active, shown, flight]);
   // El ajedrez pesa más: se trae mientras se mira el estante.
   useEffect(() => {
     const t = setTimeout(() => void chess().catch(() => {}), 1200);

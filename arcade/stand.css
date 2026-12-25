@@ -763,6 +763,32 @@
   margin: 0;
   text-align: right;
 }
+.ma-learn {
+  place-items: center;
+}
+.ma-learn .ma-sheet {
+  padding: 26px;
+  text-align: center;
+}
+.ma-learn h2 {
+  justify-content: center;
+}
+.ma-learn svg {
+  width: 250px;
+  height: auto;
+  margin: 0 auto 10px;
+}
+.ma-learn .body {
+  fill: #fff;
+}
+.ma-learn .cut {
+  fill: var(--panel);
+}
+.ma-learn .hot {
+  fill: #e92f4a;
+  stroke: #17141c;
+  stroke-width: 5;
+}
 .ma-notice {
   position: fixed;
   z-index: 6;

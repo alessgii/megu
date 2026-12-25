@@ -28,12 +28,14 @@ export default function Sheet({
   close,
   tell,
   browse,
+  learn,
 }: {
   system: System;
   file?: string;
   close: () => void;
   tell: (text: string) => void;
   browse: () => void;
+  learn: () => void;
 }) {
   useRoms();
   const it = systems[system],
@@ -102,7 +104,10 @@ export default function Sheet({
                 },
               },
             ]
-          : [{ id: "back", text: "Volver", act: () => go("main") }];
+          : [
+              { id: "guide", text: "Asignar el botón guía", act: learn },
+              { id: "back", text: "Volver", act: () => go("main") },
+            ];
   const menu = useMenu(rows, () => (page === "main" ? close() : go("main")));
   useKeys((key, e) => {
     if (e.repeat && !key.startsWith("Arrow")) return true;
@@ -151,6 +156,8 @@ export default function Sheet({
                   <dd>{b.toLowerCase()}</dd>
                 </React.Fragment>
               ))}
+              <dt>Botón guía</dt>
+              <dd>G, o Select + Start</dd>
             </dl>
             {rows.map(line)}
           </>

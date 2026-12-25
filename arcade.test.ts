@@ -721,6 +721,109 @@ test("ajedrez en el navegador, con Stockfish y partida guardada", async (t) => {
   assert.deepEqual(errors, []);
 });
 
+// Mandos simulados: enchufar, desenchufar y pulsar.
+const fakePads = () => {
+  const w = window as any,
+    all: any[] = [null, null, null, null];
+  const tell = (name: string, gamepad: unknown) =>
+    window.dispatchEvent(Object.assign(new Event(name), { gamepad }));
+  w.plug = (index: number, more = {}) => {
+    all[index] = {
+      index,
+      id: "Mando " + index,
+      connected: true,
+      mapping: "standard",
+      axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, () => ({ pressed: false })),
+      ...more,
+    };
+    tell("gamepadconnected", all[index]);
+  };
+  w.unplug = (index: number) => {
+    const old = all[index];
+    all[index] = null;
+    tell("gamepaddisconnected", old);
+  };
+  w.hold = (index: number, buttons: number[], on: boolean) => {
+    for (const b of buttons) all[index].buttons[b].pressed = on;
+  };
+  navigator.getGamepads = () => [...all];
+};
+test("mando: P1, botón guía y entrada desde el anime", async (t) => {
+  const { p, base, errors } = await open(t, 4374);
+  await p.addInitScript(fakePads);
+  await p.goto(base);
+  await p.locator("header").waitFor();
+  const run = (f: string, ...a: unknown[]) =>
+      p.evaluate(([f, a]) => (window as any)[f as string](...(a as [])), [
+        f,
+        a,
+      ] as const),
+    tap = async (pad: number, buttons: number[], ms = 80) => {
+      await run("hold", pad, buttons, true);
+      await sleep(ms);
+      await run("hold", pad, buttons, false);
+      await sleep(80);
+    },
+    news = (text: string) =>
+      p.locator(".pad-news", { hasText: text }).waitFor(),
+    door = p.getByRole("dialog", { name: "¿Entrar a Megu Arcade?" });
+  // P1 es el primero que pulsa, no el primero que se enchufa.
+  await run("plug", 0);
+  await run("plug", 1);
+  await tap(1, [0]);
+  await news("P1");
+  await tap(0, [0]);
+  await news("P2");
+  // Mantener la guía cuenta una sola vez; otra pulsación cierra la pregunta.
+  await tap(1, [16], 700);
+  await door.waitFor();
+  await tap(1, [16]);
+  await door.waitFor({ state: "detached" });
+  await tap(1, [8, 9]);
+  await door.waitFor();
+  await tap(1, [0]);
+  await p.waitForURL(/#\/arcade$/);
+  await p.locator("body > div[aria-hidden=true] > canvas").waitFor();
+  await tap(1, [0]);
+  await p.locator(".ma.vis").waitFor();
+  await p.goto(base + "#/arcade/snake");
+  await phase(p, "title");
+  await sleep(1200);
+  await tap(1, [0]);
+  await phase(p, "play");
+  await tap(1, [16]);
+  await phase(p, "pause");
+  await tap(1, [16]);
+  await phase(p, "play");
+  // Que se vaya P2 no detiene nada; que se vaya P1, sí.
+  await run("unplug", 0);
+  await sleep(150);
+  await phase(p, "play");
+  await run("unplug", 1);
+  await phase(p, "pause");
+  await news("Mando desconectado");
+  // Un mando fuera del orden estándar aprende su botón guía, y se recuerda.
+  await p.goto(base + "#/arcade");
+  await p.locator(".ma.vis").waitFor();
+  await run("plug", 2, {
+    id: "Mando raro",
+    mapping: "",
+    buttons: Array.from({ length: 19 }, () => ({ pressed: false })),
+  });
+  await tap(2, [0]);
+  const lesson = p.getByRole("dialog", { name: "Botón guía" });
+  await lesson.waitFor();
+  await tap(2, [3]);
+  await lesson.getByText("Ese ya sirve para jugar").waitFor();
+  await tap(2, [18]);
+  await lesson.waitFor({ state: "detached" });
+  assert.equal(
+    await p.evaluate(() => localStorage.getItem("arcade-guide:Mando raro")),
+    "18",
+  );
+  assert.deepEqual(errors, []);
+});
 test("consolas en el navegador: agregar, elegir, quitar y partidas", async (t) => {
   const { p, base, tmp, errors } = await open(t, 4378);
   const put = (path: string, body: Buffer, headers = {}) =>

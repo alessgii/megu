@@ -1,0 +1,117 @@
+.pad-news {
+  position: fixed;
+  z-index: 70;
+  left: 50%;
+  bottom: clamp(20px, 5vh, 54px);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  padding: 10px 24px 10px 10px;
+  border-radius: 12px;
+  font:
+    700 19px/1.25 "Manrope Variable",
+    system-ui,
+    sans-serif;
+  color: #17141c;
+  background: #fff;
+  transform: translateX(-50%);
+  animation: pad-news 0.22s ease-out;
+  pointer-events: none;
+}
+.pad-news :is(b, svg) {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 7px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: #fff;
+  background: #e92f4a;
+}
+.pad-news svg {
+  padding: 9px;
+  background: #17141c;
+}
+.pad-news small {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  color: inherit;
+}
+@keyframes pad-news {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 24px);
+  }
+}
+/* También por encima de un episodio. */
+aside:has(.door) {
+  z-index: 60;
+}
+aside article:has(.door) {
+  width: min(92vw, 620px);
+  overflow: visible;
+}
+.door {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  text-align: center;
+}
+.door > :is(svg, h2) {
+  grid-column: 1 / -1;
+}
+.door svg {
+  width: 132px;
+  height: auto;
+  margin: 8px auto 0;
+  color: #ff4059;
+}
+.door h2 {
+  margin: 4px 0 16px;
+  justify-content: center;
+  text-align: center;
+  font-size: clamp(28px, 4.6vw, 44px);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+}
+.door button {
+  justify-content: center;
+  gap: 12px;
+  min-height: 64px;
+  font-size: 20px;
+  font-weight: 700;
+}
+.door button:not(.primary) {
+  background: #ffffff1f;
+}
+.door button:focus,
+.door button:focus-visible {
+  outline: 4px solid #fff;
+  outline-offset: 3px;
+}
+.door kbd {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 2.5px solid;
+  border-radius: 50%;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 800;
+}
+@media (max-width: 520px) {
+  .door {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pad-news {
+    animation: none;
+  }
+}

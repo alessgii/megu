@@ -13,7 +13,9 @@ import {
 } from "./consolas";
 import { levels as rivals } from "./engine";
 import { amount, calm, light, remember, seconds, useRecords } from "./kit";
+import Learn from "./learn";
 import { levels } from "./mines";
+import { doubtful, first } from "./pads";
 import { note, place, trace } from "./position";
 import { coverSnake } from "./play-snake";
 import { coverTetris } from "./play-tetris";
@@ -153,6 +155,7 @@ export default function ShelfPage({
       flying: false,
     }),
     [sheet, open] = useState<{ system: System; file?: string }>(),
+    [learning, teach] = useState(false),
     [notice, tell] = useState(""),
     [over, hover] = useState(false),
     input = useRef<HTMLInputElement>(null),
@@ -279,9 +282,26 @@ export default function ShelfPage({
   useEffect(() => {
     if (at && !game) shelf.current?.go(at);
   }, [at]);
-  useEffect(() => shelf.current?.hush(!!sheet), [sheet]);
+  useEffect(() => shelf.current?.hush(!!sheet || learning), [sheet, learning]);
   useEffect(() => {
-    if (!active || game) open(undefined);
+    if (!active || game) {
+      open(undefined);
+      teach(false);
+    }
+  }, [active, game]);
+  // A un mando que quizá no entregue la guía se le ofrece aprenderla, una sola vez.
+  useEffect(() => {
+    if (!active || game) return;
+    const offer = () => {
+      const p = first();
+      if (!p || !doubtful(p) || remember("guide-asked:" + p.id)) return;
+      remember("guide-asked:" + p.id, "1");
+      open(undefined);
+      teach(true);
+    };
+    offer();
+    window.addEventListener("megu-pad", offer);
+    return () => window.removeEventListener("megu-pad", offer);
   }, [active, game]);
   // El aviso se va solo, salvo mientras se copia algo.
   useEffect(() => {
@@ -327,6 +347,18 @@ export default function ShelfPage({
           close={() => open(undefined)}
           tell={tell}
           browse={browse}
+          learn={() => {
+            open(undefined);
+            teach(true);
+          }}
+        />
+      )}
+      {learning && (
+        <Learn
+          close={(ok) => {
+            teach(false);
+            tell(ok ? "Botón guía guardado" : "Select + Start también la abre");
+          }}
         />
       )}
       {(notice || over) && (

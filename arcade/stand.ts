@@ -450,7 +450,7 @@ export function mountStand(opt: {
               ? -1
               : 0;
       if (x || y) r.way = y ? [0, y] : [x, 0];
-      r.a ||= p.pressed(0) || p.pressed(9);
+      r.a ||= p.pressed(0) || (p.pressed(9) && !p.pressed(8));
       r.b ||= p.pressed(1);
       r.x ||= p.pressed(2);
       r.y ||= p.pressed(3);

@@ -1,5 +1,9 @@
 // Los mandos, siempre con el orden estándar. Chromium entrega en bruto los que no conoce.
-type Pad = { pressed: (button: number) => boolean; x: number; y: number };
+export type Pad = {
+  pressed: (button: number) => boolean;
+  x: number;
+  y: number;
+};
 // Posición de cada botón estándar en los dos órdenes habituales de Linux.
 const hid = [0, 1, 3, 4, 6, 7, 8, 9, 10, 11, 13, 14, -1, -1, -1, -1, 12],
   xpad = [0, 1, 2, 3, 4, 5, -1, -1, 6, 7, 9, 10, -1, -1, -1, -1, 8];
@@ -28,5 +32,149 @@ export const translate = (
     y,
   };
 };
-export const pads = () =>
-  [...(navigator.getGamepads?.() || [])].filter((p) => !!p).map(translate);
+
+// ---------- Jugadores ----------
+// El primero que pulsa un botón es P1, el siguiente P2. Quien se desconecta conserva su puesto:
+// al volver, o al pulsar otro mando, se ocupa ese hueco.
+export type Player = Pad & { player: number };
+type Seat = { index: number; id: string; here: boolean };
+const seats: Seat[] = [];
+// Avisos para la pantalla: quién se sienta, quién se va y cuándo se pulsa la guía.
+export type News = { text: string; player?: number };
+const tell = (detail: News) =>
+  window.dispatchEvent(new CustomEvent("megu-pad", { detail }));
+const all = () => [...(navigator.getGamepads?.() || [])].filter((p) => !!p);
+const moved = (p: Gamepad) =>
+  p.buttons.some((b) => b.pressed) || !!learned(p.id)?.on(p);
+function sit(p: Gamepad) {
+  const free = { index: p.index, id: p.id, here: true };
+  let i = seats.findIndex((s) => !s.here && s.id === p.id);
+  if (i < 0) i = seats.findIndex((s) => !s.here);
+  if (i < 0) i = seats.length;
+  seats[i] = free;
+  tell({ text: "Mando listo", player: i });
+}
+export function pads(): Player[] {
+  const list = all();
+  for (const p of list)
+    if (!seats.some((s) => s.here && s.index === p.index) && moved(p)) sit(p);
+  return seats.flatMap((s, player) => {
+    const p = s.here && list.find((x) => x.index === s.index);
+    return p ? [{ ...translate(p), player }] : [];
+  });
+}
+export const first = () => {
+  const s = seats[0];
+  return s?.here ? all().find((p) => p.index === s.index) : undefined;
+};
+
+// ---------- Botón guía ----------
+// En el orden estándar es el 16. Si un mando lo entrega en otro sitio se aprende y se guarda.
+const place = "arcade-guide:";
+function learned(id: string) {
+  let kept: string | null = null;
+  try {
+    kept = localStorage.getItem(place + id);
+  } catch {}
+  if (!kept) return;
+  const i = Number(kept);
+  return { on: (p: Gamepad) => !!p.buttons[i]?.pressed };
+}
+export const guides = (p: Gamepad) =>
+  (learned(p.id)?.on(p) ?? translate(p).pressed(16)) ||
+  (translate(p).pressed(8) && translate(p).pressed(9));
+// Un mando que el navegador no reconoce puede no tenerlo donde se espera.
+export const doubtful = (p: Gamepad) =>
+  !learned(p.id) &&
+  (p.mapping === "standard"
+    ? p.buttons.length < 17
+    : !(p.axes.length === 8 && [11, 15, 16, 17].includes(p.buttons.length)));
+export const hasLearned = (p: Gamepad) => !!learned(p.id);
+export const forget = (p: Gamepad) => localStorage.removeItem(place + p.id);
+// Espera el próximo botón que se pulse en cualquier mando y lo guarda como guía de ese mando.
+export function learn(done: (what: "ok" | "taken") => void) {
+  let timer = 0,
+    before: Set<string> | undefined;
+  const look = () => {
+    timer = window.setTimeout(look, 16);
+    const now = new Set<string>();
+    for (const p of all())
+      p.buttons.forEach((b, i) => {
+        if (b.pressed) now.add(p.index + ":" + i);
+      });
+    // Lo que ya estaba pulsado no cuenta hasta soltarlo.
+    const fresh = before && [...now].find((k) => !before!.has(k));
+    before = before ? now : new Set(now);
+    if (!fresh) return;
+    const [index, button] = fresh.split(":").map(Number),
+      p = all().find((p) => p.index === index)!,
+      t = translate(p);
+    // Los que ya juegan no pueden ser también la guía.
+    if (Array.from({ length: 16 }, (_, i) => i).some((i) => t.pressed(i)))
+      return done("taken");
+    try {
+      localStorage.setItem(place + p.id, String(button));
+    } catch {}
+    clearTimeout(timer);
+    still = true;
+    done("ok");
+  };
+  busy = true;
+  look();
+  return () => {
+    clearTimeout(timer);
+    busy = false;
+  };
+}
+let busy = false,
+  // La guía ya está pulsada: no vuelve a contar hasta soltarla.
+  still = false;
+const typing = (e: KeyboardEvent) =>
+  (e.target as Element).matches?.("input, select, textarea");
+// Mira los mandos siempre, también fuera del arcade, y avisa una vez por pulsación con «megu-guide».
+export function watchPads() {
+  let timer = 0;
+  const press = () => {
+    window.dispatchEvent(new Event("megu-wake"));
+    window.dispatchEvent(new Event("megu-guide"));
+  };
+  const look = () => {
+    const list = all();
+    pads();
+    const on = list.some(guides);
+    if (on && !still && !busy) press();
+    still = on;
+    timer = window.setTimeout(look, list.length ? 24 : 500);
+  };
+  const joined = (e: GamepadEvent) => {
+      clearTimeout(timer);
+      look();
+      if (!seats.some((s) => s.here && s.index === e.gamepad.index))
+        tell({ text: "Mando conectado. Pulsa un botón para jugar" });
+    },
+    gone = (e: GamepadEvent) => {
+      const i = seats.findIndex((s) => s.here && s.index === e.gamepad.index);
+      if (i < 0) return tell({ text: "Mando desconectado" });
+      seats[i].here = false;
+      tell({ text: "Mando desconectado", player: i });
+      // Sin P1 la partida espera.
+      if (!i) window.dispatchEvent(new Event("megu-alone"));
+    },
+    key = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "g" || e.repeat || typing(e)) return;
+      if (e.ctrlKey || e.altKey || e.metaKey || busy) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      press();
+    };
+  look();
+  window.addEventListener("gamepadconnected", joined);
+  window.addEventListener("gamepaddisconnected", gone);
+  window.addEventListener("keydown", key, true);
+  return () => {
+    clearTimeout(timer);
+    window.removeEventListener("gamepadconnected", joined);
+    window.removeEventListener("gamepaddisconnected", gone);
+    window.removeEventListener("keydown", key, true);
+  };
+}

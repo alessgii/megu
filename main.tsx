@@ -27,6 +27,8 @@ import { Downloads, pending } from "./downloads";
 import { Calendar, Explore } from "./explore";
 import { Home } from "./home";
 import { Library, MyList, SearchPage } from "./lists";
+import { Door, PadNews } from "./arcade/door";
+import { watchPads } from "./arcade/pads";
 import { Modal } from "./modal";
 import { Pairing } from "./pairing";
 import { Player } from "./player";
@@ -74,6 +76,7 @@ function App() {
     [problem, report] = useState(""),
     [intent, ask] = useState<Intent>(),
     [pairing, pair] = useState(false),
+    [asking, door] = useState(false),
     [advanced, setAdvanced] = useState(false);
   const revision = useRef(0);
   const load = () =>
@@ -294,6 +297,27 @@ function App() {
         void document.exitFullscreen().catch(() => {});
     };
   }, [watching]);
+  // El botón guía pregunta si entrar al arcade desde cualquier parte. Un episodio espera en pausa.
+  const halted = useRef<HTMLVideoElement>(undefined),
+    inside = page === "Arcade" && !id && !watching && !opening;
+  useEffect(watchPads, []);
+  useEffect(() => {
+    if (inside) return;
+    const ring = () => door((on) => !on);
+    window.addEventListener("megu-guide", ring);
+    return () => window.removeEventListener("megu-guide", ring);
+  }, [inside]);
+  useEffect(() => {
+    if (!asking) return;
+    void arcade();
+    const v = document.querySelector("video");
+    halted.current = v && !v.paused ? v : undefined;
+    v?.pause();
+    // A pantalla completa solo se ve el reproductor.
+    if (document.fullscreenElement)
+      void document.exitFullscreen().catch(() => {});
+    return () => void halted.current?.play().catch(() => {});
+  }, [asking]);
   const files = useMemo(() => new Set(d?.files), [d?.files]);
   const done = useMemo(() => {
     const m = new Map<number, number>();
@@ -327,6 +351,20 @@ function App() {
       } catch {}
     go("Arcade");
   }
+  async function cross() {
+    halted.current = undefined;
+    door(false);
+    if (watching || opening) {
+      // El reproductor deja su sitio en el historial antes de entrar.
+      const gone = new Promise((done) => {
+        window.addEventListener("popstate", done, { once: true });
+        setTimeout(done, 400);
+      });
+      close();
+      await gone;
+    }
+    void enterArcade();
+  }
   const app: Shared = {
     d,
     items,
@@ -349,7 +387,8 @@ function App() {
         ...Object.fromEntries(media.map((a) => [a.id, a])),
       })),
   };
-  const busy = watching || !!opening || !!intent || pairing || advanced;
+  const busy =
+    watching || !!opening || !!intent || pairing || advanced || asking;
   const active = jobs.filter(pending).length;
   return (
     <Context value={app}>
@@ -546,6 +585,8 @@ function App() {
         />
       )}
       {pairing && <Pairing close={() => pair(false)} />}
+      {asking && <Door enter={() => void cross()} close={() => door(false)} />}
+      <PadNews />
       {opening && !playing && (
         <Modal label="Abriendo el capítulo" close={close}>
           <div className="opening">
