@@ -53,7 +53,10 @@ export default function Arcade({
     Game = games[name];
   // La guía detiene lo que haya y abre su menú; otra pulsación lo cierra y todo sigue.
   const [guide, open] = useState(false),
-    was = useRef(false);
+    was = useRef(false),
+    // Lo que se ve ahora mismo: una pulsación justo al cerrar no se pierde.
+    seen = useRef(false);
+  seen.current = guide;
   // El juego al que se está cambiando sin pasar por el estante.
   const [swap, turn] = useState(""),
     [covering, cover] = useState(false);
@@ -64,13 +67,13 @@ export default function Arcade({
   useEffect(() => {
     if (!active || flight || swap) return;
     const toggle = () => {
-      if (guide) return close();
+      if (seen.current) return close();
       was.current = !!session()?.playing;
       open(true);
     };
     window.addEventListener("megu-guide", toggle);
     return () => window.removeEventListener("megu-guide", toggle);
-  }, [active, flight, guide, swap]);
+  }, [active, flight, swap]);
   // Si la dirección cambia por debajo, el menú ya no habla de lo que hay.
   useEffect(() => open(false), [game]);
   useEffect(() => {

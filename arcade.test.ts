@@ -1076,6 +1076,29 @@ test("menú guía: los cuatro diseños se recorren y se cambian", async (t) => {
     await press("g");
     await menu.waitFor({ state: "detached" });
   }
+  // Abrir y cerrar sin respiro: ninguna pulsación se pierde.
+  const lost = await p.evaluate(async () => {
+    const open = () => !!document.querySelector(".mg");
+    const until = (on: boolean) =>
+      new Promise<boolean>((done) => {
+        if (open() === on) return done(true);
+        const t = setTimeout(() => (o.disconnect(), done(false)), 600),
+          o = new MutationObserver(() => {
+            if (open() !== on) return;
+            clearTimeout(t);
+            o.disconnect();
+            done(true);
+          });
+        o.observe(document.body, { childList: true });
+      });
+    let n = 0;
+    for (let i = 0; i < 30; i++) {
+      dispatchEvent(new Event("megu-guide"));
+      if (!(await until(i % 2 === 0))) n++;
+    }
+    return n;
+  });
+  assert.equal(lost, 0);
   // Se cambia sin cerrar el menú ni perder el sitio.
   await press("g");
   await menu.waitFor();
