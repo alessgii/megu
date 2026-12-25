@@ -118,3 +118,7 @@ En la computadora conectada a la TV, inicia MEGU con `MEGU_REMOTE_HOST=192.168.0
 Abre MEGU en la TV y pulsa **Control remoto** para ver el código QR y la dirección. Desde el celular, escanéalo o abre esa dirección y elige una serie y un capítulo. Cualquier dispositivo que pueda acceder al puerto 8080 puede enviar órdenes. Funciona por HTTP y no permite descargar ni borrar.
 
 **Explorar** busca títulos en AniList y conserva las coincidencias de la biblioteca local si la consulta falla. Los resultados en línea requieren una fuente compatible al reproducir. En el reproductor, **Siguiente** toma el primer capítulo de la cola y la pantalla también avanza al terminar un vídeo. La cola se comparte entre los mandos conectados y se conserva al reiniciar. El control también inicia un maratón, salta openings, silencia, ajusta el volumen y programa un temporizador para dormir.
+
+## Megu como consola
+
+`kiosko/` convierte un mini PC con Fedora mínimo en una consola que enciende directo en Megu. `kiosko/probar` la abre en una ventana, con una copia de los datos. Está explicado en [CONSOLA.md](CONSOLA.md).

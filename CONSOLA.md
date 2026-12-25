@@ -2,7 +2,7 @@
 
 Mini PC con Fedora mínimo, Intel N5105 y TV por HDMI. Sustituye cualquier plan anterior con Cage, Gamescope o RHEL.
 
-Estado: **plan escrito, sin código todavía.**
+Estado: **fase 1 escrita. Falta probarla en una máquina virtual y en el mini PC.**
 
 ## Piezas
 
@@ -25,7 +25,7 @@ Sin Shell, como en la laptop, Megu funciona igual que hoy.
 - Motor web para Super, Advance y Neo Geo, con partidas en `data/roms/partidas`.
 - Vuelta al mismo juego del estante al cerrar.
 
-No existe nada de kiosko, Shell ni motores nativos.
+Falta por hacer Shell y los motores nativos.
 
 ## Decisiones
 
@@ -35,7 +35,7 @@ No existe nada de kiosko, Shell ni motores nativos.
 4. **Si Shell se cae, el control se libera solo.** Lo hace el kernel al cerrarse el programa. El juego no depende de Shell para seguir abierto.
 5. **labwc es una sesión real en tty1**, con PAM y systemd. Así el usuario `megu` recibe permiso para el control y el sonido sin ser administrador.
 6. **Apagar y reiniciar pasan por el servidor** con dos acciones fijas y una regla de polkit solo para el usuario `megu`.
-7. **El control remoto web queda apagado en el kiosko**: escucha en la red local, fuera de la regla de 127.0.0.1.
+7. **El control remoto web escucha en toda la red**, en el puerto 8080. Es la única excepción a 127.0.0.1. No pide contraseña, y por él no se puede apagar el equipo.
 8. **Los estados guardados no se migran entre motores.** Solo se estudia migrar la pila del cartucho (`.srm`), siempre sobre una copia.
 9. **Snes9x y FBNeo no están en Fedora** (licencia no comercial). Si hacen falta, se bajan de libretro con versión y huella fijas, como ya se hace con los motores web.
 
@@ -62,8 +62,49 @@ No existe nada de kiosko, Shell ni motores nativos.
 
 - Que Chromium use de verdad la decodificación por hardware con H.264 y HEVC de 10 bits. Su documentación no garantiza VA-API en Linux.
 - Que el audio salga por HDMI al encender, y también si la TV se enciende después.
+- Que `xpad` atienda al GameSir también por Bluetooth: por cable lo reconoce, por Bluetooth depende del modo del control.
 - Que el servidor, fuera de la sesión gráfica, pueda apagar solo con esa regla de polkit.
 - Memoria, temperatura y cuadros por segundo. Lo medido en la laptop no cuenta.
+
+## Cómo queda el kiosko
+
+- `megu-consola` (sistema) abre labwc en tty1 con la sesión del usuario `megu`. `megu-servidor`, `megu-navegador` y `megu-sonido` son servicios de ese usuario. Los cuatro se levantan solos.
+- El programa vive en `/opt/megu`, de solo lectura para `megu`. Los datos, en `/home/megu/datos`, y el anime en `/home/megu/Vídeos/Megu`.
+- Si la página calla más de dos minutos, el navegador se cierra y se abre de nuevo (`/pulso`).
+- Los ajustes del arcade, los recientes y las partidas a medias de los clásicos vivían solo en el navegador. Ahora también van a `data/navegador`. Los récords ya estaban en `data/`.
+- **`xpad` no viene en un Fedora mínimo**: está en `kernel-modules-extra`, y el instalador lo pone.
+- El volumen de una salida nueva es 0,064 en WirePlumber, el 40 % de la barra. Se sube al 80 %.
+- Las fuentes que solo abre MPV no funcionan en el kiosko.
+
+## Uso
+
+| Dónde   | Orden                            | Qué hace                                                                                                   |
+| ------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Laptop  | `kiosko/probar`                  | La consola en una ventana, con una copia de los datos en `~/.cache/megu-prueba`. `--nueva` rehace la copia |
+| Laptop  | `kiosko/empacar CARPETA`         | Junta programa y datos para llevarlos. `--con-anime` añade los episodios                                   |
+| Mini PC | `sudo bash instalar`             | Desde la carpeta `megu-consola`. Se puede repetir: actualiza el programa y respeta los datos               |
+| Mini PC | `sudo /opt/megu/kiosko/estado`   | Qué funciona y qué no                                                                                      |
+| Mini PC | `sudo /opt/megu/kiosko/medir 90` | Memoria, temperatura, cuadros y quién decodifica el vídeo                                                  |
+| Mini PC | `sudo /opt/megu/kiosko/quitar`   | Vuelve a un Fedora normal sin borrar datos                                                                 |
+
+`instalar` se niega a funcionar en un equipo con escritorio.
+
+## Fase 1: probado y pendiente
+
+Probado en la laptop, sin instalar nada:
+
+- La pregunta de «Apagar» con mando simulado, teclado y ratón, en 1920×1200, 1366×768 y 390×844. Sin modo kiosko no aparece.
+- El servidor solo acepta apagar y reiniciar, y rechaza a otras páginas.
+- `probar`: copia, simulación de apagado, y datos y anime reales montados de solo lectura. Con un labwc y un Chromium de mentira.
+- `empacar`, y que el paquete arranque solo, con los datos dentro.
+- El navegador se reabre si la página calla. La elección de HDMI, con tarjetas simuladas.
+- La sintaxis de los servicios y la regla de permisos.
+
+Sin probar:
+
+- `instalar`, `quitar` y `estado` no se han ejecutado nunca. Tampoco la M de Plymouth.
+- labwc y Chromium de verdad, el arranque completo y SELinux.
+- HDMI, vídeo por hardware, control y Bluetooth reales, memoria, temperatura y cuadros por segundo.
 
 ## Fases
 
