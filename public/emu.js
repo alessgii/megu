@@ -63,6 +63,9 @@ const contexts = [],
   Real = parent.AudioContext;
 window.AudioContext = function (o) {
   const c = new Real(o);
+  // Pausar uno que se está cerrando no es un fallo.
+  for (const f of ["suspend", "resume"])
+    c[f] = () => Real.prototype[f].call(c).catch(() => {});
   contexts.push(c);
   return c;
 };

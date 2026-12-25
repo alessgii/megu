@@ -22,8 +22,8 @@ type Tile = { el: HTMLButtonElement; look: string };
 // Hueco para cada portada, en proporción al alto de la fila, y separación entre dos vecinas.
 const spaces: Record<System, { tall: number; pitch: number }> = {
   neo: { tall: 0.77, pitch: 0.44 },
-  super: { tall: 0.62, pitch: 0.62 },
-  advance: { tall: 0.66, pitch: 0.5 },
+  super: { tall: 0.68, pitch: 0.64 },
+  advance: { tall: 0.56, pitch: 0.44 },
 };
 
 export function mountRow(
@@ -56,14 +56,17 @@ export function mountRow(
       ratio = boxes[system],
       high = Math.min(
         H * tall,
-        (W * (narrow ? (ratio > 1 ? 0.76 : 0.58) : 0.5)) / ratio,
+        (W * (narrow ? (ratio > 1 ? 0.8 : 0.58) : 0.5)) / ratio,
       ),
       step = (high / tall) * pitch * (narrow ? 0.86 : 1),
       // Solo existen las que caben en la pantalla y una más a cada lado.
       reach = Math.min(8, Math.ceil(W / 2 / (step * 0.8)) + 1),
       seen = new Set<string>();
-    el.style.setProperty("--high", high + "px");
-    el.style.setProperty("--step", step + "px");
+    // También las necesita el aparato, que se ajusta a la portada elegida.
+    const scene = el.closest<HTMLElement>(".ma-scene")!.style;
+    scene.setProperty("--high", high + "px");
+    scene.setProperty("--room", H + "px");
+    scene.setProperty("--step", step + "px");
     for (let i = cur - reach; i <= cur + reach; i++) {
       const rom = roms[i];
       if (!rom) continue;

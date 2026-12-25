@@ -41,7 +41,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: #000;
+  background: var(--shade, #000);
   opacity: calc(min(var(--a), 1) * var(--dim, 0.45));
   transition: opacity 0.32s;
 }
@@ -137,6 +137,20 @@
 .ma-scene.many.long h1 {
   font-size: clamp(26px, 4.4vh, 46px);
 }
+.ma-scene.many p:empty {
+  visibility: hidden;
+}
+/* Sobre las franjas de la alfombra, el texto pequeño necesita su propio fondo. */
+.ma-scene[data-id="super"].many .ma-info small {
+  width: fit-content;
+  padding: 5px 13px 6px;
+  border-radius: 16px;
+  background: #ffffffd9;
+}
+.ma[data-scene="super"].many .ma-rail {
+  padding: 0 14px;
+  background: #ffffffd9;
+}
 .ma-scene.many p {
   min-height: 1.4em;
 }
@@ -186,6 +200,128 @@
   from {
     opacity: 0.5;
   }
+}
+
+/* Megu Super: cajas de cartón en la repisa. La elegida salta y se posa sobre la consola. */
+.ma-scene[data-id="super"] {
+  --floor: calc(var(--room) * 0.07);
+  --shade: #cfc8ea;
+  --dim: 0.34;
+}
+.ma-scene[data-id="super"].many .ma-dev {
+  width: calc(var(--high) * 1.85);
+  top: auto;
+  bottom: 0;
+  clip-path: inset(80.5% 0 -8% 0);
+  transform: translate(-50%, 0) translateY(96vh);
+}
+.ma-scene[data-id="super"].many.above .ma-dev {
+  transform: translate(-50%, 0) translateY(-96vh);
+}
+.ma-scene[data-id="super"].many.here .ma-dev {
+  transform: translate(-50%, 0);
+}
+.many .ma-glass {
+  display: none;
+}
+.ma-scene[data-id="super"] .ma-tile {
+  top: auto;
+  bottom: var(--floor);
+  transform: translate(-50%, 0)
+    translateX(calc(var(--d) * var(--step) + var(--s) * var(--step) * 0.42))
+    scale(0.62);
+  transform-origin: 50% 100%;
+  transition:
+    transform 0.34s cubic-bezier(0.3, 0.9, 0.3, 1),
+    opacity 0.25s;
+}
+.ma-scene[data-id="super"] .now {
+  /* El hueco del cartucho queda justo debajo. */
+  transform: translate(-50%, 0)
+    translateY(calc(var(--floor) - var(--high) * 0.262));
+}
+.ma-scene[data-id="super"] .ma-tile > span {
+  border-radius: 5px;
+  box-shadow:
+    9px 0 0 #3a2f6b,
+    0 0 0 3px #2a2150,
+    9px 0 0 3px #2a2150;
+}
+.ma-scene[data-id="super"] .now > span {
+  transform-origin: 50% 100%;
+  animation: ma-hop 0.4s cubic-bezier(0.3, 0.6, 0.4, 1);
+}
+.ma-scene[data-id="super"] .now > span::after {
+  opacity: 0;
+}
+@keyframes ma-hop {
+  35% {
+    transform: translateY(-9%) scale(0.98, 1.03);
+  }
+  72% {
+    transform: scale(1.025, 0.965);
+  }
+}
+
+/* Megu Advance: la portátil proyecta la elegida; las demás flotan en arco a los lados. */
+.ma-scene[data-id="advance"] {
+  --shade: #a9d8d6;
+  --dim: 0.4;
+}
+.ma-scene[data-id="advance"].many .ma-dev {
+  width: calc(var(--high) * 1.42);
+  top: auto;
+  bottom: 1%;
+  transform: translate(-50%, 0) translateY(96vh);
+}
+.ma-scene[data-id="advance"].many.above .ma-dev {
+  transform: translate(-50%, 0) translateY(-96vh);
+}
+.ma-scene[data-id="advance"].many.here .ma-dev {
+  transform: translate(-50%, 0);
+}
+.ma-scene[data-id="advance"].many .ma-glass {
+  display: block;
+}
+.ma-scene[data-id="advance"] .ma-row::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--high) * 0.4);
+  width: calc(var(--high) * 1.04);
+  height: calc(var(--high) * 0.66);
+  background: linear-gradient(#ffffffd9, #fff6);
+  clip-path: polygon(0 0, 100% 0, 72% 100%, 28% 100%);
+  transform: translateX(-50%);
+}
+.ma-scene[data-id="advance"] .ma-tile {
+  top: 30%;
+  transform: translate(-50%, -50%)
+    translate(
+      calc(var(--d) * var(--step) + var(--s) * var(--step) * 0.62),
+      calc(var(--a) * var(--a) * var(--step) * 0.085)
+    )
+    rotate(calc(var(--d) * 6deg)) scale(0.6);
+  transition:
+    transform 0.46s cubic-bezier(0.3, 1.35, 0.5, 1),
+    opacity 0.25s;
+}
+.ma-scene[data-id="advance"] .now {
+  transform: translate(-50%, -50%);
+}
+.ma-scene[data-id="advance"] .ma-tile > span {
+  border-radius: 16px;
+  box-shadow:
+    0 0 0 10px #ffffffa6,
+    0 0 0 12px #0b6f8259;
+}
+.ma-scene[data-id="advance"] .ma-tile .ma-face {
+  border-radius: 8px;
+}
+.ma-scene[data-id="advance"] .now > span {
+  box-shadow:
+    0 0 0 10px #fff,
+    0 0 0 14px #ff9d7a;
 }
 
 @media (max-width: 700px) {
