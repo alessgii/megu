@@ -1,0 +1,90 @@
+/* Portadas dibujadas por Megu: cartel, caja de cartón y gel, según la consola. */
+.ma-face {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  container-type: size;
+}
+.ma-face :is(svg, img) {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ma-face.picture {
+  background: #0006;
+}
+.ma-face b {
+  position: relative;
+  align-self: center;
+  justify-self: center;
+  max-width: 94%;
+  text-align: center;
+  color: #fff;
+  white-space: nowrap;
+}
+.ma-face i {
+  display: block;
+  margin-top: 0.3em;
+  font-style: inherit;
+  letter-spacing: 0;
+  opacity: 0.92;
+}
+.ma-face small {
+  position: absolute;
+  color: #fff;
+}
+.ma-face.neo b {
+  align-self: start;
+  margin-top: 9cqh;
+  font:
+    400 10cqw / 1.02 Anton,
+    Impact,
+    sans-serif;
+  text-transform: uppercase;
+  color: #fff3d0;
+  text-shadow: 0.05em 0.06em 0 #0b090f;
+  transform: rotate(-4deg);
+}
+.ma-face.neo small {
+  right: 7cqw;
+  bottom: 4cqh;
+  font:
+    400 11cqw/1 Anton,
+    Impact,
+    sans-serif;
+  color: #f5c542;
+}
+.ma-face.super b {
+  margin-bottom: 9cqh;
+  font:
+    400 10cqw / 1 Righteous,
+    sans-serif;
+  -webkit-text-stroke: 0.16em #241c48;
+  paint-order: stroke fill;
+}
+.ma-face.super small {
+  right: 4cqw;
+  bottom: 2.4cqh;
+  font:
+    400 5.4cqw/1 Righteous,
+    sans-serif;
+}
+.ma-face.advance b {
+  font:
+    italic 800 10cqw / 0.98 "Exo 2",
+    sans-serif;
+  letter-spacing: -0.03em;
+  color: #fff;
+  text-shadow: 0 0.04em 0.24em #0336408c;
+}
+.ma-face.advance small {
+  right: 6cqw;
+  bottom: 4cqh;
+  font:
+    italic 800 8cqw/1 "Exo 2",
+    sans-serif;
+}

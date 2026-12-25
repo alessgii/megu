@@ -58,6 +58,8 @@ Esc abre la pausa: seguir, reiniciar, opciones y volver al estante. En las opcio
 
 MEGU no trae juegos ni BIOS, ni ayuda a buscarlos: usa copias de lo que sea tuyo. Se ponen con **Agregar juego**, arrastrándolos a la pantalla o copiándolos en la carpeta de su consola, dentro de `data/roms/`: `snes/`, `gba/` (también Game Boy y Color) o `neogeo/` (la BIOS y los juegos). Los de cartucho pueden ir en un ZIP. Lo que quede suelto en `data/roms/` se ordena solo.
 
+Las portadas se buscan una vez en [libretro-thumbnails](https://github.com/libretro-thumbnails) y quedan en `data/caratulas/`, así que después se ven sin conexión. Solo se acepta la del mismo juego: si no la hay o quedan dudas, Megu dibuja una con el título y el estilo de su consola. La que se ponga a mano gana siempre y no se sobrescribe. El año sale de [libretro-database](https://github.com/libretro/libretro-database).
+
 Al pausar se guarda la partida tal como está y el cartucho; al volver se elige **Seguir** o **Desde el principio**. Las partidas están en `data/roms/partidas/` y no entran en la copia de seguridad del perfil. Con teclado: flechas, X y Z (A y B), S y A (X e Y), Q y W (L y R), Enter y Mayús (Start y Select). Con mando, Start y Select a la vez pausan; el segundo mando es el segundo jugador.
 
 Neo Geo necesita `neogeo.zip` (la BIOS) y cada juego con el nombre y la versión que espera FBNeo. Para The King of Fighters: `kof94.zip`, `kof95.zip`, `kof96.zip`, `kof97.zip`, `kof98.zip`, `kof99.zip`, `kof2000.zip`, `kof2001.zip`, `kof2002.zip` y `kof2003.zip`. Si falta algo, la pantalla dice qué archivo es.

@@ -8,7 +8,8 @@ const list = JSON.parse(readFileSync("data/discover.json", "utf8")).map(
     idMal: a.id,
   }),
 );
-const real = globalThis.fetch;
+const real = globalThis.fetch,
+  asked = new Set();
 File.prototype.loadAttributes = async function () {
   this.size = 5e7;
   this.name = "video.mp4";
@@ -103,6 +104,26 @@ globalThis.fetch = async (input, init = {}) => {
   }
   if (process.env.MEGU_SEASON && url.startsWith("https://s4.anilist.co/"))
     return new Response("", { status: 404 });
+  // Portadas: un catálogo de dos, una de ellas cortada la primera vez.
+  if (url.includes("libretro-thumbnails")) {
+    if (url.startsWith("https://api.github.com/"))
+      return Response.json({
+        tree: url.endsWith("Named_Boxarts")
+          ? [
+              "Kirby Super Star (USA)",
+              "Final Fantasy - Mystic Quest (USA)",
+            ].map((n) => ({ path: n + ".png" }))
+          : [],
+      });
+    const png = readFileSync("tests/portada.png"),
+      first = !asked.has(url);
+    asked.add(url);
+    return new Response(first ? png.subarray(0, 60) : png);
+  }
+  if (url.includes("libretro-database"))
+    return new Response(
+      'game (\n\tcomment "Kirby Super Star (USA)"\n\treleaseyear "1996"\n)',
+    );
   if (/jkanime\.net|animeav1\.com/.test(url))
     return new Response("", { status: 503 });
   return real(input, init);

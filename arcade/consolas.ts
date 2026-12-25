@@ -1,6 +1,7 @@
 // Las tres consolas del estante: su aparato, su pantalla y la lista de juegos que enseñan.
 import { useSyncExternalStore } from "react";
 import type { Line, Spot } from "./lcd";
+import { arcade } from "./neogeo";
 
 export type System = "super" | "advance" | "neo";
 export type Rom = {
@@ -10,6 +11,9 @@ export type Rom = {
   system: System;
   size: number;
   left: number;
+  // Su portada; null si no hay ninguna segura, y nada mientras se busca.
+  cover?: { v: number; w: number; h: number; own: boolean } | null;
+  year?: number;
 };
 type Look = {
   name: string;
@@ -131,7 +135,8 @@ export const systems: Record<System, Look> = {
 export const isSystem = (s: string): s is System => s in systems;
 
 // ---------- Juegos guardados ----------
-let roms: Rom[] | undefined;
+let roms: Rom[] | undefined,
+  looking = 0;
 const watchers = new Set<() => void>();
 export async function refreshRoms() {
   try {
@@ -139,6 +144,10 @@ export async function refreshRoms() {
     if (!r.ok) return;
     roms = (await r.json()) as Rom[];
     for (const f of watchers) f();
+    // Las portadas van llegando mientras el servidor las busca.
+    clearTimeout(looking);
+    if (roms.some((r) => r.cover === undefined && r.as !== BIOS))
+      looking = window.setTimeout(() => void refreshRoms(), 2500);
   } catch {}
 }
 export function useRoms() {
@@ -157,21 +166,21 @@ export const gamesOf = (system: System) =>
 export const hasBios = () => (roms || []).some((r) => r.as === BIOS);
 const kof = /^kof(9[4-9]|200[0-3])/;
 export function titleOf({ file, system }: Pick<Rom, "file" | "system">) {
-  const bare = (system === "neo" ? file.toLowerCase() : file).replace(
-    /\.[^.]+$/,
-    "",
-  );
-  const year = system === "neo" && kof.exec(bare)?.[1];
-  if (year)
+  const bare = file.replace(/\.[^.]+$/, ""),
+    known = system === "neo" && arcade(file);
+  if (known)
     return (
-      "The King of Fighters " +
-      (year.length === 2 ? "'" + year : year) +
-      (bare.length > 3 + year.length ? " (" + bare + ")" : "")
+      // Lo que va detrás del guion es adorno en los que ya llevan número.
+      known.title.replace(/( '?\d\S*) - .*/, "$1") +
+      (bare.toLowerCase() === known.set ? "" : " (" + bare.toLowerCase() + ")")
     );
   return (
     bare
       .replace(/\s*[([][^)\]]*[)\]]/g, "")
       .replace(/_/g, " ")
+      // «Legend of Zelda, The - …»
+      .replace(/^(.*?), (The|An?)\b/, "$2 $1")
+      .replace(/\s+/g, " ")
       .trim() || bare
   );
 }

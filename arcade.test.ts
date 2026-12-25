@@ -4,6 +4,8 @@ import { spawn } from "node:child_process";
 import {
   copyFileSync,
   existsSync,
+  mkdirSync,
+  readFileSync,
   rmSync,
   utimesSync,
   writeFileSync,
@@ -20,7 +22,10 @@ import { trace } from "./arcade/position.ts";
 import { blunder, parse } from "./arcade/engine.ts";
 import { wheeling } from "./arcade/gestures.ts";
 import { translate } from "./arcade/pads.ts";
+import { match, shape } from "./boxart.ts";
+import { arcade } from "./arcade/neogeo.ts";
 import { entries, proper, systemOf } from "./consoles.ts";
+import type { Rom } from "./arcade/consolas.ts";
 import { temporary } from "./tests/temp.ts";
 
 test("snake: avanza, crece, choca y cruza bordes", () => {
@@ -334,6 +339,102 @@ test("consolas: nombres y archivos comprimidos", () => {
   assert.equal(e.name, "a.gb");
   assert.equal(e.read().toString(), "hola");
   assert.throws(() => entries(Buffer.from("no es un zip")), /ZIP/);
+});
+test("portadas: solo la del mismo juego, y ninguna ante la duda", () => {
+  const all = [
+    "Legend of Zelda, The - A Link to the Past (USA)",
+    "Legend of Zelda, The - A Link to the Past (Europe)",
+    "Legend of Zelda, The - A Link to the Past (USA) (Virtual Console)",
+    "Mega Man 7 (USA)",
+    "Mega Man X2 (USA)",
+    "Super Mario World (USA)",
+    "Super Mario World 2 - Yoshi's Island (USA)",
+    "Super Mario Advance 2 - Super Mario World (USA, Australia)",
+    "Super Mario Advance 4 - Super Mario Bros. 3 (USA)",
+    "Super Mario Advance 4 - Otra Cosa (USA)",
+    "Super Bomberman 5 (Japan)",
+    "Street Fighter II (USA)",
+    "Street Fighter II Turbo (USA)",
+    "Metroid Fusion (USA) (Beta)",
+  ];
+  const is = (file: string, name?: string) =>
+    assert.equal(match(file, all), name, file);
+  is("The Legend of Zelda - A Link to the Past (U) [!].sfc", all[0]);
+  is("Legend of Zelda, The - A Link to the Past (E).sfc", all[1]);
+  is("Mega Man VII (U).sfc", all[3]);
+  is("Mega Man X 2.smc", all[4]);
+  is("Super Mario World.sfc", all[5]);
+  is("Super Mario Advance 2.gba", all[7]);
+  is("Street Fighter II - The World Warrior (U).sfc", all[11]);
+  // Dos candidatos, una edición distinta, una copia modificada o una versión sin terminar.
+  is("Super Mario Advance 4.gba");
+  is("Super Bomberman 5 Gold Cartridge (J).sfc");
+  is("Super Mario World (Hack).sfc");
+  is("Super Mario World 3.sfc");
+  is("Metroid Fusion.gba");
+  is("Super Mario.sfc");
+  // En arcade manda la tabla: el nombre del archivo no dice el título.
+  const kof = [
+    "The King of Fighters '98 - The Slugfest _ King of Fighters '98 (NGM-2420)",
+    "The King of Fighters '98 - The Slugfest _ King of Fighters '98 (NGH-2420)",
+    "The King of Fighters '99 - Millennium Battle (NGM-2510)",
+  ];
+  assert.equal(match("kof98.zip", kof, "neo"), kof[1]);
+  assert.equal(match("kof98h.zip", kof, "neo"), kof[1]);
+  assert.equal(match("kof97.zip", kof, "neo"), undefined);
+  assert.equal(match("raro.zip", kof, "neo"), undefined);
+  assert.equal(arcade("kof2002.zip")?.year, 2002);
+  // Una descarga cortada no cuenta como imagen.
+  const png = readFileSync("tests/portada.png");
+  assert.deepEqual(shape(png), { type: "png", w: 40, h: 28 });
+  assert.equal(shape(png.subarray(0, png.length - 20)), undefined);
+  assert.equal(shape(Buffer.from("<html>".repeat(40))), undefined);
+});
+test("portadas: se descargan, se guardan y sirven sin internet", async (t) => {
+  const { base, tmp } = await open(t, 4375),
+    dir = tmp + "/roms/snes/";
+  mkdirSync(dir, { recursive: true });
+  const cut = () => writeFileSync(tmp + "/offline", ""),
+    list = async (): Promise<Rom[]> => (await fetch(base + "roms")).json(),
+    of = async (file: string) => (await list()).find((r) => r.file === file)!,
+    url = (file: string) =>
+      base + "caratulas/super/" + encodeURIComponent(file),
+    png = readFileSync("tests/portada.png");
+  for (const f of ["Kirby Super Star (U).sfc", "Kirby Super Star (Hack).sfc"])
+    writeFileSync(dir + f, "x");
+  // La primera descarga llega cortada: se repite.
+  await wait(async () => (await list()).every((r) => r.cover !== undefined));
+  const kirby = await of("Kirby Super Star (U).sfc");
+  assert.deepEqual(
+    { ...kirby.cover, v: 0 },
+    { v: 0, w: 40, h: 28, own: false },
+  );
+  assert.equal(kirby.year, 1996);
+  assert.equal((await of("Kirby Super Star (Hack).sfc")).cover, null);
+  assert.equal((await fetch(url("Kirby Super Star (Hack).sfc"))).status, 404);
+  // Sin internet sigue ahí; la de un juego nuevo queda para cuando vuelva.
+  cut();
+  writeFileSync(dir + "Final Fantasy - Mystic Quest (U).sfc", "x");
+  await wait(async () => (await list()).every((r) => r.cover !== undefined));
+  assert.equal((await of("Final Fantasy - Mystic Quest (U).sfc")).cover, null);
+  const kept = await fetch(url(kirby.file));
+  assert.equal(kept.headers.get("content-type"), "image/png");
+  assert.deepEqual(Buffer.from(await kept.arrayBuffer()), png);
+  // La que pone cada uno gana, y al quitarla vuelve la encontrada.
+  const put = (body: Buffer) =>
+    fetch(url(kirby.file), {
+      method: "PUT",
+      headers: { "content-type": "application/octet-stream" },
+      body: new Uint8Array(body),
+    });
+  assert.equal((await put(Buffer.from("no es una imagen"))).status, 400);
+  assert.equal((await put(png)).status, 200);
+  assert.equal((await of(kirby.file)).cover?.own, true);
+  assert.equal(
+    (await fetch(url(kirby.file), { method: "DELETE" })).status,
+    200,
+  );
+  assert.equal((await of(kirby.file)).cover?.own, false);
 });
 
 async function open(t: TestContext, port: number) {

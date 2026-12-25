@@ -6,6 +6,7 @@ import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { inflateRawSync } from "node:zlib";
 import type { FastifyInstance } from "fastify";
+import { boxart } from "./boxart.ts";
 
 export type System = "super" | "advance" | "neo";
 const kinds: Record<string, System> = {
@@ -85,11 +86,12 @@ export const cores: Record<string, string> = {
   fbneo: "46eb59f0de32932168d3d193fb917e05941e40fef0dcf6c15689433133f79735",
 };
 
-const limits = { rom: 256e6, save: 16e6 };
+const limits = { rom: 256e6, save: 16e6, cover: 12e6 };
 export async function consoles(app: FastifyInstance, data: string) {
   const roms = path.resolve(data, "roms"),
     saves = path.resolve(data, "roms/partidas"),
-    motors = path.resolve(data, "cores");
+    motors = path.resolve(data, "cores"),
+    art = boxart(data);
   // A la vista desde el principio, para quien prefiera copiar los archivos.
   for (const s of all)
     fs.mkdirSync(path.join(roms, folders[s]), { recursive: true });
@@ -275,6 +277,8 @@ export async function consoles(app: FastifyInstance, data: string) {
                   size: stat.size,
                   // Cuándo se dejó a medias, si se dejó.
                   left: fs.existsSync(left) ? fs.statSync(left).mtimeMs : 0,
+                  ...(as !== "neogeo.zip" &&
+                    art.of({ system, file: name, as, where: folders[system] })),
                 },
               ]
             : [];
@@ -352,6 +356,42 @@ export async function consoles(app: FastifyInstance, data: string) {
     fs.rmSync(kept({ ...(req.params as object), kind: "state" }), {
       force: true,
     });
+    return { ok: true };
+  });
+  // La portada de un juego: la encontrada o la que se haya puesto a mano.
+  const face = (p: unknown) => place(p) + "/" + named(p);
+  app.get("/caratulas/:system/:file", async (req, res) => {
+    const p = art.read(face(req.params));
+    if (!p) return res.code(404).send({ error: "Ese juego no tiene portada" });
+    // La dirección lleva la versión: al cambiarla se pide otra.
+    return res
+      .type(p.type)
+      .header("cache-control", "private, max-age=31536000, immutable")
+      .send(fs.createReadStream(p.file));
+  });
+  app.put(
+    "/caratulas/:system/:file",
+    { bodyLimit: limits.cover },
+    async (req) => {
+      const key = face(req.params),
+        tmp = await store(
+          req.body as Readable,
+          path.join(data, "caratulas", "nueva"),
+          limits.cover,
+        );
+      try {
+        if (!fs.existsSync(at(req.params)))
+          throw new Bad("Ese juego ya no está");
+        if (!art.put(key, fs.readFileSync(tmp)))
+          throw new Bad("La portada debe ser una imagen PNG, JPG o WebP");
+      } finally {
+        fs.rmSync(tmp, { force: true });
+      }
+      return { ok: true };
+    },
+  );
+  app.delete("/caratulas/:system/:file", async (req) => {
+    art.drop(face(req.params));
     return { ok: true };
   });
   const known = (p: unknown) => {
