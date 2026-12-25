@@ -459,3 +459,71 @@
     display: none;
   }
 }
+/* Lo que hay en pantalla: su imagen, al lado del título. */
+.mg .mg-head.pictured {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.mg-head.pictured .mg-face {
+  width: 92px;
+  height: 116px;
+}
+.mg-head.pictured > div {
+  flex: 1;
+  min-width: 0;
+}
+.panel .mg-head.pictured {
+  margin-left: 20px;
+}
+.panel .mg-head.pictured :is(h2, p) {
+  margin-left: 0;
+}
+.panel .mg-head.pictured h2 {
+  margin-top: 0;
+  font-size: 38px;
+}
+.panel .mg-head.pictured h2.long {
+  font-size: 28px;
+}
+.spines .mg-head.pictured .mg-face {
+  width: 72px;
+  height: 92px;
+}
+.ribbon .mg-head.pictured .mg-face {
+  width: 56px;
+  height: 72px;
+}
+.mg.ribbon .mg-head {
+  padding-right: 48px;
+}
+.ribbon .mg-head:not(.pictured) p {
+  flex: none;
+}
+.ribbon .mg-head h2 {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Un título larguísimo no se come las opciones. */
+:is(.spines, .service) .mg-head h2 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.mg.service .mg-head h2 {
+  padding-bottom: 0;
+}
+@media (max-width: 1500px) {
+  .mg-head.pictured .mg-face {
+    width: 76px;
+    height: 96px;
+  }
+  .panel .mg-head.pictured h2 {
+    font-size: 31px;
+  }
+  .panel .mg-head.pictured h2.long {
+    font-size: 24px;
+  }
+}

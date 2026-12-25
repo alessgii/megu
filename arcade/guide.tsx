@@ -168,6 +168,16 @@ const next = <T,>(all: T[], one: T, by: 1 | -1) =>
   all[(all.indexOf(one) + by + all.length) % all.length];
 type Ask = "restart" | "close" | "controls" | "boot" | undefined;
 
+// Si la imagen no llega, el título ocupa su sitio.
+function Picture({ src }: { src: string }) {
+  const [lost, lose] = useState(false);
+  return lost ? null : (
+    <span className="mg-face">
+      <img src={src} alt="" draggable={false} onError={() => lose(true)} />
+    </span>
+  );
+}
+
 export default function Guide({
   shown,
   at,
@@ -184,9 +194,14 @@ export default function Guide({
   close: (go?: boolean) => void;
   // Cambia el juego abierto por otro.
   swap: (id: string) => void;
-  // Solo en la consola: qué hay debajo si no es el arcade, y cómo entrar en él o cerrarlo.
+  // Solo en la consola: qué hay debajo, tal como lo cuenta su pantalla.
   place?: {
-    title?: string;
+    title: string;
+    note?: string;
+    image?: string;
+    // No es el arcade: no hay juego ni estante a los que volver.
+    other?: boolean;
+    // Cómo entrar en el arcade o cerrar lo que hay.
     enter?: () => void;
     quit?: () => void;
     // Se abrió con el mando: las ayudas hablan de sus botones.
@@ -329,7 +344,7 @@ export default function Guide({
     };
   const byId = (id: string) => look.rows.find((r) => r.id === id)!;
   const lists: Record<Part, Item[]> = {
-    game: shown ? inGame : place?.title ? elsewhere : onShelf,
+    game: shown ? inGame : place?.other ? elsewhere : onShelf,
     recent: others.slice(0, 6).map((r) => ({
       id: r.id,
       text: about(r.id).title!,
@@ -400,13 +415,15 @@ export default function Guide({
       ...(place ? [] : [{ ...byId("full"), text: "Pantalla completa" }]),
       { id: "controls", text: "Controles", act: () => enter("controls") },
     ],
-    exit: place?.title
+    exit: place?.other
       ? [
           {
             id: "anime",
             text: place.quit
               ? "Cerrar " + place.title
-              : "Volver a " + place.title,
+              : place.enter
+                ? "Volver a Megu anime"
+                : "Volver",
             act: place.quit ?? (() => close(true)),
           },
         ]
@@ -615,7 +632,13 @@ export default function Guide({
         );
     }
   }, [spot, style]);
-  const label = it?.title || place?.title || (last && about(last.id).title);
+  const label = place?.title || it?.title || (last && about(last.id).title),
+    // Lo último que se jugó se dice aparte: no es lo que hay en pantalla.
+    note = place
+      ? (place.note ??
+        it?.on ??
+        (last ? "Lo último: " + about(last.id).title : ""))
+      : undefined;
   const heading =
     ask === "restart"
       ? ["¿Reiniciar " + it?.title + "?", "Se pierde la partida que llevas."]
@@ -634,19 +657,32 @@ export default function Guide({
           : ask === "controls"
             ? ["Controles", machine?.name || own[name].name]
             : whole
-              ? [label || "Megu Arcade", it?.on || ""]
+              ? [label || "Megu Arcade", note ?? (it?.on || "")]
               : part === "game"
                 ? label
-                  ? [
-                      label,
-                      it ? it.on : place?.title ? "" : "Lo último que jugaste",
-                    ]
+                  ? [label, note ?? (it ? it.on : "Lo último que jugaste")]
                   : ["Elige un juego", ""]
                 : part === "recent" && !others.length
                   ? ["Recientes", "Aquí saldrán los juegos que abras."]
                   : part === "settings"
                     ? ["Ajustes", machine?.name || own[name].name]
                     : [parts[part], ""];
+  const pictured =
+    place && !ask && (whole || part === "game") ? (
+      shown && it ? (
+        <Face id={shown} key={shown} />
+      ) : (
+        place.image && <Picture src={place.image} key={place.image} />
+      )
+    ) : undefined;
+  const words = (
+    <>
+      <h2 className={heading[0]!.length > 24 ? "long" : undefined}>
+        {heading[0]}
+      </h2>
+      {heading[1] && <p>{heading[1]}</p>}
+    </>
+  );
   const help = [
     ...(machine?.help || own[name].help),
     padded ? ["Select + Start", "Guía"] : ["G", "Guía"],
@@ -720,11 +756,9 @@ export default function Guide({
           </p>
         </div>
         <div className="mg-body" key={style + part + ask}>
-          <div className="mg-head">
-            <h2 className={heading[0]!.length > 24 ? "long" : undefined}>
-              {heading[0]}
-            </h2>
-            {heading[1] && <p>{heading[1]}</p>}
+          <div className={pictured ? "mg-head pictured" : "mg-head"}>
+            {pictured}
+            {pictured ? <div>{words}</div> : words}
           </div>
           {ask === "controls" && (
             <dl>

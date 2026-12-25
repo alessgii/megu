@@ -1,9 +1,10 @@
 import "./arcade.css";
 import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { isSystem, type System } from "./consolas";
-import Guide, { visit } from "./guide";
+import { isSystem, useRoms, type System } from "./consolas";
+import Guide, { about, visit } from "./guide";
 import { outside } from "./outside";
-import { Outside } from "./shell";
+import { coverUrl } from "./covers";
+import { Outside, tell } from "./shell";
 import Swap from "./swap";
 import ConsoleGame from "./play-console";
 import MinesGame from "./play-mines";
@@ -89,6 +90,15 @@ export default function Arcade({
     const t = setTimeout(() => void chess().catch(() => {}), 1200);
     return () => clearTimeout(t);
   }, []);
+  // Qué hay en pantalla, para la guía de Shell.
+  useRoms();
+  const { title, rom: chosen } = game
+      ? about(game)
+      : { title: undefined, rom: undefined },
+    art = chosen && coverUrl(chosen);
+  useEffect(() => {
+    if (active) tell("arcade", title || "Megu Arcade", art);
+  }, [active, title, art]);
   // En la consola la dibuja Megu Shell, por encima de todo.
   const Menu = outside() ? Outside : Guide;
   return (

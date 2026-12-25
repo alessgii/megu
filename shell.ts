@@ -9,16 +9,42 @@ const socket = process.env.MEGU_SHELL;
 const who = z.enum(["pagina", "encima"]);
 type Who = z.infer<typeof who>;
 const message = z.looseObject({ type: z.string().max(40) });
+// Qué hay en una pantalla. Lo cuenta su página; un juego nativo no lo puede contar ella.
+const context = z.object({
+  app: z.enum(["anime", "arcade"]),
+  titulo: z.string().trim().min(1).max(200),
+  // Solo imágenes que sirve Megu.
+  imagen: z
+    .string()
+    .max(600)
+    .regex(/^\/(art|caratulas)\/[^\s"'\\]+$/)
+    .optional(),
+});
+export type Context = z.infer<typeof context>;
 
-const ears: Record<Who, Set<ServerResponse>> = {
-  pagina: new Set(),
-  encima: new Set(),
-};
+// Una sesión por página abierta. La guía de Shell es de la pantalla en la que corre: solo ve esa.
+type Session = { ear: ServerResponse; tv: boolean; context?: Context };
+const sessions = new Map<string, Session>(),
+  over = new Set<ServerResponse>();
+// Si el navegador de la consola se ha abierto otra vez, cuenta el último.
+const front = () => [...sessions.values()].filter((s) => s.tv).at(-1);
+const write = (r: ServerResponse, what: object) =>
+  r.write("data: " + JSON.stringify(what) + "\n\n");
 let up = false;
 const send = (to: Who, what: object) => {
-  for (const r of ears[to]) r.write("data: " + JSON.stringify(what) + "\n\n");
-  return ears[to].size > 0;
+  if (to === "encima") for (const r of over) write(r, what);
+  else {
+    const s = front();
+    if (s) write(s.ear, what);
+    return !!s;
+  }
+  return over.size > 0;
 };
+const seen = () => ({
+  type: "contexto",
+  open: !!front(),
+  context: front()?.context ?? null,
+});
 // Un aviso corto encima de lo que haya; sin Shell no se pierde nada.
 export const announce = (what: object) =>
   up && send("encima", { type: "aviso", ...what });
@@ -40,33 +66,70 @@ function follow(path: string) {
   });
 }
 
+const page = z.object({
+  sesion: z.uuid(),
+  pantalla: z.literal("consola").optional(),
+});
 export function shell(app: FastifyInstance) {
   if (!socket) return;
   follow(socket);
   app.get("/shell/:who", (req, res) => {
     const me = who.parse((req.params as any).who),
-      r = res.raw;
+      r = res.raw,
+      { sesion, pantalla } = me === "pagina" ? page.parse(req.query) : {};
     res.hijack();
     r.writeHead(200, {
       "content-type": "text/event-stream",
       "cache-control": "no-store",
     });
-    ears[me].add(r);
-    r.write("data: " + JSON.stringify({ type: "shell", on: up }) + "\n\n");
+    if (sesion) {
+      const tv = pantalla === "consola";
+      sessions.get(sesion)?.ear.end();
+      sessions.delete(sesion);
+      sessions.set(sesion, { ear: r, tv });
+      // Fuera de la pantalla de Shell, la guía sigue siendo la de la propia página.
+      write(r, { type: "shell", on: tv && up });
+    } else {
+      over.add(r);
+      write(r, seen());
+    }
     // Una línea vacía de vez en cuando descubre las conexiones muertas.
     const beat = setInterval(() => r.write(":\n\n"), 15000);
     r.on("close", () => {
       clearInterval(beat);
-      ears[me].delete(r);
+      over.delete(r);
+      // Se va la página, se va lo que contó. Las demás no se enteran.
+      if (!sesion || sessions.get(sesion)?.ear !== r) return;
+      const mine = front() === sessions.get(sesion);
+      sessions.delete(sesion);
+      if (mine) send("encima", seen());
     });
   });
   // Lo que dice uno le llega al otro.
   app.post("/shell/:who", async (req) => {
     const me = who.parse((req.params as any).who),
       what = message.parse(req.body);
-    return { heard: send(me === "pagina" ? "encima" : "pagina", what) };
+    if (me === "encima") {
+      // La página no contesta: lo último que contó ya no vale.
+      if (what.type === "callada") {
+        const s = front();
+        if (s) s.context = undefined;
+        send("encima", seen());
+        return { heard: !!s };
+      }
+      return { heard: send("pagina", what) };
+    }
+    const s = sessions.get(page.parse(req.query).sesion);
+    if (!s) return { heard: false };
+    if (what.type === "contexto") {
+      s.context = context.parse(what.context);
+      if (s === front()) send("encima", seen());
+      return { heard: true };
+    }
+    return { heard: s === front() && send("encima", what) };
   });
   app.addHook("preClose", async () => {
-    for (const all of Object.values(ears)) for (const r of all) r.end();
+    for (const r of over) r.end();
+    for (const s of sessions.values()) s.ear.end();
   });
 }

@@ -29,7 +29,7 @@ if [[ $(systemd-detect-virt) == none ]]; then
   export CHROMIUM_USER_FLAGS="--enable-accelerated-video-decode --enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,VaapiIgnoreDriverChecks,UseMultiPlaneFormatForHardwareVideo,WaylandLinuxDrmSyncobj"
 fi
 
-"$(command -v chromium-browser || command -v chromium)" "${flags[@]}" "$url/" &
+"$(command -v chromium-browser || command -v chromium)" "${flags[@]}" "$url/?pantalla=consola" &
 child=$!
 trap 'kill "$child" 2>/dev/null; wait "$child"; exit 0' TERM INT
 born=$SECONDS alive= silent=0

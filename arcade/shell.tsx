@@ -6,6 +6,7 @@ import { navigate, type Place } from "../route";
 import { reload } from "./kit";
 import { outside, shellIs } from "./outside";
 import type { News } from "./pads";
+import type { Context } from "../shell";
 import { session } from "./session";
 
 // Lo que la guía necesita saber de la página, y lo que le puede pedir.
@@ -27,12 +28,48 @@ export type Wish =
   | { type: "reiniciar" }
   | { type: "ajustes"; store: Record<string, string> }
   | { type: "guardar" | "olvidar"; n: number };
+// Cada página es una sesión. La de la consola lo lleva escrito en la dirección con la que se abre.
+const own =
+  "/shell/pagina?" +
+  new URLSearchParams({
+    sesion: crypto.randomUUID(),
+    ...(new URLSearchParams(location.search).get("pantalla") === "consola" && {
+      pantalla: "consola",
+    }),
+  });
 export const say = (what: object) =>
-  fetch("/shell/pagina", {
+  fetch(own, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(what),
   }).catch(() => {});
+// Qué hay en esta pantalla. Se manda al cambiar, y otra vez si el canal se abre de nuevo.
+let here: Context | undefined,
+  told = "",
+  line = false,
+  queue = Promise.resolve<unknown>(undefined),
+  // La guía está abierta fuera.
+  up = false;
+function pass() {
+  const now = JSON.stringify(here);
+  if (!line || !here || now === told) return;
+  told = now;
+  const what = { type: "contexto", context: here };
+  // De uno en uno: el último que se manda es el último que llega.
+  queue = queue.then(() => say(what));
+}
+export function tell(app: Context["app"], titulo = "", imagen?: string) {
+  here = {
+    app,
+    titulo: titulo.trim().slice(0, 200) || "Megu",
+    ...(imagen && { imagen }),
+  };
+  pass();
+}
+const again = () => {
+  told = "";
+  pass();
+};
 export const kept = () =>
   Object.fromEntries(
     Object.entries({ ...localStorage }).filter(([k]) =>
@@ -44,11 +81,13 @@ export const kept = () =>
 export function useShell(on: boolean) {
   useEffect(() => {
     if (!on) return;
-    const line = new EventSource("/shell/pagina");
-    line.onmessage = (e) => {
+    const ear = new EventSource(own);
+    ear.onmessage = (e) => {
       const what = JSON.parse(e.data);
       if (what.type === "shell") {
         shellIs(what.on);
+        line = true;
+        again();
       } else if (what.type === "ajustes") {
         for (const [k, v] of Object.entries(what.store as object))
           if (k.startsWith("arcade-")) localStorage.setItem(k, String(v));
@@ -58,10 +97,15 @@ export function useShell(on: boolean) {
       } else if (what.type === "guia") {
         window.dispatchEvent(new Event("megu-wake"));
         window.dispatchEvent(new Event("megu-guide"));
+        // A medio camino entre dos pantallas no se abre, pero Megu sigue ahí.
+        setTimeout(() => up || void say({ type: "ocupada" }), 400);
       } else
         window.dispatchEvent(new CustomEvent("megu-wish", { detail: what }));
     };
-    line.onerror = () => shellIs(false);
+    ear.onerror = () => {
+      line = false;
+      shellIs(false);
+    };
     // Los avisos del mando también salen por encima.
     const news = (e: Event) =>
       outside() &&
@@ -91,7 +135,8 @@ export function useShell(on: boolean) {
     };
     window.addEventListener("keydown", keys, true);
     return () => {
-      line.close();
+      ear.close();
+      line = false;
       shellIs(false);
       window.removeEventListener("megu-pad", news);
       window.removeEventListener("keydown", keys, true);
@@ -118,6 +163,7 @@ export function Outside({
     live = useRef({ close, swap, enter });
   live.current = { close, swap, enter };
   useEffect(() => {
+    up = true;
     const s = shown ? session() : undefined,
       photo: Photo = {
         shown,
@@ -128,7 +174,8 @@ export function Outside({
         store: kept(),
         book: d.p.arcade,
       };
-    void say({ type: "abrir", photo });
+    // Si Shell la dio por muda, después de contestar vuelve a contar qué hay.
+    void say({ type: "abrir", photo }).then(again);
     const heard = (e: Event) => {
       const w = (e as CustomEvent<Wish>).detail,
         now = live.current;
@@ -170,6 +217,7 @@ export function Outside({
     return () => {
       window.removeEventListener("megu-wish", heard);
       window.removeEventListener("megu-shell", lost);
+      up = false;
       void say({ type: "fuera" });
     };
   }, []);

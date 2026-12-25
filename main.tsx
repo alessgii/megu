@@ -30,7 +30,7 @@ import { Library, MyList, SearchPage } from "./lists";
 import { Door, PadNews } from "./arcade/door";
 import { outside } from "./arcade/outside";
 import { watchPads } from "./arcade/pads";
-import { Outside, say, useShell } from "./arcade/shell";
+import { Outside, say, tell, useShell } from "./arcade/shell";
 import { Modal } from "./modal";
 import { Pairing } from "./pairing";
 import { Player } from "./player";
@@ -45,6 +45,7 @@ import {
   api,
   Down,
   empty,
+  picture,
   title,
   type Intent,
   type Online,
@@ -305,6 +306,17 @@ function App() {
   useArrows(!inside && !asking, msg);
   useEffect(watchPads, []);
   useShell(!!d?.shell);
+  // Qué hay en pantalla, para la guía de Shell. En el arcade lo cuenta él.
+  const showing = playing
+      ? items[+playing.key.split(":")[0]]
+      : id
+        ? items[id]
+        : undefined,
+    called = showing ? title(showing) : page,
+    art = showing && picture(showing);
+  useEffect(() => {
+    if (ready && !inside) tell("anime", called, art);
+  }, [ready, inside, called, art]);
   useEffect(() => {
     if (inside) return;
     const ring = () => door((on) => !on);

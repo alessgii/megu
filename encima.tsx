@@ -26,6 +26,7 @@ import Guide from "./arcade/guide";
 import { refreshRoms } from "./arcade/consolas";
 import { reload } from "./arcade/kit";
 import type { Photo, Wish } from "./arcade/shell";
+import type { Context as Here } from "./shell";
 import { useSession } from "./arcade/session";
 
 // Lo que Shell sabe hacer: enseñar la ventana, quedarse con el mando y devolverlo todo.
@@ -110,9 +111,14 @@ const request = (type: "guardar" | "olvidar") =>
 function Menu({
   photo,
   app,
+  lost,
+  here,
   padded,
   close,
-}: Open & { close: (w?: Wish) => void }) {
+}: Open & {
+  here?: Here;
+  close: (w?: Wish) => void;
+}) {
   const left = useRef(close);
   left.current = close;
   useSession({
@@ -148,12 +154,24 @@ function Menu({
       active
       place={{
         padded,
+        // Lo que no se sabe no se inventa.
+        title: app || lost || here?.titulo || "Megu",
         ...(app
-          ? { title: app, quit: () => shell({ type: "cerrar-app" }) }
-          : photo.anime && {
-              title: "Megu anime",
-              enter: () => close({ type: "entrar" }),
-            }),
+          ? {
+              note: "",
+              other: true,
+              quit: () => shell({ type: "cerrar-app" }),
+            }
+          : lost
+            ? { note: "", other: true }
+            : {
+                image: here?.imagen,
+                ...(photo.anime && {
+                  note: "Megu anime",
+                  other: true,
+                  enter: () => close({ type: "entrar" }),
+                }),
+              }),
       }}
       close={(go) => {
         // Con «false», lo que venga detrás dice qué hacer; si no viene nada, solo se cierra.
@@ -166,12 +184,21 @@ function Menu({
   );
 }
 
-type Open = { photo: Photo; app?: string; padded: boolean; turn: number };
+type Open = {
+  photo: Photo;
+  app?: string;
+  // Por qué no se sabe qué hay debajo.
+  lost?: string;
+  padded: boolean;
+  turn: number;
+};
+const closed = "Megu no está abierto",
+  mute = "Megu no responde";
 type Sound = { level: number; muted: boolean };
 const blank: Photo = {
   shown: "",
   at: "",
-  anime: true,
+  anime: false,
   live: false,
   playing: false,
   store: {},
@@ -181,6 +208,8 @@ function Over() {
   const [open, set] = useState<Open>(),
     [sound, hear] = useState<Sound & { turn: number }>(),
     [next, tell] = useState(""),
+    // Lo que cuenta la página de esta pantalla, siempre lo último.
+    [here, place] = useState<Here>(),
     now = useRef<Open>(undefined),
     asked = useRef(0),
     rung = useRef(0),
@@ -188,14 +217,26 @@ function Over() {
   now.current = open;
   const show = (o: Omit<Open, "turn" | "padded">) => {
     clearTimeout(asked.current);
-    if (now.current) return;
+    // La página ha tardado, pero ha contestado.
+    const late = now.current?.lost && !o.lost && !o.app;
+    if (now.current && !late) return;
     if (Object.keys(o.photo.store).length) take(o.photo.store);
     void refreshRoms();
     now.current = {
       ...o,
-      padded: performance.now() - rung.current < 2000,
+      padded: late
+        ? now.current!.padded
+        : performance.now() - rung.current < 2000,
       turn: ++turn,
     };
+    set(now.current);
+  };
+  // La página de debajo se ha ido o no contesta: la guía deja de hablar de ella.
+  const lose = (why: string) => {
+    place(undefined);
+    const o = now.current;
+    if (!o || o.app || o.lost === why) return;
+    now.current = { ...o, photo: blank, lost: why };
     set(now.current);
   };
   useEffect(() => {
@@ -216,21 +257,34 @@ function Over() {
       over.current = app;
       // Si la página no contesta, la guía sale igual: sirve para el sonido y para salir.
       asked.current = window.setTimeout(
-        () => show({ photo: { ...blank, anime: !app }, app }),
+        () => {
+          show({ photo: blank, app, ...(!app && { lost: mute }) });
+          if (!app) void post({ type: "callada" }).catch(() => {});
+        },
         app ? 400 : 900,
       );
-      void post({ type: app ? "copia" : "guia" }).catch(() => {});
+      void post({ type: app ? "copia" : "guia" }).then(
+        (heard) => heard || app || show({ photo: blank, lost: closed }),
+        () => app || show({ photo: blank, lost: mute }),
+      );
     };
     (window as any).mandos = (all: typeof pads) => (pads = all);
     const line = new EventSource("/shell/encima");
     line.onmessage = (e) => {
       const what = JSON.parse(e.data);
-      if (what.type === "abrir") show({ photo: what.photo });
+      if (what.type === "contexto") {
+        if (what.context) {
+          place(what.context);
+          // Ha vuelto con la guía abierta: se le pregunta otra vez qué hay.
+          if (now.current?.lost) void post({ type: "guia" }).catch(() => {});
+        } else lose(what.open ? mute : closed);
+      } else if (what.type === "abrir") show({ photo: what.photo });
+      else if (what.type === "ocupada") clearTimeout(asked.current);
       else if (what.type === "copia") {
         // Los ajustes son los de siempre, aunque lo de debajo no sea Megu.
         const { ["arcade-recent"]: _, ...store } = what.store;
         if (over.current)
-          show({ photo: { ...blank, anime: false, store }, app: over.current });
+          show({ photo: { ...blank, store }, app: over.current });
       } else if (what.type === "fuera") {
         // La página se fue a otra cosa por su cuenta.
         if (now.current && !now.current.app) shut();
@@ -253,6 +307,7 @@ function Over() {
         shell({ type: "aviso" });
       }
     };
+    line.onerror = () => lose(mute);
     shell({ type: "lista" });
     return () => line.close();
   }, []);
@@ -299,7 +354,7 @@ function Over() {
         } as unknown as App
       }
     >
-      {open && <Menu key={open.turn} {...open} close={shut} />}
+      {open && <Menu key={open.turn} {...open} here={here} close={shut} />}
       <PadNews />
       {next && !sound && (
         <p className="sound-news next" role="status">

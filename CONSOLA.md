@@ -116,6 +116,8 @@ Sin probar:
 - El botón guía llega a Shell, que avisa a la página. Ella pausa y contesta con lo que hay abierto. Lo que se elige vuelve por el mismo camino (`shell.ts`), y guardar lo hace siempre la página, que tiene la partida.
 - El control se captura y se suelta solo cuando no hay nada pulsado. Primero se suelta y después sigue el juego.
 - Si no hay guía ni aviso, la ventana está oculta. Un aviso no recibe toques ni teclas.
+- La guía dice qué hay en pantalla: título e imagen. Cada página abierta es una sesión y cuenta lo suyo; el servidor lo guarda aparte y lo borra al cerrarse. Shell solo ve la página que abre el kiosko, con `?pantalla=consola`; las demás usan su propia guía.
+- Si esa página se cierra o no contesta, la guía lo dice y no enseña lo último que hubo. Una página no puede declarar un juego nativo: eso lo hará Shell.
 - Si Shell se cae, o la guía deja de responder 5 segundos, sale: el control queda libre, la partida sigue y el servicio lo abre otra vez. Entretanto, la página usa su propia guía.
 - Sobre el anime, la guía ofrece seguir o entrar al arcade. Sin Shell, como en la laptop, la pregunta es la de antes.
 

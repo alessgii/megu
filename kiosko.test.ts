@@ -305,10 +305,8 @@ test("medir: cuadros de la página y memoria", async (t) => {
   c.close();
 });
 
-test("Shell: la guía se dibuja fuera, y sin él vuelve a la página", async (t) => {
-  const plain = await megu(t, 4348);
-  assert.equal((await fetch(plain.base + "shell/pagina")).status, 404);
-  // Un Shell de mentira: basta con que su socket esté abierto.
+// Un Shell de mentira: basta con que su socket esté abierto.
+async function impostor() {
   const path_ = temporary("shell") + "/shell.sock",
     clients = new Set<net.Socket>(),
     fake = net.createServer((c) => {
@@ -317,6 +315,13 @@ test("Shell: la guía se dibuja fuera, y sin él vuelve a la página", async (t)
     });
   fake.listen(path_);
   await once(fake, "listening");
+  return { path_, clients, fake };
+}
+
+test("Shell: la guía se dibuja fuera, y sin él vuelve a la página", async (t) => {
+  const plain = await megu(t, 4348);
+  assert.equal((await fetch(plain.base + "shell/pagina")).status, 404);
+  const { path_, clients, fake } = await impostor();
   const { base } = await megu(t, 4349, "prueba", { MEGU_SHELL: path_ }),
     b = await launch();
   t.after(() => b.close());
@@ -327,7 +332,7 @@ test("Shell: la guía se dibuja fuera, y sin él vuelve a la página", async (t)
   for (const x of [p, over]) x.on("pageerror", (e) => errors.push(e.message));
   await over.goto(base + "encima.html");
   await p.addInitScript(() => localStorage.setItem("arcade-boot", "none"));
-  await p.goto(base);
+  await p.goto(base + "?pantalla=consola");
   await p.locator("header").waitFor();
   await p.waitForTimeout(400);
   const inside = p.locator(".mg"),
@@ -364,4 +369,161 @@ test("Shell: la guía se dibuja fuera, y sin él vuelve a la página", async (t)
   await p.keyboard.press("g");
   await inside.waitFor();
   assert.deepEqual(errors, []);
+});
+
+test("contexto: cada pantalla el suyo, y se borra con ella", async (t) => {
+  const { path_, clients, fake } = await impostor();
+  t.after(() => {
+    for (const c of clients) c.destroy();
+    fake.close();
+  });
+  const { base, tmp } = await megu(t, 4350, "prueba", { MEGU_SHELL: path_ }),
+    b = await launch();
+  t.after(() => b.close());
+  mkdirSync(tmp + "/art", { recursive: true });
+  // Lo que oye Shell.
+  const heard: any[] = [],
+    stop = new AbortController();
+  t.after(() => stop.abort());
+  void (async () => {
+    const r = await fetch(base + "shell/encima", { signal: stop.signal });
+    let rest = "";
+    for await (const part of r.body!.pipeThrough(new TextDecoderStream())) {
+      const all = (rest + part).split("\n\n");
+      rest = all.pop()!;
+      for (const x of all)
+        if (x.startsWith("data: ")) heard.push(JSON.parse(x.slice(6)));
+    }
+  })().catch(() => {});
+  const last = () => heard.filter((x) => x.type === "contexto").at(-1),
+    until = async (ok: () => boolean, what: string) => {
+      for (let i = 0; i < 120 && !ok(); i++)
+        await new Promise((r) => setTimeout(r, 50));
+      assert.ok(ok(), what + ": " + JSON.stringify(last()));
+    },
+    is = (titulo: string) =>
+      until(() => last()?.context?.titulo === titulo, titulo);
+  await until(() => last()?.open === false, "aún no hay pantalla");
+  const size = { viewport: { width: 1366, height: 768 } },
+    over = await b.newPage(size),
+    tv = await b.newPage(size),
+    other = await b.newPage(size),
+    errors: string[] = [];
+  for (const x of [over, tv, other]) {
+    x.setDefaultTimeout(8000);
+    x.on("pageerror", (e) => errors.push(e.message));
+    await x.addInitScript(() => localStorage.setItem("arcade-boot", "none"));
+  }
+  const guide = over.getByRole("dialog", { name: "Menú guía" }),
+    heading = guide.locator("h2"),
+    ring = () => over.evaluate(() => (window as any).guia()),
+    go = (p: typeof tv, hash: string) =>
+      p.evaluate((h) => (location.hash = h), hash);
+  await over.goto(base + "encima.html");
+  // Sin ninguna pantalla abierta, la guía lo dice y no inventa nada.
+  await ring();
+  await heading.filter({ hasText: "Megu no está abierto" }).waitFor();
+  assert.equal(await guide.locator(".mg-head img").count(), 0);
+  // La pantalla se abre con la guía puesta, y la guía pasa a hablar de ella.
+  await tv.goto(base + "?pantalla=consola");
+  await is("Inicio");
+  await heading.filter({ hasText: "Inicio" }).waitFor();
+  await ring();
+  await guide.waitFor({ state: "detached" });
+  await go(tv, "#/biblioteca");
+  await is("Biblioteca");
+  // Otro dispositivo mira otra cosa: ni se ve en esa guía ni la cambia.
+  await other.goto(base);
+  await go(other, "#/arcade/snake");
+  await other.locator(".room.snake").waitFor();
+  await other.waitForTimeout(400);
+  assert.equal(last().context.titulo, "Biblioteca");
+  await ring();
+  await heading.filter({ hasText: "Biblioteca" }).waitFor();
+  assert.equal(await other.locator(".mg").count(), 0);
+  await ring();
+  await guide.waitFor({ state: "detached" });
+  // La suya se abre dentro de su página, y con lo suyo.
+  await other.bringToFront();
+  await other.keyboard.press("g");
+  await other.locator(".mg h2", { hasText: "Snake" }).waitFor();
+  assert.equal(await guide.count(), 0);
+  // El anime abierto, con su imagen; el juego, con su título.
+  const id = 16498,
+    name = await tv.evaluate(
+      async (id) => (await (await fetch("/state")).json()).items[id]?.title,
+      id,
+    );
+  if (name) {
+    await go(tv, "#/anime/" + id);
+    await until(
+      () => last()?.context?.imagen === `/art/${id}cover.jpg`,
+      "portada",
+    );
+    assert.ok(Object.values(name).includes(last().context.titulo));
+  }
+  await go(tv, "#/arcade");
+  await is("Megu Arcade");
+  await go(tv, "#/arcade/tetris");
+  await is("Tetris");
+  // Mientras la cámara va hacia el juego no se abre, pero tampoco dice que Megu no responde.
+  await ring();
+  await tv.waitForTimeout(1300);
+  assert.equal(await guide.getByText("Megu no responde").count(), 0);
+  if (await guide.count()) await ring();
+  await guide.waitFor({ state: "detached" });
+  // Cerrar el otro no borra lo de esta pantalla.
+  await other.close();
+  await tv.waitForTimeout(300);
+  assert.equal(last().context.titulo, "Tetris");
+  // Cerrar esta sí, también con la guía delante.
+  await ring();
+  await heading.filter({ hasText: "Tetris" }).waitFor();
+  await tv.close();
+  await until(() => last()?.open === false && !last().context, "se borra");
+  await heading.filter({ hasText: "Megu no está abierto" }).waitFor();
+  assert.equal(await guide.getByText("Tetris").count(), 0);
+  assert.deepEqual(errors, []);
+});
+
+test("contexto: el servidor solo acepta el de una pantalla abierta", async (t) => {
+  const { path_, clients, fake } = await impostor();
+  t.after(() => {
+    for (const c of clients) c.destroy();
+    fake.close();
+  });
+  const { base } = await megu(t, 4351, "prueba", { MEGU_SHELL: path_ }),
+    sesion = crypto.randomUUID(),
+    url = base + "shell/pagina?sesion=" + sesion,
+    put = async (context: unknown, headers = {}, to = url) => {
+      const r = await fetch(to, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...headers },
+        body: JSON.stringify({ type: "contexto", context }),
+      });
+      return r.ok ? (await r.json()).heard : r.status;
+    },
+    good = { app: "anime", titulo: "Ao no Hako", imagen: "/art/1cover.jpg" };
+  assert.equal(await put(good), false, "nadie la ha abierto");
+  assert.equal(await put(good, {}, base + "shell/pagina"), 400);
+  const stop = new AbortController();
+  const r = await fetch(url + "&pantalla=consola", { signal: stop.signal });
+  await r.body!.getReader().read();
+  assert.equal(await put(good), true);
+  assert.equal(await put({ app: "arcade", titulo: "Tetris" }), true);
+  for (const bad of [
+    // Un juego nativo lo cuenta Shell, nunca una página.
+    { app: "nativo", titulo: "Crash Bandicoot" },
+    { app: "anime" },
+    { app: "anime", titulo: "  " },
+    { app: "anime", titulo: "x".repeat(201) },
+    { ...good, imagen: "http://malo.example/x.jpg" },
+    { ...good, imagen: "//malo.example/art/x.jpg" },
+    { ...good, imagen: '/art/x.jpg" onerror="' },
+  ])
+    assert.equal(await put(bad), 400, JSON.stringify(bad));
+  assert.equal(await put(good, { origin: "http://malo.example" }), 403);
+  stop.abort();
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(await put(good), false, "ya se cerró");
 });
