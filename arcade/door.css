@@ -22,62 +22,53 @@
   background: linear-gradient(#3b3546, #211d29 52%, #17141c 53%);
   box-shadow: inset 0 0 0 2px #ffffff2e;
   translate: -50% 0;
-  animation: pad-life 4.2s both;
   pointer-events: none;
 }
-/* Nace como un círculo en el centro, se abre hacia los dos lados y se recoge igual. */
-@keyframes pad-life {
-  0% {
-    clip-path: inset(0 calc(100% - var(--tall)) 0 0 round 42px);
-    transform: translateX(calc(50% - var(--tall) / 2)) scale(0);
-    animation-timing-function: cubic-bezier(0.2, 1.5, 0.4, 1);
-  }
-  6%,
-  9% {
-    clip-path: inset(0 calc(100% - var(--tall)) 0 0 round 42px);
-    transform: translateX(calc(50% - var(--tall) / 2)) scale(1);
-    animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  17%,
-  87% {
-    clip-path: inset(0 0 0 0 round 42px);
-    transform: none;
-    animation-timing-function: cubic-bezier(0.6, 0, 0.7, 0.3);
-  }
-  93%,
-  95% {
-    clip-path: inset(0 calc(100% - var(--tall)) 0 0 round 42px);
-    transform: translateX(calc(50% - var(--tall) / 2)) scale(1);
-    animation-timing-function: ease-in;
-  }
-  100% {
-    clip-path: inset(0 calc(100% - var(--tall)) 0 0 round 42px);
-    transform: translateX(calc(50% - var(--tall) / 2)) scale(0);
-  }
+/* Cerrado es solo el círculo, siempre en el centro de la pantalla; abierto, el texto sale de detrás de él. */
+.pad-news:not(.open) {
+  clip-path: inset(0 calc(100% - var(--tall)) 0 0 round 42px);
+  transform: translateX(calc(50% - var(--tall) / 2));
 }
 .pad-news.open {
-  animation-name: pad-rest;
+  clip-path: inset(0 0 0 0 round 42px);
+  transition:
+    clip-path 0.46s cubic-bezier(0.2, 0.9, 0.2, 1),
+    transform 0.46s cubic-bezier(0.2, 0.9, 0.2, 1);
 }
-@keyframes pad-rest {
-  0%,
-  87% {
-    clip-path: inset(0 0 0 0 round 42px);
-    transform: none;
-    animation-timing-function: cubic-bezier(0.6, 0, 0.7, 0.3);
+.pad-news.fold {
+  transition:
+    clip-path 0.24s cubic-bezier(0.6, 0, 0.7, 0.3),
+    transform 0.24s cubic-bezier(0.6, 0, 0.7, 0.3);
+}
+.pad-news.born {
+  animation: pad-born 0.42s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+@keyframes pad-born {
+  from {
+    scale: 0;
   }
-  93%,
-  95% {
-    clip-path: inset(0 calc(100% - var(--tall)) 0 0 round 42px);
-    transform: translateX(calc(50% - var(--tall) / 2)) scale(1);
-    animation-timing-function: ease-in;
-  }
-  100% {
-    clip-path: inset(0 calc(100% - var(--tall)) 0 0 round 42px);
-    transform: translateX(calc(50% - var(--tall) / 2)) scale(0);
-  }
+}
+.pad-news.gone {
+  scale: 0;
+  transition: scale 0.2s ease-in;
+}
+.pad-text {
+  opacity: 0;
+  transform: translateX(-70%);
+  transition:
+    opacity 0.16s,
+    transform 0.24s ease-in;
+}
+.open .pad-text {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.3s 0.08s,
+    transform 0.5s cubic-bezier(0.2, 0.9, 0.2, 1);
 }
 .pad-ring {
   position: relative;
+  z-index: 1;
   flex: none;
   display: grid;
   place-items: center;
@@ -106,7 +97,7 @@
 }
 .pad-ring > svg:first-child .lit {
   stroke: #ff4059;
-  animation: pad-lit 0.5s 0.4s 2 steps(2, jump-none) backwards;
+  animation: pad-lit 0.3s 2 steps(2, jump-none);
 }
 @keyframes pad-lit {
   from {
@@ -131,7 +122,7 @@
   font-weight: 800;
   letter-spacing: -0.04em;
 }
-.pad-news.gone :is(b, .pad-ring > svg:last-child) {
+.pad-news.lost :is(b, .pad-ring > svg:last-child) {
   color: #a49dae;
 }
 .pad-news small {
@@ -222,8 +213,9 @@ aside article:has(.door) {
 }
 @media (prefers-reduced-motion: reduce) {
   .pad-news,
-  .pad-news.open,
+  .pad-news .pad-text,
   .pad-ring > svg:first-child path {
-    animation: none;
+    animation: none !important;
+    transition: none !important;
   }
 }

@@ -7,47 +7,65 @@ import { chime } from "./chime";
 import { useGamepad } from "./gamepad";
 import { doubtful, first, type News } from "./pads";
 
-// Un círculo con cuatro luces, una por jugador, que se abre para decir qué pasa y se vuelve a cerrar.
+// Un círculo con cuatro luces, una por jugador. Primero nace él; de detrás sale el texto, y al final
+// vuelve a entrar. Si llega otro aviso, el texto se recoge, cambia dentro y sale el nuevo: nunca hay dos.
 const arc = "M50 7A43 43 0 0 0 7 50";
-const stay = 4200;
+type Phase = "born" | "open" | "fold" | "gone";
 export function PadNews() {
-  const [news, set] = useState<News & { turn: number; open: boolean }>();
+  const [news, set] = useState<News>(),
+    [phase, go] = useState<Phase>("born");
   useEffect(() => {
-    let turn = 0,
-      until = 0;
+    let timer = 0,
+      now: Phase | "" = "",
+      next: News;
+    const to = (p: Phase, ms: number, then: () => void) => {
+      clearTimeout(timer);
+      go((now = p));
+      timer = window.setTimeout(then, ms);
+    };
+    const open = () => to("open", 3300, () => to("fold", 260, leave)),
+      leave = () =>
+        to("gone", 220, () => {
+          now = "";
+          set(undefined);
+        }),
+      swap = () => {
+        set(next);
+        // Un instante solo el círculo, para que se vea qué jugador es.
+        timer = window.setTimeout(open, 260);
+      };
     const heard = (e: Event) => {
-      const said = (e as CustomEvent<News>).detail,
-        now = performance.now();
-      // Si ya hay uno abierto, el nuevo ocupa su sitio sin volver a nacer.
-      set({ ...said, turn: ++turn, open: now < until });
-      until = now + stay * 0.84;
+      next = (e as CustomEvent<News>).detail;
       void chime(
-        said.gone ? "gone" : said.player === undefined ? "join" : "sit",
-        said.player,
+        next.gone ? "gone" : next.player === undefined ? "join" : "sit",
+        next.player,
       );
+      if (now === "open") to("fold", 260, swap);
+      else if (now === "fold") to("fold", 120, swap);
+      else {
+        set(next);
+        to("born", 620, open);
+      }
     };
     window.addEventListener("megu-pad", heard);
-    return () => window.removeEventListener("megu-pad", heard);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("megu-pad", heard);
+    };
   }, []);
-  useEffect(() => {
-    if (!news) return;
-    const t = setTimeout(() => set(undefined), stay);
-    return () => clearTimeout(t);
-  }, [news]);
   if (!news) return null;
   const pad = news.player === 0 && !news.gone ? first() : undefined;
   return (
     <p
       className={[
         "pad-news",
-        news.gone && "gone",
+        phase,
+        news.gone && "lost",
         news.player === undefined && !news.gone && "joining",
-        news.open && "open",
       ]
         .filter(Boolean)
         .join(" ")}
       role="status"
-      key={news.turn}
     >
       <span className="pad-ring">
         <svg viewBox="0 0 100 100" aria-hidden="true">

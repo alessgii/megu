@@ -63,8 +63,16 @@ export type News = {
   player?: number;
   gone?: boolean;
 };
-const tell = (detail: News) =>
+let soon = 0;
+const tell = (detail: News) => {
+  clearTimeout(soon);
   window.dispatchEvent(new CustomEvent("megu-pad", { detail }));
+};
+// Muchas veces el mando se enchufa y se usa a la vez: entonces basta con decir que está listo.
+const greet = () => {
+  clearTimeout(soon);
+  soon = window.setTimeout(tell, 700, waiting);
+};
 const all = () => [...(navigator.getGamepads?.() || [])].filter((p) => !!p);
 // También la cruceta y el palito: en Chromium, muchos mandos los entregan como ejes y no como botones.
 const moved = (p: Gamepad) => {
@@ -200,7 +208,7 @@ export function watchPads() {
         more = r.ok;
         const now = r.ok ? ((await r.json()).plugged as number) : 0;
         if (!all().length) {
-          if (now > wired) tell(waiting);
+          if (now > wired) greet();
           else if (now < wired)
             tell({ text: "Mando desconectado", gone: true });
         }
@@ -219,7 +227,7 @@ export function watchPads() {
       clearTimeout(timer);
       look();
       if (!wired && !seats.some((s) => s.here && s.index === e.gamepad.index))
-        tell(waiting);
+        greet();
     },
     gone = (e: GamepadEvent) => {
       wired = 0;
@@ -245,6 +253,7 @@ export function watchPads() {
     left = true;
     clearTimeout(timer);
     clearTimeout(asking);
+    clearTimeout(soon);
     window.removeEventListener("gamepadconnected", joined);
     window.removeEventListener("gamepaddisconnected", gone);
     window.removeEventListener("keydown", key, true);

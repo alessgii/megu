@@ -981,6 +981,31 @@ test("estante: consolas arriba y los clásicos en una sola parada", async (t) =>
   }
   assert.deepEqual(errors, []);
 });
+test("aviso del mando: nunca hay dos, y el texto cambia dentro del círculo", async (t) => {
+  const { p, base, errors } = await open(t, 4394);
+  await p.goto(base);
+  await p.locator("header").waitFor();
+  await sleep(300);
+  const say = (detail: object) =>
+      p.evaluate(
+        (detail) =>
+          window.dispatchEvent(new CustomEvent("megu-pad", { detail })),
+        detail,
+      ),
+    chip = p.locator(".pad-news");
+  await say({ text: "Mando conectado" });
+  await p.locator(".pad-news.born").waitFor();
+  await p.locator(".pad-news.open").waitFor();
+  await say({ text: "Mando listo", player: 0 });
+  // Se recoge con lo que decía y solo cerrado cambia.
+  assert.match((await chip.getAttribute("class"))!, /fold/);
+  assert.match(await chip.innerText(), /Mando conectado/);
+  await p.locator(".pad-news.open", { hasText: "Mando listo" }).waitFor();
+  assert.equal(await chip.count(), 1);
+  assert.equal(await p.locator(".pad-ring .lit").count(), 1);
+  await chip.waitFor({ state: "detached", timeout: 6000 });
+  assert.deepEqual(errors, []);
+});
 test("menú guía: guardar, cerrar y retomar una partida", async (t) => {
   const { p, base, errors } = await open(t, 4375);
   const menu = p.getByRole("dialog", { name: "Menú guía" }),
