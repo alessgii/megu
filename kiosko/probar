@@ -43,7 +43,7 @@ if [[ -d $source/roms/ps1 ]]; then
 fi
 if [[ ${1:-} == --ps1 ]]; then
   [[ -n ${2:-} && -d $trial/datos/roms/ps1/$2 ]] || { echo "Di cuál, tal como se llama su carpeta:"; ls "$trial/datos/roms/ps1"; exit 1; }
-  [[ -x ${MEGU_RETROARCH:-/usr/bin/retroarch} ]] || fail "Falta RetroArch: sudo dnf install retroarch libretro-pcsx-rearmed"
+  [[ -x ${MEGU_RETROARCH:-/usr/bin/retroarch} && -f ${MEGU_NUCLEOS:-/usr/lib64/libretro}/pcsx_rearmed_libretro.so ]] || fail "Falta RetroArch: sudo dnf install retroarch libretro-pcsx-rearmed"
 fi
 anime=$(<"$trial/anime-real")
 
@@ -71,11 +71,13 @@ if [[ ${1:-} == --app ]]; then
   export MEGU_APP_PRUEBA="$here/shell/app-prueba.py $trial/app.log" MEGU_APP_NOMBRE="Prueba"
 fi
 if [[ ${1:-} == --ps1 ]]; then
-  # Lo mismo que hará el estante: decir cuál, y nada más.
+  # Lo mismo que hará el estante: decir cuál, y nada más. Se insiste solo hasta que Shell esté listo.
   (for _ in {1..40}; do
     sleep 1
-    curl -fsS -m 25 -H "content-type: application/json" -d "$(python3 -c 'import json,sys; print(json.dumps({"id": "ps1/" + sys.argv[1]}))' "$2")" \
-      "http://127.0.0.1:$PORT/nativos/abrir" >/dev/null 2>&1 && break
+    said=$(curl -sS -m 25 -H "content-type: application/json" -d "$(python3 -c 'import json,sys; print(json.dumps({"id": "ps1/" + sys.argv[1]}))' "$2")" \
+      "http://127.0.0.1:$PORT/nativos/abrir" 2>/dev/null) || continue
+    [[ $said == *"no está en marcha"* ]] && continue
+    echo "PS1: $said" >> "$trial/ps1.log"; break
   done) &
 fi
 # Shell se reabre solo si se cae, como en el mini PC. Lo que dice queda en shell.log.

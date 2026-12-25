@@ -105,7 +105,8 @@ class RetroArch:
             ["setpriv", "--pdeathsig", "TERM", RETROARCH, "--config", config, "-L", core, disc],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log,
         )  # fmt: skip
-        self.since = time.monotonic()
+        # Lo jugado, sin contar las pausas.
+        self.before, self.since = 0.0, time.monotonic()
         threading.Thread(target=self.listen, daemon=True).start()
         threading.Thread(target=self.work, daemon=True).start()
 
@@ -204,11 +205,21 @@ class RetroArch:
         for _ in range(4):
             now = self.paused()
             if now is on:
+                self.count(not on)
                 return
             if now is not None:
                 self.send("PAUSE_TOGGLE")
             time.sleep(0.06)
         raise Failed("El juego sigue corriendo" if on else "El juego no contesta")
+
+    def count(self, on):
+        if on and not self.since:
+            self.since = time.monotonic()
+        elif not on and self.since:
+            self.before, self.since = self.played(), 0.0
+
+    def played(self):
+        return self.before + (time.monotonic() - self.since if self.since else 0)
 
     def keep(self):
         """RetroArch no dice si guardó: se mira el archivo hasta que está entero."""
@@ -273,7 +284,13 @@ class RetroArch:
         self.do(self.keep, done)
 
     def restart(self, done):
-        self.do(lambda: self.send("RESET"), done)
+        """Reiniciado en pausa, RetroArch avanza ocho cuadros y vuelve a pausarse: antes se pone en marcha."""
+
+        def again():
+            self.turn(False)
+            self.send("RESET")
+
+        self.do(again, done)
 
     def close(self):
         """Primero por las buenas, para que escriba la tarjeta de memoria."""

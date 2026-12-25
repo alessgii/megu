@@ -913,3 +913,11 @@ test("guía sobre un juego nativo: guarda, reinicia, sigue y cierra", async (t) 
   assert.deepEqual(await orders(), ["guardar", "cerrar"]);
   await p.waitForFunction(() => location.hash === "#/arcade/snake");
 });
+
+test("motor: pausa, guarda, reinicia y retoma con un RetroArch de mentira", () => {
+  const said = execFileSync("python3", ["tests/motor.py", temporary("motor")], {
+    encoding: "utf8",
+    timeout: 40000,
+  });
+  assert.match(said, /bien/);
+});

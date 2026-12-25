@@ -134,6 +134,9 @@ class Shell(Gtk.Application):
         self.game = None
         self.halted = False
         self.stuck = ""
+        # Se ha llamado a la guía y aún no se ha dibujado.
+        self.calling = 0
+        self.name = self.playing = ""
 
     # ---------- La ventana ----------
     def do_activate(self):
@@ -223,7 +226,9 @@ class Shell(Gtk.Application):
         kind = what["type"]
         self.alive = time.monotonic()
         if kind == "abierta":
-            self.open, self.closing = True, False
+            if self.calling:
+                GLib.source_remove(self.calling)
+            self.open, self.closing, self.calling = True, False, 0
             self.tell()
             self.show(True)
             self.settle()
@@ -334,8 +339,10 @@ class Shell(Gtk.Application):
             self.js(f"window.guia?.({json.dumps(self.name) if self.app else ''})")
         elif self.open:
             self.js("window.guia?.()")
-        else:
+        elif not self.calling and not self.closing:
+            # Una segunda pulsación mientras se abre o se cierra no cuenta: creería que la pausa es de quien juega.
             game = self.game
+            self.calling = GLib.timeout_add(3000, self.missed)
 
             def ready(was):
                 if game is not self.game:
@@ -348,7 +355,7 @@ class Shell(Gtk.Application):
                 ]
                 about = {
                     "titulo": self.name,
-                    "minutos": int((time.monotonic() - game.since) / 60),
+                    "minutos": int(game.played() / 60),
                     "acciones": offers,
                     "aviso": self.stuck,
                     "pausado": not self.halted and not self.stuck,
@@ -357,6 +364,15 @@ class Shell(Gtk.Application):
                 self.js(f"window.guia?.({json.dumps(self.name)}, {json.dumps(about)})")
 
             game.halt(ready)
+
+    def missed(self):
+        """La guía no ha llegado a abrirse: el juego no se queda detenido."""
+        self.calling = 0
+        if self.game and self.halted and not self.open:
+            say("la guía no se abrió: el juego sigue")
+            self.halted = False
+            self.game.resume(lambda why: why and say(why))
+        return False
 
     def engine(self, what):
         """Una acción de la guía. Solo las que se le han ofrecido, por su nombre."""
@@ -376,7 +392,7 @@ class Shell(Gtk.Application):
         elif name == "guardar":
             game.save(done)
         elif name == "reiniciar":
-            self.halted = True
+            self.halted = False
             game.restart(done)
         elif name == "cerrar":
             self.leaving = done
@@ -411,6 +427,7 @@ class Shell(Gtk.Application):
                 return
             self.opening = 0
             if not error:
+                self.playing = name
                 self.send({"type": "nativo", "id": name})
             self.send({"type": "hecho", "n": n, **({"error": error} if error else {})})
             if error:
@@ -421,7 +438,7 @@ class Shell(Gtk.Application):
     def over(self, code):
         """Se ha cerrado, bien o mal: no queda rastro de él."""
         say("el juego terminó:", code)
-        self.game, self.halted, self.offers = None, False, set()
+        self.game, self.halted, self.offers, self.playing = None, False, set(), ""
         self.send({"type": "nativo", "id": None})
         if getattr(self, "opening", 0):
             self.send({"type": "hecho", "n": self.opening, "error": "El juego se cerró al abrirse"})
@@ -455,6 +472,9 @@ class Shell(Gtk.Application):
             stream.read_line_async(0, None, heard)
 
         lines.read_line_async(0, None, heard)
+        # Un servidor recién abierto no sabe que hay un juego delante.
+        if self.playing:
+            self.send({"type": "nativo", "id": self.playing})
         return True
 
     def send(self, what):

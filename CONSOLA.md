@@ -136,12 +136,14 @@ Sin probar: la captura con un control real, dos controles a la vez, `megu-shell`
 - El navegador manda solo el nombre del juego a `/nativos/abrir`. `nativos.ts` busca el disco, se lo pide a Shell por el socket y Shell comprueba otra vez que está dentro de los datos.
 - `kiosko/shell/motores.py` abre RetroArch con su propia configuración, sin menús, teclas ni red, y le habla por la entrada estándar. Los botones se calculan de cada control.
 - La orden de pausa solo alterna: se pregunta el estado antes y se comprueba después. Guardar no confirma: se vigila el archivo y, si falla, vuelve el anterior.
+- Reiniciado en pausa, RetroArch avanza ocho cuadros y vuelve a pausarse solo: se quita la pausa antes de reiniciar.
+- Mientras la guía se abre o se cierra, otra pulsación no cuenta. Si en 3 segundos no llega a abrirse, el juego sigue.
 - La partida guardada se retoma al abrir. Todo queda en `data/roms/partidas/ps1/<juego>/`, tarjeta de memoria incluida.
 - Preguntarle el estado a RetroArch 1.22.0 lo cierra si no conoce la ficha del núcleo, y Fedora no la trae. Shell la escribe antes de abrir.
 - Si RetroArch se cae, la guía vuelve a hablar de Megu. Si se cae Shell, el juego se cierra: se pierde lo que no se haya guardado.
 - Aún falta el motor web detrás del mismo contrato, y capturar.
 
-Probado en la laptop, en una pantalla oculta: los cuatro juegos arrancan sin BIOS; pausar, seguir, guardar en pausa, reiniciar, cerrar y retomar con Crash; pasar de PS1 a KOF 2003; matar RetroArch y Shell. Unos 230 MB de memoria. RetroArch no abrió ningún puerto. Los botones calculados coinciden con los perfiles oficiales del control de Xbox 360 y del GameSir G7 Pro.
+Probado en la laptop, en una pantalla oculta: los cuatro juegos arrancan sin BIOS; pausar, seguir, guardar en pausa, reiniciar, cerrar y retomar con Crash; pasar de PS1 a KOF 2003; matar RetroArch y Shell; reiniciar el servidor con el juego abierto; apagar guardando antes; pulsar la guía dos veces seguidas. Unos 230 MB de memoria. RetroArch no abrió ningún puerto. Los botones calculados coinciden con los perfiles oficiales del control de Xbox 360 y del GameSir G7 Pro.
 
 Sin probar: jugar con un control real y que no le lleguen los botones con la guía abierta; el sonido; dos jugadores; un control conectado después de abrir el juego; cambiar de disco; memoria, temperatura y fluidez en el N5105.
 
