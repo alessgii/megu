@@ -2,7 +2,7 @@
 
 Mini PC con Fedora mínimo, Intel N5105 y TV por HDMI. Sustituye cualquier plan anterior con Cage, Gamescope o RHEL.
 
-Estado: **fases 1 y 2 escritas. Faltan la máquina virtual y el mini PC; la fase 2, además, con el control real.**
+Estado: **fases 1 y 2 escritas; de la 3, RetroArch con PS1, sin sitio aún en el estante. Falta probarlo todo en la máquina virtual y el mini PC, y PS1 con un control real.**
 
 ## Piezas
 
@@ -117,7 +117,7 @@ Sin probar:
 - El control se captura y se suelta solo cuando no hay nada pulsado. Primero se suelta y después sigue el juego.
 - Si no hay guía ni aviso, la ventana está oculta. Un aviso no recibe toques ni teclas.
 - La guía dice qué hay en pantalla: título e imagen. Cada página abierta es una sesión y cuenta lo suyo; el servidor lo guarda aparte y lo borra al cerrarse. Shell solo ve la página que abre el kiosko, con `?pantalla=consola`; las demás usan su propia guía.
-- Si esa página se cierra o no contesta, la guía lo dice y no enseña lo último que hubo. Una página no puede declarar un juego nativo: eso lo hará Shell.
+- Si esa página se cierra o no contesta, la guía lo dice y no enseña lo último que hubo. Una página no puede declarar un juego nativo: eso lo hace Shell.
 - Si Shell se cae, o la guía deja de responder 5 segundos, sale: el control queda libre, la partida sigue y el servicio lo abre otra vez. Entretanto, la página usa su propia guía.
 - Sobre el anime, la guía ofrece seguir o entrar al arcade. Sin Shell, como en la laptop, la pregunta es la de antes.
 
@@ -129,6 +129,23 @@ Probado en la laptop, en una pantalla oculta y con un control simulado que imita
 - Unos 200 MB de memoria en la laptop, que no cuenta para decidir.
 
 Sin probar: la captura con un control real, dos controles a la vez, `megu-shell` como servicio, y memoria y fluidez en el N5105.
+
+## Fase 3: RetroArch con PS1, probado y pendiente
+
+- Cada carpeta de `data/roms/ps1` es un juego. Se abre el `.cue` que tenga todas sus pistas (también `.chd`, `.pbp` y `.m3u`), y la portada es la imagen más cuadrada. No se cambia ni se mueve nada de ahí.
+- El navegador manda solo el nombre del juego a `/nativos/abrir`. `nativos.ts` busca el disco, se lo pide a Shell por el socket y Shell comprueba otra vez que está dentro de los datos.
+- `kiosko/shell/motores.py` abre RetroArch con su propia configuración, sin menús, teclas ni red, y le habla por la entrada estándar. Los botones se calculan de cada control.
+- La orden de pausa solo alterna: se pregunta el estado antes y se comprueba después. Guardar no confirma: se vigila el archivo y, si falla, vuelve el anterior.
+- La partida guardada se retoma al abrir. Todo queda en `data/roms/partidas/ps1/<juego>/`, tarjeta de memoria incluida.
+- Preguntarle el estado a RetroArch 1.22.0 lo cierra si no conoce la ficha del núcleo, y Fedora no la trae. Shell la escribe antes de abrir.
+- Si RetroArch se cae, la guía vuelve a hablar de Megu. Si se cae Shell, el juego se cierra: se pierde lo que no se haya guardado.
+- Aún falta el motor web detrás del mismo contrato, y capturar.
+
+Probado en la laptop, en una pantalla oculta: los cuatro juegos arrancan sin BIOS; pausar, seguir, guardar en pausa, reiniciar, cerrar y retomar con Crash; pasar de PS1 a KOF 2003; matar RetroArch y Shell. Unos 230 MB de memoria. RetroArch no abrió ningún puerto. Los botones calculados coinciden con los perfiles oficiales del control de Xbox 360 y del GameSir G7 Pro.
+
+Sin probar: jugar con un control real y que no le lleguen los botones con la guía abierta; el sonido; dos jugadores; un control conectado después de abrir el juego; cambiar de disco; memoria, temperatura y fluidez en el N5105.
+
+Para probarlo: `kiosko/probar --ps1 "Crash Bandicoot (Europe)"`, con `retroarch` y `libretro-pcsx-rearmed` instalados.
 
 ## Fases
 

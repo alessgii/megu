@@ -30,6 +30,7 @@ dnf -y install \
   libva-intel-media-driver libva-utils mesa-dri-drivers mesa-vulkan-drivers \
   python3 python3-gobject python3-cairo python3-evdev \
   gtk4 gtk4-layer-shell webkitgtk6.0 \
+  retroarch libretro-pcsx-rearmed \
   kernel kernel-modules-extra bluez polkit dbus-tools \
   plymouth plymouth-scripts plymouth-plugin-script grubby \
   google-noto-color-emoji-fonts google-noto-sans-cjk-vf-fonts dejavu-sans-fonts \

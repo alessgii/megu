@@ -84,7 +84,11 @@ function sit(p: Gamepad) {
   seats[i] = free;
   tell({ text: "Mando listo", player: i });
 }
+// Con un juego nativo delante, los botones son suyos.
+let resting = false;
+export const rest = (on: boolean) => void (resting = on);
 export function pads(): Player[] {
+  if (resting) return [];
   const list = all();
   for (const p of list)
     if (!seats.some((s) => s.here && s.index === p.index) && moved(p)) sit(p);

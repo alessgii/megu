@@ -114,15 +114,42 @@ const request = (
     );
   });
 
+// Lo que Shell sabe del juego nativo que tiene abierto.
+type Native = {
+  titulo: string;
+  minutos: number;
+  acciones: { id: string; texto: string }[];
+  aviso: string;
+  // Lo dejó en pausa quien juega.
+  pausado: boolean;
+};
+// Al juego nativo le habla Shell, no la página.
+const engine = (id: string) =>
+  new Promise<void>((done, fail) => {
+    const n = ++turn,
+      late = setTimeout(() => end("El juego no contesta"), 12000),
+      end = (error?: string) => {
+        clearTimeout(late);
+        waiting.delete(n);
+        if (error) fail(new Error(error));
+        else done();
+      };
+    waiting.set(n, end);
+    shell({ type: "motor", id, n });
+  });
+(window as any).hecho = (n: number, error: string) =>
+  waiting.get(n)?.(error || undefined);
+
 function Menu({
   photo,
   app,
+  native,
   lost,
   here,
   padded,
   close,
 }: Open & {
-  here?: Here;
+  here?: Partial<Here>;
   close: (w?: Wish) => void;
 }) {
   const left = useRef(close);
@@ -133,7 +160,11 @@ function Menu({
     resume: () => {},
     restart: () => left.current({ type: "reiniciar" }),
     save: () =>
-      photo.shown && !app ? request({ type: "guardar" }) : Promise.resolve(),
+      native
+        ? engine("guardar")
+        : photo.shown && !app
+          ? request({ type: "guardar" })
+          : Promise.resolve(),
     drop: () => request({ type: "olvidar" }),
   });
   useEffect(() => {
@@ -165,11 +196,27 @@ function Menu({
         // Lo que no se sabe no se inventa.
         title: app || lost || here?.titulo || "Megu",
         ...(app
-          ? {
-              note: "",
-              other: true,
-              quit: () => shell({ type: "cerrar-app" }),
-            }
+          ? native
+            ? {
+                note:
+                  native.aviso ||
+                  (!native.pausado
+                    ? "Llevas " + spent(native.minutos)
+                    : "En pausa" +
+                      (native.minutos ? " · " + spent(native.minutos) : "")),
+                halted: native.pausado,
+                image: here?.imagen,
+                resume: "Seguir jugando",
+                other: true,
+                actions: native.acciones,
+                act: engine,
+                quit: () => void engine("cerrar"),
+              }
+            : {
+                note: "",
+                other: true,
+                quit: () => shell({ type: "cerrar-app" }),
+              }
           : lost
             ? { note: "", other: true }
             : {
@@ -199,9 +246,16 @@ function Menu({
   );
 }
 
+const spent = (n: number) =>
+  n < 1
+    ? "menos de un minuto"
+    : n < 60
+      ? n + " min"
+      : Math.floor(n / 60) + " h " + (n % 60) + " min";
 type Open = {
   photo: Photo;
   app?: string;
+  native?: Native;
   // Por qué no se sabe qué hay debajo.
   lost?: string;
   padded: boolean;
@@ -228,7 +282,8 @@ function Over() {
     now = useRef<Open>(undefined),
     asked = useRef(0),
     rung = useRef(0),
-    over = useRef<string>(undefined);
+    over = useRef<string>(undefined),
+    game = useRef<Native>(undefined);
   now.current = open;
   const show = (o: Omit<Open, "turn" | "padded">) => {
     clearTimeout(asked.current);
@@ -264,17 +319,25 @@ function Over() {
   }, [open?.turn]);
   useEffect(() => {
     // La llama Shell al pulsar la guía. «app» es el programa nativo que haya delante.
-    (window as any).guia = (app?: string) => {
+    (window as any).adios = () => {
+      // El juego nativo ya no está: la guía no sigue hablando de él.
+      game.current = undefined;
+      // Quien lo cerró desde la guía puede querer ir a otro sitio: va antes.
+      const o = now.current;
+      if (o?.native) setTimeout(() => now.current === o && shut());
+    };
+    (window as any).guia = (app?: string, native?: Native) => {
       if (now.current) return window.dispatchEvent(new Event("megu-guide"));
       // Aún se está devolviendo el mando de la vez anterior.
       if ((window as any).suelto) return;
       rung.current = performance.now();
       clearTimeout(asked.current);
       over.current = app;
+      game.current = native;
       // Si la página no contesta, la guía sale igual: sirve para el sonido y para salir.
       asked.current = window.setTimeout(
         () => {
-          show({ photo: blank, app, ...(!app && { lost: mute }) });
+          show({ photo: blank, app, native, ...(!app && { lost: mute }) });
           if (!app) void post({ type: "callada" }).catch(() => {});
         },
         app ? 400 : 900,
@@ -298,9 +361,15 @@ function Over() {
       else if (what.type === "ocupada") clearTimeout(asked.current);
       else if (what.type === "copia") {
         // Los ajustes son los de siempre, aunque lo de debajo no sea Megu.
-        const { ["arcade-recent"]: _, ...store } = what.store;
+        // De un programa ajeno no se salta a un juego; de un juego nativo, sí.
+        const { ["arcade-recent"]: played, ...store } = what.store;
+        if (game.current && played) store["arcade-recent"] = played;
         if (over.current)
-          show({ photo: { ...blank, store }, app: over.current });
+          show({
+            photo: { ...blank, store },
+            app: over.current,
+            native: game.current,
+          });
       } else if (what.type === "fuera") {
         // La página se fue a otra cosa por su cuenta.
         if (now.current && !now.current.app) shut();
@@ -341,13 +410,14 @@ function Over() {
   }, [next]);
   const shut = (w?: Wish) => {
     if (!now.current) return;
-    const { app } = now.current;
+    const { app, native } = now.current;
     now.current = undefined;
     set(undefined);
     // Primero se suelta el mando y después sigue el juego: así no le llega el botón que cerró.
     (window as any).suelto = () => {
       (window as any).suelto = undefined;
-      if (w && !app) wish(w);
+      // Desde un juego nativo solo se va a otro sitio cuando ya se ha cerrado.
+      if (w && (!app || (native && w.type === "ir"))) wish(w);
     };
     if (!(window as any).webkit) return (window as any).suelto();
     // Al esconderse, la ventana guarda su último dibujo y lo enseña al volver.

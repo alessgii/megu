@@ -675,3 +675,241 @@ test("acciones: pausa, siguiente y recientes, solo las que ofrece la pantalla", 
   await film("20:1:2", true);
   assert.deepEqual(errors, []);
 });
+
+test("nativos: el navegador dice cuál y nada más; lo de delante lo cuenta Shell", async (t) => {
+  const { path_, clients, fake } = await impostor();
+  t.after(() => {
+    for (const c of clients) c.destroy();
+    fake.close();
+  });
+  const { base, tmp } = await megu(t, 4353, "prueba", { MEGU_SHELL: path_ }),
+    dir = tmp + "/roms/ps1/Juego (Europe)",
+    png = Buffer.alloc(64);
+  png.writeUInt32BE(0x89504e47, 0);
+  png.writeUInt32BE(0x0d0a1a0a, 4);
+  png.write("IHDR", 12);
+  png.write("IEND", 56);
+  png.writeUInt32BE(300, 16);
+  png.writeUInt32BE(300, 20);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(dir + "/a.bin", "x");
+  writeFileSync(dir + "/a.png", png);
+  // Este nombra una pista que no está; el otro, una de fuera.
+  writeFileSync(dir + "/Juego (Europe).cue", 'FILE "no.bin" BINARY\n');
+  writeFileSync(dir + "/b.cue", 'FILE "../../../megu.sqlite" BINARY\n');
+  writeFileSync(dir + "/bueno.cue", 'FILE "a.bin" BINARY\n');
+  mkdirSync(tmp + "/roms/ps1/Vacía");
+  const list = await (await fetch(base + "nativos")).json();
+  assert.deepEqual(list, [
+    {
+      id: "ps1/Juego (Europe)",
+      titulo: "Juego",
+      imagen: "/caratulas/ps1/Juego%20(Europe)",
+    },
+  ]);
+  const face = await fetch(new URL(list[0].imagen, base));
+  assert.equal(face.headers.get("content-type"), "image/png");
+  const open = (body: object) =>
+    fetch(base + "nativos/abrir", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  for (const id of ["ps1/../../megu.sqlite", "ps1/Vacía", "snes/Juego", "/etc"])
+    assert.equal((await open({ id })).status, 404, id);
+  assert.equal((await open({ disco: "/etc/passwd" })).status, 400);
+  // Shell recibe el disco que ha buscado el servidor.
+  const c = [...clients][0],
+    orders: any[] = [];
+  let refuse = "";
+  c.setEncoding("utf8");
+  c.on("data", (d: string) => {
+    for (const line of d.trim().split("\n")) {
+      const o = JSON.parse(line);
+      orders.push(o);
+      if (!refuse) c.write(JSON.stringify({ type: "nativo", id: o.id }) + "\n");
+      c.write(
+        JSON.stringify({ type: "hecho", n: o.n, error: refuse || undefined }) +
+          "\n",
+      );
+    }
+  });
+  const stop = new AbortController(),
+    heard: any[] = [],
+    line = await fetch(base + "shell/encima", { signal: stop.signal });
+  void (async () => {
+    let text = "";
+    for await (const part of line.body as any) {
+      text += Buffer.from(part);
+      for (const m of text.matchAll(/^data: (.*)\n\n/gm))
+        heard.push(JSON.parse(m[1]));
+      text = text.slice(text.lastIndexOf("\n\n") + 2);
+    }
+  })().catch(() => {});
+  const front = async (want: string | undefined) => {
+    for (let i = 0; i < 60; i++) {
+      const last = heard.filter((h) => h.type === "contexto").at(-1);
+      if (last && last.context?.titulo === want) return last.context;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    assert.fail("delante no está " + want);
+  };
+  assert.equal(
+    (await open({ id: list[0].id, disco: "/etc/passwd" })).status,
+    200,
+  );
+  assert.equal(orders[0].disco, "roms/ps1/Juego (Europe)/bueno.cue");
+  assert.equal((await front("Juego")).app, "nativo");
+  // Lo que no se entiende no rompe nada.
+  c.write("basura\n" + JSON.stringify({ type: "nativo", id: 3 }) + "\n");
+  c.write(JSON.stringify({ type: "nativo", id: null }) + "\n");
+  await front(undefined);
+  refuse = "Falta RetroArch";
+  const no = await open({ id: list[0].id });
+  assert.equal(no.status, 409);
+  assert.equal((await no.json()).error, refuse);
+  // Si Shell se va, su juego también.
+  c.write(JSON.stringify({ type: "nativo", id: list[0].id }) + "\n");
+  await front("Juego");
+  c.destroy();
+  await front(undefined);
+  stop.abort();
+});
+
+test("guía sobre un juego nativo: guarda, reinicia, sigue y cierra", async (t) => {
+  const { path_, clients, fake } = await impostor();
+  t.after(() => {
+    for (const c of clients) c.destroy();
+    fake.close();
+  });
+  const { base } = await megu(t, 4354, "prueba", { MEGU_SHELL: path_ }),
+    b = await launch();
+  t.after(() => b.close());
+  const over = await b.newPage({ viewport: { width: 1366, height: 768 } });
+  over.setDefaultTimeout(8000);
+  // Un Shell de mentira también dentro de la página.
+  await over.addInitScript(() => {
+    const w = window as any;
+    w.orders = [];
+    w.webkit = {
+      messageHandlers: {
+        megu: {
+          postMessage(m: any) {
+            const what = typeof m === "string" ? JSON.parse(m) : m;
+            if (what.type === "motor") {
+              w.orders.push(what.id);
+              setTimeout(() => {
+                w.hecho(what.n, w.refuse || "");
+                if (what.id === "cerrar") w.adios();
+              }, 30);
+            }
+            if (what.type === "cerrada") setTimeout(() => w.suelto?.(), 10);
+          },
+        },
+      },
+    };
+  });
+  await over.goto(base + "encima.html");
+  await over.waitForFunction(() => !!(window as any).guia);
+  const guide = over.getByRole("dialog", { name: "Menú guía" }),
+    row = (name: string) => guide.getByRole("button", { name, exact: true }),
+    orders = () => over.evaluate(() => (window as any).orders.splice(0)),
+    ring = async (pausado = false, aviso = "") => {
+      await over.waitForFunction(() => !(window as any).suelto);
+      await over.evaluate(
+        ([pausado, aviso]) =>
+          (window as any).guia("Crash Bandicoot", {
+            titulo: "Crash Bandicoot",
+            minutos: 65,
+            pausado,
+            aviso,
+            acciones: [
+              ...(pausado || aviso
+                ? []
+                : [{ id: "pausa", texto: "Dejar en pausa" }]),
+              { id: "guardar", texto: "Guardar" },
+              { id: "reiniciar", texto: "Reiniciar" },
+            ],
+          }),
+        [pausado, aviso] as const,
+      );
+      await guide.waitFor();
+    },
+    gone = () => guide.waitFor({ state: "detached" });
+  await ring();
+  await guide.getByRole("heading", { name: "Crash Bandicoot" }).waitFor();
+  await guide.getByText("Llevas 1 h 5 min").waitFor();
+  // Guardar no cierra, y si falla lo dice.
+  await row("Guardar").click();
+  await guide.getByText("Guardado", { exact: true }).waitFor();
+  await over.evaluate(() => ((window as any).refuse = "No se pudo guardar."));
+  await row("Guardar").click();
+  await guide.getByText("No se pudo guardar.").waitFor();
+  // Ni se cierra si no se ha podido guardar.
+  await row("Volver a Megu").click();
+  await row("Guardar y cerrar").click();
+  await guide.getByText("No se pudo guardar.").waitFor();
+  assert.deepEqual(await orders(), ["guardar", "guardar", "guardar"]);
+  await over.evaluate(() => ((window as any).refuse = ""));
+  await row("Cancelar").click();
+  // Seguir solo cierra; el juego lo reanuda Shell.
+  await row("Seguir jugando").click();
+  await gone();
+  assert.deepEqual(await orders(), []);
+  // Si lo dejó en pausa quien juega, seguir lo pone en marcha.
+  await ring(true);
+  await guide.getByText("En pausa · 1 h 5 min").waitFor();
+  assert.equal(await row("Dejar en pausa").count(), 0);
+  await row("Seguir jugando").click();
+  await gone();
+  assert.deepEqual(await orders(), ["reanudar"]);
+  await ring(false, "El juego sigue corriendo");
+  await guide.getByText("El juego sigue corriendo").waitFor();
+  // Reiniciar pregunta y empieza por cancelar.
+  await row("Reiniciar").click();
+  await guide
+    .getByRole("heading", { name: "¿Reiniciar Crash Bandicoot?" })
+    .waitFor();
+  assert.equal(
+    await guide.locator(".mg-rows [aria-current]").innerText(),
+    "Cancelar",
+  );
+  await row("Reiniciar").click();
+  await gone();
+  assert.deepEqual(await orders(), ["reiniciar"]);
+  // Apagar guarda antes.
+  await ring();
+  await row("Salir").click();
+  await row("Apagar equipo").click();
+  await guide.getByText("Antes se guarda la partida.").waitFor();
+  await row("Apagar").click();
+  await guide.getByText("Modo de prueba: aquí se apagaría").waitFor();
+  assert.deepEqual(await orders(), ["guardar"]);
+  await row("Cancelar").click();
+  await row("Ahora").click();
+  await row("Volver a Megu").click();
+  await row("Guardar y cerrar").click();
+  await gone();
+  assert.deepEqual(await orders(), ["guardar", "cerrar"]);
+  // Un reciente del arcade: guarda, cierra y lo abre en la página de debajo.
+  const p = await b.newPage({ viewport: { width: 1366, height: 768 } });
+  p.setDefaultTimeout(8000);
+  await p.addInitScript(() => {
+    localStorage.setItem("arcade-boot", "none");
+    localStorage.setItem(
+      "arcade-recent",
+      JSON.stringify([{ id: "snake", at: Date.now() }]),
+    );
+  });
+  await p.goto(base + "?pantalla=consola");
+  await p.locator("header").waitFor();
+  await ring();
+  await row("Recientes").click();
+  await guide
+    .locator(".mg-rows")
+    .getByRole("button", { name: /Snake/ })
+    .click();
+  await gone();
+  assert.deepEqual(await orders(), ["guardar", "cerrar"]);
+  await p.waitForFunction(() => location.hash === "#/arcade/snake");
+});

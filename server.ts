@@ -722,7 +722,7 @@ volume(app);
 browserData(app, data);
 energy(app);
 gamepads(app);
-shell(app);
+shell(app, data);
 app.setErrorHandler((e: any, req, res) => {
   if (e instanceof z.ZodError)
     return res.code(400).send({ error: "Formato o valores inválidos" });

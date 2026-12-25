@@ -26,9 +26,14 @@ gi.require_version("Gtk4LayerShell", "1.0")
 gi.require_version("WebKit", "6.0")
 from gi.repository import Gdk, Gio, GLib, Gtk, Gtk4LayerShell as Layer, WebKit
 
+import motores
+
 BASE = f"http://127.0.0.1:{os.environ.get('PORT', '4317')}"
 SOCKET = os.environ.get("MEGU_SHELL") or os.path.join(
     os.environ["XDG_RUNTIME_DIR"], "megu", "shell.sock"
+)
+DATA = os.path.realpath(
+    os.environ.get("MEGU_DATA") or os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../data")
 )
 # De los códigos de Linux al orden estándar de los navegadores.
 ORDER = {
@@ -107,6 +112,12 @@ class Pad:
             say("no se pudo", "coger" if on else "soltar", self.dev.name, error)
 
 
+def pad_index(pad, pads):
+    """El puesto que le toca en RetroArch: udev los da por orden de su ruta en /sys."""
+    where = lambda p: os.path.realpath("/sys/class/input/" + os.path.basename(p.path))  # noqa: E731
+    return sorted(map(where, pads)).index(where(pad))
+
+
 class Shell(Gtk.Application):
     def __init__(self):
         super().__init__(application_id="local.megu.shell", flags=Gio.ApplicationFlags.NON_UNIQUE)
@@ -119,6 +130,10 @@ class Shell(Gtk.Application):
         self.alive = 0.0
         self.app = None
         self.clients = []
+        # El juego nativo abierto, y si lo ha detenido la guía o quien juega.
+        self.game = None
+        self.halted = False
+        self.stuck = ""
 
     # ---------- La ventana ----------
     def do_activate(self):
@@ -219,6 +234,8 @@ class Shell(Gtk.Application):
             self.settle()
         elif kind == "aviso" and not self.open:
             self.show(False)
+        elif kind == "motor" and self.game:
+            self.engine(what)
         elif kind == "cerrar-app" and self.app:
             self.app.send_signal(signal.SIGTERM)
             self.js("window.guia()")
@@ -268,7 +285,7 @@ class Shell(Gtk.Application):
             return False
         ring = any(GUIDE in p.held or {SELECT, START} <= p.held for p in self.pads.values())
         if ring and not self.ringing:
-            self.js(f"window.guia?.({json.dumps(self.name) if self.app else ''})")
+            self.ring()
         self.ringing = ring
         self.settle()
         if self.open and not self.sending:
@@ -293,6 +310,10 @@ class Shell(Gtk.Application):
                 pad.take(self.open)
         if self.closing and not any(p.mine for p in self.pads.values()):
             self.closing = False
+            # Sigue solo lo que detuvo la guía, y cuando el mando ya es del juego.
+            if self.game and self.halted:
+                self.halted = False
+                self.game.resume(lambda why: why and say(why))
             self.js("window.suelto?.()")
 
     # ---------- Programas nativos ----------
@@ -307,7 +328,142 @@ class Shell(Gtk.Application):
         self.app = None
         say("la aplicación terminó")
 
+    # ---------- Juegos nativos ----------
+    def ring(self):
+        if not self.game:
+            self.js(f"window.guia?.({json.dumps(self.name) if self.app else ''})")
+        elif self.open:
+            self.js("window.guia?.()")
+        else:
+            game = self.game
+
+            def ready(was):
+                if game is not self.game:
+                    return
+                self.halted, self.stuck = was == "seguía", was if was not in ("seguía", "") else ""
+                offers = [
+                    *([{"id": "pausa", "texto": "Dejar en pausa"}] if self.halted else []),
+                    {"id": "guardar", "texto": "Guardar"},
+                    {"id": "reiniciar", "texto": "Reiniciar"},
+                ]
+                about = {
+                    "titulo": self.name,
+                    "minutos": int((time.monotonic() - game.since) / 60),
+                    "acciones": offers,
+                    "aviso": self.stuck,
+                    "pausado": not self.halted and not self.stuck,
+                }
+                self.offers = {o["id"] for o in offers} | {"cerrar", "reanudar"}
+                self.js(f"window.guia?.({json.dumps(self.name)}, {json.dumps(about)})")
+
+            game.halt(ready)
+
+    def engine(self, what):
+        """Una acción de la guía. Solo las que se le han ofrecido, por su nombre."""
+        game, n, name = self.game, int(what["n"]), what["id"]
+
+        def done(error=""):
+            self.js(f"window.hecho?.({n}, {json.dumps(error)})")
+
+        if name not in getattr(self, "offers", ()):
+            done("Eso ya no está disponible")
+        elif name == "pausa":
+            self.halted = False
+            done()
+        elif name == "reanudar":
+            self.halted = True
+            done()
+        elif name == "guardar":
+            game.save(done)
+        elif name == "reiniciar":
+            self.halted = True
+            game.restart(done)
+        elif name == "cerrar":
+            self.leaving = done
+            game.close()
+
+    def start(self, what):
+        """Lo pide el servidor. Se comprueba otra vez que el disco es de Megu."""
+        n, name = int(what["n"]), what["id"]
+        if self.game or self.app:
+            return self.send({"type": "hecho", "n": n, "error": "Ya hay un juego abierto"})
+        system, folder = name.split("/", 1)
+        home = os.path.join(DATA, "roms", system)
+        disc = os.path.realpath(os.path.join(DATA, what["disco"]))
+        if system not in motores.SYSTEMS or os.path.commonpath([os.path.realpath(home), disc]) != os.path.realpath(home):
+            return self.send({"type": "hecho", "n": n, "error": "Ese juego no es de Megu"})
+        pads = {}
+        for i, pad in enumerate(list(self.pads.values())[:2]):
+            pads |= motores.binds(pad, i + 1) | {f"input_player{i + 1}_joypad_index": pad_index(pad, self.pads.values())}
+        try:
+            game = motores.RetroArch(
+                system, disc, os.path.join(DATA, "roms", "partidas", system, folder),
+                os.path.join(os.path.dirname(SOCKET), "motor"), pads, what.get("nueva"), self.over,
+            )  # fmt: skip
+        except (motores.Failed, OSError) as why:
+            say("no se abrió:", why)
+            return self.send({"type": "hecho", "n": n, "error": str(why) if isinstance(why, motores.Failed) else "No se pudo abrir el juego"})
+        self.game, self.name, self.halted = game, what["titulo"], False
+        self.opening = n
+
+        def ready(error):
+            if self.opening != n:
+                return
+            self.opening = 0
+            if not error:
+                self.send({"type": "nativo", "id": name})
+            self.send({"type": "hecho", "n": n, **({"error": error} if error else {})})
+            if error:
+                game.close()
+
+        game.wake(ready)
+
+    def over(self, code):
+        """Se ha cerrado, bien o mal: no queda rastro de él."""
+        say("el juego terminó:", code)
+        self.game, self.halted, self.offers = None, False, set()
+        self.send({"type": "nativo", "id": None})
+        if getattr(self, "opening", 0):
+            self.send({"type": "hecho", "n": self.opening, "error": "El juego se cerró al abrirse"})
+            self.opening = 0
+        if leaving := getattr(self, "leaving", None):
+            self.leaving = None
+            leaving()
+        self.js("window.adios?.()")
+        return False
+
     # ---------- El servidor de Megu ----------
+    def join(self, _service, connection, _source):
+        """El servidor manda una orden por línea; las respuestas vuelven por el mismo sitio."""
+        self.clients.append(connection)
+        lines = Gio.DataInputStream.new(connection.get_input_stream())
+
+        def heard(stream, result):
+            try:
+                line, _ = stream.read_line_finish_utf8(result)
+            except GLib.Error:
+                line = None
+            if line is None:
+                self.clients.remove(connection)
+                return
+            try:
+                what = json.loads(line)
+                if what["type"] == "abrir":
+                    self.start(what)
+            except (ValueError, KeyError, TypeError) as why:
+                say("orden no válida:", repr(why))
+            stream.read_line_async(0, None, heard)
+
+        lines.read_line_async(0, None, heard)
+        return True
+
+    def send(self, what):
+        for c in self.clients:
+            try:
+                c.get_output_stream().write_all((json.dumps(what) + "\n").encode(), None)
+            except GLib.Error as why:
+                say("el servidor no escucha:", why.message)
+
     def listen(self):
         """Un socket solo para este usuario. Mientras siga abierto, el servidor sabe que hay Shell."""
         os.makedirs(os.path.dirname(SOCKET), mode=0o700, exist_ok=True)
@@ -319,7 +475,7 @@ class Shell(Gtk.Application):
             Gio.UnixSocketAddress.new(SOCKET), Gio.SocketType.STREAM, Gio.SocketProtocol.DEFAULT, None
         )
         os.umask(old)
-        self.service.connect("incoming", lambda _s, c, _o: self.clients.append(c) or True)
+        self.service.connect("incoming", self.join)
         self.service.start()
 
 

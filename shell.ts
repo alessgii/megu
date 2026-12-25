@@ -3,7 +3,10 @@
 import net from "node:net";
 import type { ServerResponse } from "node:http";
 import type { FastifyInstance } from "fastify";
+import fs from "node:fs";
 import { z } from "zod";
+import { shape } from "./boxart.ts";
+import { natives, type Native } from "./nativos.ts";
 
 const socket = process.env.MEGU_SHELL;
 const who = z.enum(["pagina", "encima"]);
@@ -44,6 +47,8 @@ const context = z.object({
     .optional(),
 });
 export type Context = z.infer<typeof context>;
+// Un juego nativo delante. Solo lo pone Shell, por su socket: una página no puede.
+export type Playing = { app: "nativo"; titulo: string; imagen?: string };
 
 // Una sesión por página abierta. La guía de Shell es de la pantalla en la que corre: solo ve esa.
 type Session = { ear: ServerResponse; tv: boolean; context?: Context };
@@ -63,29 +68,90 @@ const send = (to: Who, what: object) => {
   }
   return over.size > 0;
 };
+// Con un juego nativo delante manda el suyo; al cerrarse vuelve el de la página.
+let native: Playing | undefined;
 const seen = () => ({
   type: "contexto",
   open: !!front(),
-  context: front()?.context ?? null,
+  context: native ?? front()?.context ?? null,
 });
 // Un aviso corto encima de lo que haya; sin Shell no se pierde nada.
 export const announce = (what: object) =>
   up && send("encima", { type: "aviso", ...what });
 
 // Mientras el socket siga abierto, Shell está vivo. Si se cae, la página recupera su propia guía.
-function follow(path: string) {
+let link: net.Socket | undefined;
+const asked = new Map<number, (error?: string) => void>();
+let turn = 0;
+// Shell contesta cuando el juego está abierto, o dice por qué no pudo.
+const order = (what: object) =>
+  new Promise<string | undefined>((done) => {
+    if (!up || !link) return done("Megu Shell no está en marcha");
+    const n = ++turn,
+      end = (error?: string) => {
+        clearTimeout(late);
+        asked.delete(n);
+        done(error);
+      },
+      late = setTimeout(
+        () => end("El juego tarda demasiado en abrirse"),
+        20000,
+      );
+    asked.set(n, end);
+    link.write(JSON.stringify({ ...what, n }) + "\n");
+  });
+const told = z.discriminatedUnion("type", [
+  // Qué juego hay delante, por su nombre; ninguno al cerrarse.
+  z.object({ type: z.literal("nativo"), id: z.string().max(200).nullable() }),
+  z.object({
+    type: z.literal("hecho"),
+    n: z.int(),
+    error: z.string().max(200).optional(),
+  }),
+]);
+function follow(path: string, find: (id: string) => Native | undefined) {
   const s = net.connect(path);
+  const put = (id: string | null) => {
+    const g = id ? find(id) : undefined;
+    if (!g && !native) return;
+    native = g && {
+      app: "nativo",
+      titulo: g.title,
+      ...(g.cover && { imagen: face(g) }),
+    };
+    send("encima", seen());
+    // La página de debajo deja de atender al mando mientras tanto.
+    send("pagina", { type: "nativo", on: !!native });
+  };
   const set = (on: boolean) => {
     if (up === on) return;
     up = on;
     send("pagina", { type: "shell", on });
   };
-  s.on("connect", () => set(true));
-  s.on("data", () => {});
+  s.on("connect", () => {
+    link = s;
+    set(true);
+  });
+  let rest = "";
+  s.setEncoding("utf8");
+  s.on("data", (part: string) => {
+    const all = (rest + part).split("\n");
+    rest = all.pop()!.slice(0, 4096);
+    for (const line of all)
+      try {
+        const what = told.parse(JSON.parse(line));
+        if (what.type === "nativo") put(what.id);
+        else asked.get(what.n)?.(what.error);
+      } catch {}
+  });
   s.on("error", () => {});
   s.on("close", () => {
+    if (link === s) link = undefined;
+    // Sin Shell tampoco hay juego: era suyo.
+    put(null);
+    for (const end of [...asked.values()]) end("Megu Shell se ha cerrado");
     set(false);
-    setTimeout(follow, 1000, path).unref();
+    setTimeout(follow, 1000, path, find).unref();
   });
 }
 
@@ -93,9 +159,46 @@ const page = z.object({
   sesion: z.uuid(),
   pantalla: z.literal("consola").optional(),
 });
-export function shell(app: FastifyInstance) {
+const face = (g: Native) =>
+  "/caratulas/" + g.id.split("/").map(encodeURIComponent).join("/");
+export function shell(app: FastifyInstance, data: string) {
   if (!socket) return;
-  follow(socket);
+  const games = natives(data);
+  follow(socket, games.find);
+  app.get("/nativos", async () =>
+    games.list().map((g) => ({
+      id: g.id,
+      titulo: g.title,
+      ...(g.cover && { imagen: face(g) }),
+    })),
+  );
+  // El navegador solo dice cuál. Qué disco es y dónde está lo sabe el servidor.
+  app.post("/nativos/abrir", async (req, res) => {
+    const { id, nueva } = z
+        .object({ id: z.string().max(200), nueva: z.boolean().optional() })
+        .parse(req.body),
+      g = games.find(id);
+    if (!g) return res.code(404).send({ error: "Ese juego ya no está" });
+    const error = await order({
+      type: "abrir",
+      id: g.id,
+      disco: g.disc,
+      titulo: g.title,
+      nueva: !!nueva,
+    });
+    if (error) return res.code(409).send({ error });
+    return { ok: true };
+  });
+  app.get("/caratulas/ps1/:file", async (req, res) => {
+    const g = games.find("ps1/" + (req.params as { file: string }).file),
+      bytes = g?.cover && fs.readFileSync(g.cover),
+      s = bytes && shape(bytes);
+    if (!s) return res.code(404).send({ error: "Ese juego no tiene portada" });
+    return res
+      .type("image/" + (s.type === "jpg" ? "jpeg" : s.type))
+      .header("cache-control", "no-cache")
+      .send(bytes);
+  });
   app.get("/shell/:who", (req, res) => {
     const me = who.parse((req.params as any).who),
       r = res.raw,
@@ -112,6 +215,7 @@ export function shell(app: FastifyInstance) {
       sessions.set(sesion, { ear: r, tv });
       // Fuera de la pantalla de Shell, la guía sigue siendo la de la propia página.
       write(r, { type: "shell", on: tv && up });
+      if (tv && native) write(r, { type: "nativo", on: true });
     } else {
       over.add(r);
       write(r, seen());

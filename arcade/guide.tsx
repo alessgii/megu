@@ -189,7 +189,14 @@ function fade(e: HTMLElement) {
 
 type Offer = { id: string; texto: string; detalle?: string };
 type Ask =
-  "restart" | "close" | "controls" | "boot" | "off" | "quit" | undefined;
+  | "restart"
+  | "again"
+  | "close"
+  | "controls"
+  | "boot"
+  | "off"
+  | "quit"
+  | undefined;
 
 // Cuánto se lleva visto.
 const Run = ({ of }: { of: number }) => (
@@ -235,6 +242,8 @@ export default function Guide({
     image?: string;
     // Cómo se dice «Seguir» aquí.
     resume?: string;
+    // Es un juego y estaba en pausa: la primera fila lo pone en marcha.
+    halted?: boolean;
     // No es el arcade: no hay juego ni estante a los que volver.
     other?: boolean;
     // Cómo entrar en el arcade o cerrar lo que hay.
@@ -348,7 +357,8 @@ export default function Guide({
   const resume = (text = "Seguir"): Item => ({
     id: "resume",
     text,
-    act: () => close(),
+    act: () =>
+      place?.halted ? void send({ id: "reanudar", texto: text }, "") : close(),
   });
   const inGame: Item[] = [
     resume("Seguir jugando"),
@@ -377,12 +387,30 @@ export default function Guide({
     text: about(r.id).title!,
     game: r,
     act: () =>
-      void kept(() => {
-        hurry(r.id);
-        if (shown) swap(r.id);
-        else visit(r.id);
-      }),
+      place?.quit && place.act
+        ? void leap(r.id)
+        : void kept(() => {
+            hurry(r.id);
+            if (shown) swap(r.id);
+            else visit(r.id);
+          }),
   });
+  // De un juego nativo a otro del arcade: se guarda, se cierra y se abre el nuevo.
+  async function leap(id: string) {
+    if (busy.current) return;
+    busy.current = true;
+    say("Guardando…");
+    try {
+      await place!.act!("guardar");
+      await place!.act!("cerrar");
+      hurry(id);
+      visit(id);
+    } catch (e: any) {
+      say(e.message);
+    } finally {
+      busy.current = false;
+    }
+  }
   // Lo hace la página. Hasta que contesta el menú no se cierra, y si no puede, lo dice.
   async function send(o: Offer, wait: string) {
     if (busy.current) return;
@@ -390,7 +418,9 @@ export default function Guide({
     say(wait);
     try {
       await place!.act!(o.id);
-      close(false);
+      // Guardar no cierra: se puede seguir eligiendo.
+      if (o.id === "guardar") say("Guardado");
+      else close(false);
     } catch (e: any) {
       say(e.message);
     } finally {
@@ -403,7 +433,16 @@ export default function Guide({
       text: o.texto,
       value: o.detalle,
       act: () =>
-        void send(o, o.id === "pausa" ? "" : "Abriendo " + o.detalle + "…"),
+        o.id === "reiniciar"
+          ? enter("again")
+          : void send(
+              o,
+              o.id === "guardar"
+                ? "Guardando…"
+                : o.detalle
+                  ? "Abriendo " + o.detalle + "…"
+                  : "",
+            ),
     })),
     ...(place?.recents || []).map((o, i) => ({
       id: o.id,
@@ -633,11 +672,43 @@ export default function Guide({
                     act: () => void powerOff(),
                   },
                 ]
-              : ask === "quit"
-                ? [back, { id: "close", text: "Cerrar", act: place!.quit! }]
-                : whole
-                  ? all
-                  : [...lists[part], ...foot];
+              : ask === "again"
+                ? [
+                    back,
+                    {
+                      id: "yes",
+                      text: "Reiniciar",
+                      act: () => void send({ id: "reiniciar", texto: "" }, ""),
+                    },
+                  ]
+                : ask === "quit"
+                  ? place!.actions?.some((o) => o.id === "guardar")
+                    ? [
+                        {
+                          id: "keep",
+                          text: "Guardar y cerrar",
+                          act: () =>
+                            void (async () => {
+                              say("Guardando…");
+                              try {
+                                await place!.act!("guardar");
+                                place!.quit!();
+                              } catch (e: any) {
+                                say(e.message);
+                              }
+                            })(),
+                        },
+                        {
+                          id: "drop",
+                          text: "Cerrar sin guardar",
+                          act: place!.quit!,
+                        },
+                        back,
+                      ]
+                    : [back, { id: "close", text: "Cerrar", act: place!.quit! }]
+                  : whole
+                    ? all
+                    : [...lists[part], ...foot];
   const here = useRef<HTMLButtonElement>(null),
     list = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -813,22 +884,29 @@ export default function Guide({
             : ask === "off"
               ? [
                   "¿Apagar el equipo?",
-                  game?.live ? "Antes se guarda la partida." : "",
+                  game?.live || (place?.quit && place.act)
+                    ? "Antes se guarda la partida."
+                    : "",
                 ]
-              : ask === "quit"
+              : ask === "again"
                 ? [
-                    "¿Cerrar " + place!.title + "?",
-                    "Lo que no hayas guardado se pierde.",
+                    "¿Reiniciar " + place!.title + "?",
+                    "Se pierde lo que no hayas guardado.",
                   ]
-                : whole
-                  ? [label, note]
-                  : part === "game"
+                : ask === "quit"
+                  ? [
+                      "¿Cerrar " + place!.title + "?",
+                      "Lo que no hayas guardado se pierde.",
+                    ]
+                  : whole
                     ? [label, note]
-                    : part === "recent" && !others.length
-                      ? ["Recientes", "Aquí saldrán los juegos que abras."]
-                      : part === "settings"
-                        ? ["Ajustes", machine?.name || own[name].name]
-                        : [parts[part], ""];
+                    : part === "game"
+                      ? [label, note]
+                      : part === "recent" && !others.length
+                        ? ["Recientes", "Aquí saldrán los juegos que abras."]
+                        : part === "settings"
+                          ? ["Ajustes", machine?.name || own[name].name]
+                          : [parts[part], ""];
   const pictured =
     !ask && (whole || part === "game") ? (
       shown && it ? (

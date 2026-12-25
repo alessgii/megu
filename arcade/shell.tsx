@@ -5,7 +5,7 @@ import { useApp } from "../app";
 import { navigate, type Place } from "../route";
 import { reload } from "./kit";
 import { outside, shellIs } from "./outside";
-import type { News } from "./pads";
+import { rest, type News } from "./pads";
 import type { Context } from "../shell";
 import { hurry, session } from "./session";
 
@@ -74,6 +74,14 @@ export const kept = () =>
     ),
   ) as Record<string, string>;
 
+// Un juego elegido en la guía no espera en pausa.
+function chosen(hash: string): Place {
+  const [, slug, game, file] = hash.split("/"),
+    rom = file && decodeURIComponent(file);
+  if (game) hurry(rom ? game + "/" + rom : game);
+  return slug === "arcade" ? { page: "Arcade", game, rom } : {};
+}
+
 // Se escucha solo en la consola. Los pasos de la guía llegan como sucesos de la página.
 export function useShell(on: boolean) {
   useEffect(() => {
@@ -85,6 +93,9 @@ export function useShell(on: boolean) {
         shellIs(what.on);
         line = true;
         again();
+      } else if (what.type === "nativo") {
+        // Hay un juego delante: esta página no debe moverse con sus botones.
+        rest(what.on);
       } else if (what.type === "ajustes") {
         for (const [k, v] of Object.entries(what.store as object))
           if (k.startsWith("arcade-")) localStorage.setItem(k, String(v));
@@ -96,11 +107,15 @@ export function useShell(on: boolean) {
         window.dispatchEvent(new Event("megu-guide"));
         // A medio camino entre dos pantallas no se abre, pero Megu sigue ahí.
         setTimeout(() => up || void say({ type: "ocupada" }), 400);
+      } else if (what.type === "ir" && !up) {
+        // Viene de un juego nativo: aquí la guía no estaba abierta.
+        navigate(chosen(what.hash));
       } else
         window.dispatchEvent(new CustomEvent("megu-wish", { detail: what }));
     };
     ear.onerror = () => {
       line = false;
+      rest(false);
       shellIs(false);
     };
     // Los avisos del mando también salen por encima.
@@ -188,13 +203,7 @@ export function Outside({
       else if (w.type === "cambiar") now.swap?.(w.id);
       else if (w.type === "entrar") now.enter?.();
       else if (w.type === "ir") {
-        const [, slug, game, rom] = w.hash.split("/"),
-          place: Place =
-            slug === "arcade"
-              ? { page: "Arcade", game, rom: rom && decodeURIComponent(rom) }
-              : {};
-        // Un juego elegido en la guía no espera en pausa.
-        if (game) hurry(rom ? game + "/" + place.rom : game);
+        const place = chosen(w.hash);
         if (now.enter) return now.enter(place);
         now.close(false);
         navigate(place);
