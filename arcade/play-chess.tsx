@@ -31,6 +31,7 @@ import {
   useGamepad,
   useLook,
   useMenu,
+  pointed,
   type Row,
 } from "./room";
 import { useSession } from "./session";
@@ -161,7 +162,7 @@ function Lines({
           }
           ref={i === menu.cursor ? here : undefined}
           className={i === menu.cursor ? "on" : undefined}
-          onPointerMove={(e) => e.pointerType === "mouse" && menu.point(i)}
+          onPointerMove={(e) => pointed(e) && menu.point(i)}
           onClick={(e) => {
             // La mitad izquierda del valor lo baja y la derecha lo sube.
             const v = e.currentTarget

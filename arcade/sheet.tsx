@@ -14,7 +14,7 @@ import {
   type System,
 } from "./consolas";
 import { play, useKeys } from "./kit";
-import { useGamepad, useLook, useMenu, type Row } from "./room";
+import { pointed, useGamepad, useLook, useMenu, type Row } from "./room";
 
 // Un mando no puede abrir la ventana de archivos: el navegador solo lo permite con teclado o ratón.
 export const pointless =
@@ -129,7 +129,7 @@ export default function Sheet({
         tabIndex={-1}
         className={on ? "on" : undefined}
         aria-current={on || undefined}
-        onPointerMove={(e) => e.pointerType === "mouse" && menu.point(i)}
+        onPointerMove={(e) => pointed(e) && menu.point(i)}
         onClick={() => menu.run(i)}
       >
         <span>{r.text}</span>

@@ -99,6 +99,19 @@ export function useLook(game: string) {
   return { frame, effects: glass === "on", rows };
 }
 
+// Tras una tecla o un botón del mando, el ratón no elige hasta que se mueve a propósito:
+// un roce de un píxel le quitaba la selección a quien navega.
+let rest: [number, number] | "new" | undefined;
+window.addEventListener("keydown", () => (rest = "new"), true);
+export function pointed(e: React.PointerEvent) {
+  if (e.pointerType !== "mouse") return false;
+  if (rest === "new") rest = [e.clientX, e.clientY];
+  if (rest && Math.hypot(e.clientX - rest[0], e.clientY - rest[1]) < 12)
+    return false;
+  rest = undefined;
+  return true;
+}
+
 // Un menú con teclado, mando, ratón y dedo. Cada juego lo dibuja a su manera.
 export function useMenu(rows: Row[], close?: () => void) {
   const [cursor, point] = useState(0),
@@ -163,7 +176,7 @@ export function Spots({
             width: (box[2] / w) * 100 + "%",
             height: (box[3] / h) * 100 + "%",
           }}
-          onPointerMove={(e) => e.pointerType === "mouse" && over?.(id)}
+          onPointerMove={(e) => pointed(e) && over?.(id)}
           onClick={() => run(id)}
         />
       ))}

@@ -33,7 +33,7 @@ import {
   volume,
 } from "./kit";
 import { pads } from "./pads";
-import { leave, useGamepad, useLook, useMenu, type Row } from "./room";
+import { leave, pointed, useGamepad, useLook, useMenu, type Row } from "./room";
 import { ago, Face, Moment, useHalf } from "./recents";
 import { recent, session, type Played } from "./session";
 
@@ -731,7 +731,7 @@ export default function Guide({
                     }
                     aria-current={on || undefined}
                     onPointerMove={(e) => {
-                      if (e.pointerType !== "mouse") return;
+                      if (!pointed(e)) return;
                       step(false);
                       if (i !== menu.cursor) hold("");
                       menu.point(i);

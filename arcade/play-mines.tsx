@@ -26,6 +26,7 @@ import {
   useGamepad,
   useLook,
   useMenu,
+  pointed,
   type Row,
 } from "./room";
 import { stash, stashed, useSession } from "./session";
@@ -195,7 +196,7 @@ function Rows({
           <div
             key={r.id}
             className={"pick" + (i === menu.cursor ? " on" : "")}
-            onPointerMove={(e) => e.pointerType === "mouse" && menu.point(i)}
+            onPointerMove={(e) => pointed(e) && menu.point(i)}
           >
             <span>{r.text}</span>
             <button
@@ -215,7 +216,7 @@ function Rows({
             tabIndex={-1}
             className={"push" + (i === menu.cursor ? " on" : "")}
             aria-current={!!r.value || undefined}
-            onPointerMove={(e) => e.pointerType === "mouse" && menu.point(i)}
+            onPointerMove={(e) => pointed(e) && menu.point(i)}
             onClick={() => menu.run(i)}
           >
             <span>{r.text}</span>

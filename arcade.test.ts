@@ -1043,8 +1043,21 @@ test("menú guía: los cuatro diseños se recorren y se cambian", async (t) => {
     // Hasta Sonido: sin juegos abiertos, la lista única se salta Recientes.
     while ((await part()) !== "sound") await press(over);
     const first = await row();
+    // Un roce del ratón no le quita la selección al teclado ni al mando; moverlo de verdad, sí.
+    const box = (await menu.locator(".mg-rows [aria-current]").boundingBox())!,
+      [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await p.mouse.move(x, y);
     await press(forth);
-    assert.notEqual(await row(), first);
+    const second = await row();
+    assert.notEqual(second, first);
+    await p.mouse.move(x + 1, y);
+    await p.mouse.move(x + 2, y + 1);
+    assert.equal(await row(), second);
+    if (style !== "ribbon") {
+      await p.mouse.move(x + 30, y, { steps: 3 });
+      assert.equal(await row(), first);
+    }
+    await p.mouse.move(2, 2);
     await press("e");
     assert.equal(await part(), "settings");
     // De una página se vuelve a la fila de la que se salió.
