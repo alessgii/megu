@@ -78,14 +78,14 @@ Falta por hacer Shell y los motores nativos.
 
 ## Uso
 
-| Dónde   | Orden                            | Qué hace                                                                                                   |
-| ------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Laptop  | `kiosko/probar`                  | La consola en una ventana, con una copia de los datos en `~/.cache/megu-prueba`. `--nueva` rehace la copia |
-| Laptop  | `kiosko/empacar CARPETA`         | Junta programa y datos para llevarlos. `--con-anime` añade los episodios                                   |
-| Mini PC | `sudo bash instalar`             | Desde la carpeta `megu-consola`. Se puede repetir: actualiza el programa y respeta los datos               |
-| Mini PC | `sudo /opt/megu/kiosko/estado`   | Qué funciona y qué no                                                                                      |
-| Mini PC | `sudo /opt/megu/kiosko/medir 90` | Memoria, temperatura, cuadros y quién decodifica el vídeo                                                  |
-| Mini PC | `sudo /opt/megu/kiosko/quitar`   | Vuelve a un Fedora normal sin borrar datos                                                                 |
+| Dónde   | Orden                            | Qué hace                                                                                                                           |
+| ------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Laptop  | `kiosko/probar`                  | La consola en una ventana, con una copia de los datos en `~/.cache/megu-prueba`. F11, pantalla completa; `--nueva` rehace la copia |
+| Laptop  | `kiosko/empacar CARPETA`         | Junta programa y datos para llevarlos. `--con-anime` añade los episodios                                                           |
+| Mini PC | `sudo bash instalar`             | Desde la carpeta `megu-consola`. Se puede repetir: actualiza el programa y respeta los datos                                       |
+| Mini PC | `sudo /opt/megu/kiosko/estado`   | Qué funciona y qué no                                                                                                              |
+| Mini PC | `sudo /opt/megu/kiosko/medir 90` | Memoria, temperatura, cuadros y quién decodifica el vídeo                                                                          |
+| Mini PC | `sudo /opt/megu/kiosko/quitar`   | Vuelve a un Fedora normal sin borrar datos                                                                                         |
 
 `instalar` se niega a funcionar en un equipo con escritorio.
 
@@ -97,13 +97,15 @@ Probado en la laptop, sin instalar nada:
 - El servidor solo acepta apagar y reiniciar, y rechaza a otras páginas.
 - `probar` con labwc 0.20.2 y Chromium 159 reales, en una pantalla oculta: pantalla completa sin marcos, sonido permitido sin clic, H.264, HEVC de 10 bits y AAC aceptados. Los datos y el anime reales, montados de solo lectura.
 - `empacar`, y que el paquete arranque solo, con los datos dentro.
+- F11 pone y quita la pantalla completa de `probar`, en un escritorio GNOME oculto. wlroots no la pide nunca para su ventana: lo hace `kiosko/ventana.c`, que solo usa `probar`.
+- El control se anuncia al enchufarlo. Chromium lo esconde hasta el primer botón (`gamepad_user_gesture.cc`), así que `gamepads.ts` mira la lista del kernel. Con la cruceta ya basta para empezar.
 - Con la página rota a propósito, Megu vuelve solo a los 21 segundos, una sola vez. La elección de HDMI, con tarjetas simuladas.
 - La sintaxis de los servicios y la regla de permisos.
 
 Sin probar:
 
 - `instalar`, `quitar` y `estado` no se han ejecutado nunca. Tampoco la M de Plymouth.
-- `probar` en su ventana y con un control real: solo se ha visto en la pantalla oculta.
+- Los arreglos del control, con el control real: solo se han probado con uno simulado.
 - El arranque completo y SELinux.
 - HDMI, vídeo por hardware, control y Bluetooth reales, memoria, temperatura y cuadros por segundo.
 

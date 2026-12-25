@@ -43,6 +43,13 @@ trap 'kill "$server" 2>/dev/null || true' EXIT
 for _ in {1..60}; do curl -fsS -m 1 "http://127.0.0.1:$PORT/pulso" >/dev/null 2>&1 && break; sleep .2; done
 kill -0 "$server" 2>/dev/null || fail "Megu no arrancó: $trial/servidor.log"
 
-echo "Prueba abierta. Se cierra con la ventana o con Ctrl+C."
-LABWC_UPDATE_ACTIVATION_ENV=0 labwc -C "$here/labwc" -t "Megu · prueba" \
+# F11 pone la ventana a pantalla completa; sin compilador, la prueba se abre igual.
+full=$trial/ventana.so
+if cc -shared -fPIC -O2 -o "$full" "$here/ventana.c" -ldl -lwayland-client 2>/dev/null ||
+  cc -shared -fPIC -O2 -o "$full" "$here/ventana.c" -ldl 2>"$trial/ventana.log"; then
+  echo "Prueba abierta. F11: pantalla completa. Se cierra con la ventana o con Ctrl+C."
+else
+  full=; echo "Prueba abierta, sin pantalla completa: falta gcc. Se cierra con la ventana o con Ctrl+C."
+fi
+LD_PRELOAD=$full LABWC_UPDATE_ACTIVATION_ENV=0 labwc -C "$here/labwc" -t "Megu · prueba" \
   -S "bash -c 'until \"$here/sesion/navegador\"; do sleep 1; kill -0 \$LABWC_PID || break; done'" > "$trial/labwc.log" 2>&1
