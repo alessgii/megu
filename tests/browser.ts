@@ -9,6 +9,13 @@ const unplugged = () => {
       (e) => e.isTrusted && e.stopImmediatePropagation(),
       true,
     );
+  // Cada prueba empieza de cero, sin recibir lo que guardó el navegador de otra.
+  try {
+    localStorage.setItem(
+      "megu-navegador",
+      localStorage.getItem("megu-navegador") || crypto.randomUUID(),
+    );
+  } catch {}
 };
 export async function launch(): Promise<Browser> {
   const b = await chromium.launch(),

@@ -94,6 +94,8 @@ export function useRoute() {
     };
     const changed = () => publish();
     window.addEventListener("popstate", changed);
+    // La dirección pudo cambiar entre el primer dibujo y este momento.
+    changed();
     return () => window.removeEventListener("popstate", changed);
   }, []);
   useEffect(() => {
