@@ -1,7 +1,13 @@
 import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { copyFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
 import { chromium, type Page } from "playwright";
@@ -12,6 +18,8 @@ import * as classic from "./arcade/classic.ts";
 import * as tetris from "./arcade/tetris.ts";
 import { trace } from "./arcade/position.ts";
 import { blunder, parse } from "./arcade/engine.ts";
+import { translate } from "./arcade/pads.ts";
+import { entries, proper, systemOf } from "./consoles.ts";
 import { temporary } from "./tests/temp.ts";
 
 test("snake: avanza, crece, choca y cruza bordes", () => {
@@ -237,6 +245,73 @@ test("ajedrez: los fallos a propósito son creíbles", () => {
   assert.equal(blunder([], slip), undefined);
 });
 
+// Un ZIP mínimo, sin comprimir, con un archivo dentro.
+function zip(name: string, body: Buffer) {
+  const head = Buffer.alloc(30),
+    index = Buffer.alloc(46),
+    end = Buffer.alloc(22),
+    n = Buffer.from(name);
+  head.writeUInt32LE(0x04034b50, 0);
+  index.writeUInt32LE(0x02014b50, 0);
+  for (const [b, at] of [
+    [head, 18],
+    [index, 20],
+  ] as const) {
+    b.writeUInt32LE(body.length, at);
+    b.writeUInt32LE(body.length, at + 4);
+    b.writeUInt16LE(n.length, at + 8);
+  }
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(30 + n.length + body.length, 16);
+  return Buffer.concat([head, n, body, index, n, end]);
+}
+test("mandos: los que llegan en bruto se traducen al orden estándar", () => {
+  const pad = (mapping: string, n: number, on: number[], axes: number[]) =>
+    translate({
+      mapping: mapping as GamepadMappingType,
+      axes,
+      buttons: Array.from({ length: n }, (_, i) => ({
+        pressed: on.includes(i),
+      })),
+    });
+  const held = (p: ReturnType<typeof pad>) =>
+    Array.from({ length: 17 }, (_, i) => i).filter(p.pressed);
+  const still = [0, 0, 0, 0, -1, -1, 0, 0];
+  // GameSir por hid-generic: los gatillos son 8 y 9; Select y Start, 10 y 11.
+  assert.deepEqual(held(pad("", 15, [8, 9], still)), [6, 7]);
+  assert.deepEqual(held(pad("", 15, [10, 11], still)), [8, 9]);
+  assert.deepEqual(
+    held(pad("", 15, [0, 1, 3, 4, 6, 7], still)),
+    [0, 1, 2, 3, 4, 5],
+  );
+  assert.deepEqual(
+    held(pad("", 15, [], [0, 0, 0, 0, -1, -1, 1, -1])),
+    [12, 15],
+  );
+  // Xbox 360 por xpad.
+  assert.deepEqual(
+    held(pad("", 11, [6, 7], [0, 0, -1, 0, 0, -1, -1, 1])),
+    [8, 9, 13, 14],
+  );
+  // Lo que ya viene en orden no se toca.
+  assert.deepEqual(
+    held(pad("standard", 17, [8, 9, 12], [0, 0, 0, 0])),
+    [8, 9, 12],
+  );
+});
+test("consolas: nombres y archivos comprimidos", () => {
+  assert.equal(systemOf("Juego (USA).SFC"), "super");
+  assert.equal(systemOf("kof98.zip"), "neo");
+  assert.ok(proper("The Legend of X (U) [!].gba"));
+  for (const bad of ["../x.gba", "a/b.gba", ".x.gba", "x.exe", "a\\b.gb", ""])
+    assert.ok(!proper(bad), bad);
+  const [e] = entries(zip("a.gb", Buffer.from("hola")));
+  assert.equal(e.name, "a.gb");
+  assert.equal(e.read().toString(), "hola");
+  assert.throws(() => entries(Buffer.from("no es un zip")), /ZIP/);
+});
+
 async function open(t: TestContext, port: number) {
   const tmp = temporary("arcade"),
     base = "http://127.0.0.1:" + port + "/";
@@ -283,10 +358,13 @@ async function open(t: TestContext, port: number) {
     const r = await fetch(base + "state");
     return ((await r.json()) as any).p.arcade;
   };
-  return { b, p, base, post, book, errors };
+  return { b, p, base, tmp, post, book, errors };
 }
-const start = (p: Page) =>
-  p.getByRole("button", { name: "Jugar", exact: true }).click();
+const button = (p: Page, name: string | RegExp) =>
+  p.getByRole("button", { name, exact: true });
+// En qué está el juego que se dibuja en un lienzo.
+const phase = (p: Page, name: string) =>
+  p.locator(`.stage[data-phase=${name}]`).waitFor();
 async function wait(ok: () => Promise<unknown>) {
   for (let i = 0; i < 100; i++) {
     if (await ok()) return;
@@ -306,54 +384,99 @@ test("arcade en el navegador: snake, tetris y buscaminas", async (t) => {
   await p.keyboard.press("Escape");
   await intro.waitFor({ state: "detached" });
   assert.match(p.url(), /#\/arcade$/);
-  assert.equal(
-    await p
-      .locator("header .brand")
-      .evaluate((e) => getComputedStyle(e).visibility),
-    "visible",
-  );
-  await p.getByRole("button", { name: /Snake/ }).click();
+  // Al volver atrás mientras se abre un juego, la cámara regresa al estante.
+  const shelf = p.locator(".ma.vis"),
+    pick = async (name: string) => {
+      await p.locator(".room").waitFor({ state: "detached" });
+      await shelf.waitFor();
+      for (let i = 0; i < 4; i++) await p.keyboard.press("ArrowLeft");
+      for (let i = 0; i < 4; i++) {
+        if ((await shelf.locator("h1").innerText()) === name) break;
+        await p.keyboard.press("ArrowRight");
+      }
+      await p.keyboard.press("Enter");
+      // La cámara entra en el aparato y el estante se aparta.
+      await p.locator(".ma:not(.vis)").waitFor({ state: "attached" });
+      await p.locator(".room [data-ready]").waitFor();
+    };
+  await shelf.waitFor();
+  assert.equal(await shelf.locator("h1").innerText(), "Tetris");
+  await p.keyboard.press("Enter");
+  await p.goBack();
+  await sleep(2300);
+  assert.match(p.url(), /#\/arcade$/);
+  assert.equal(await p.locator(".room").count(), 0);
+  // El protector lo aparta; al despertar vuelve sin mover la selección.
+  await shelf.waitFor();
+  await p.evaluate(() => window.dispatchEvent(new Event("megu-saver")));
+  await p.locator(".saver").waitFor();
+  assert.equal(await shelf.count(), 0);
+  await p.keyboard.press("ArrowRight");
+  await p.locator(".saver").waitFor({ state: "detached" });
+  await shelf.waitFor();
+  assert.equal(await shelf.locator("h1").innerText(), "Tetris");
+  // Mantener Esc apaga la consola.
+  await p.keyboard.down("Escape");
+  await p.waitForURL((u) => !u.hash.includes("arcade"));
+  await p.keyboard.up("Escape");
+  await p.locator(".ma").waitFor({ state: "detached" });
+  await p.goto(base + "#/arcade");
+  await pick("Snake");
   assert.match(p.url(), /#\/arcade\/snake$/);
-  await start(p);
+  await phase(p, "title");
+  await p.keyboard.press("Enter");
+  await phase(p, "play");
   // El protector y otras interrupciones ponen el juego en pausa.
   await p.evaluate(() => window.dispatchEvent(new Event("megu-idle")));
-  await p.getByRole("heading", { name: "En pausa" }).waitFor();
+  await phase(p, "pause");
+  await p.evaluate(() => window.dispatchEvent(new Event("megu-awake")));
+  // El marco se cambia en las opciones y se guarda.
+  await button(p, "opciones").click();
+  await button(p, "marco: sutil").click();
+  await p.locator(".room.console").waitFor();
+  await p.keyboard.press("Escape");
+  await phase(p, "pause");
   await p.keyboard.press("p");
   await p.keyboard.press("ArrowUp");
-  await p.getByRole("button", { name: "Otra vez" }).waitFor();
+  await phase(p, "over");
   await wait(async () => (await book()).stats["snake-normal"]?.played === 1);
-  await p.getByRole("button", { name: "Volver a Arcade" }).click();
-  await p.getByRole("button", { name: /Tetris/ }).click();
-  // Abre en el clásico; los modernos se eligen debajo.
-  await p.locator(".cartridge").waitFor();
-  await p.getByRole("button", { name: "Maratón" }).click();
-  await start(p);
-  for (let i = 0; i < 30; i++) {
-    if (await p.getByRole("button", { name: "Otra vez" }).isVisible()) break;
-    await p.keyboard.press("Space");
-    await sleep(25);
-  }
-  await p.getByText("Récord nuevo").waitFor();
-  await wait(async () => (await book()).best.tetris > 0);
-  // El clásico, con su menú, su pausa y su propio récord.
-  await p.getByRole("button", { name: "Clásico" }).click();
-  await p.locator(".cartridge").waitFor();
-  await p.getByRole("button", { name: "9", exact: true }).click();
+  // Al salir, la cámara vuelve al estante con el mismo juego elegido.
+  await button(p, "salir").click();
+  await shelf.waitFor();
+  await p.locator(".room").waitFor({ state: "detached" });
+  assert.equal(await shelf.locator("h1").innerText(), "Snake");
+  await pick("Tetris");
+  // Abre en el clásico, con su menú, su pausa y su propio récord.
+  await button(p, "Nivel 9").click();
   await p.keyboard.press("Enter");
-  await p.locator(".cartridge").waitFor({ state: "detached" });
+  await phase(p, "play");
   await p.evaluate(() => window.dispatchEvent(new Event("megu-idle")));
-  await p.getByText("En pausa").waitFor({ state: "attached" });
-  await p.keyboard.press("Enter");
+  await phase(p, "pause");
+  await p.evaluate(() => window.dispatchEvent(new Event("megu-awake")));
+  await p.keyboard.press("Escape");
+  await phase(p, "play");
   for (let i = 0; i < 40; i++) {
-    if (await p.locator(".notice").isVisible()) break;
+    if (await p.locator(".stage[data-phase=over]").count()) break;
     await p.keyboard.down("ArrowDown");
     await sleep(850 - Math.min(700, i * 90));
     await p.keyboard.up("ArrowDown");
   }
-  await p.locator(".notice").waitFor();
+  await phase(p, "over");
   await wait(async () => (await book()).best["tetris-classic"] > 0);
+  // Los modernos se eligen en el mismo menú.
+  await button(p, "menu").click();
+  await button(p, /^modo/i).click();
+  await p.keyboard.press("Enter");
+  await phase(p, "play");
+  for (let i = 0; i < 30; i++) {
+    if (await p.locator(".stage[data-phase=over]").count()) break;
+    await p.keyboard.press("Space");
+    await sleep(40);
+  }
+  await phase(p, "over");
+  await wait(async () => (await book()).best.tetris > 0);
   await p.goBack();
-  await p.getByRole("button", { name: /Buscaminas/ }).click();
+  await pick("Buscaminas");
   await p.locator("[data-i='40']").click();
   const open_ = await p.locator(".tile.open").count();
   assert.ok(open_ > 3);
@@ -363,18 +486,22 @@ test("arcade en el navegador: snake, tetris y buscaminas", async (t) => {
   await covered.click();
   assert.equal(await p.locator(".tile.open").count(), open_);
   await covered.click({ button: "right" });
-  // Con el teclado: foco en una casilla, flechas y F.
-  await p.locator("[data-i='40']").focus();
+  // Con el teclado: la primera flecha enseña el cursor y la segunda lo mueve.
+  await p.locator("[data-i='40']").click({ button: "right" });
+  await p.keyboard.press("ArrowLeft");
   await p.keyboard.press("ArrowLeft");
   assert.equal(
     await p.evaluate(() => (document.activeElement as HTMLElement).dataset.i),
     "39",
   );
   for (let i = 0; i < 80; i++) {
-    if (await p.locator(".verdict").isVisible()) break;
+    if (await p.locator(".tiles-grid.won, .tiles-grid.lost").count()) break;
     await p.locator(".tile:not(.open)").first().click();
   }
-  await p.locator(".verdict").waitFor();
+  await button(p, "Otra vez").click();
+  await p.keyboard.press("Escape");
+  await p.getByRole("dialog", { name: "Pausa" }).waitFor();
+  await p.keyboard.press("Escape");
   assert.equal(await post("arcade", { game: "../x", value: 1 }), 400);
   assert.equal(await post("arcade", { game: "snake", value: -4 }), 400);
   assert.deepEqual(errors, []);
@@ -387,8 +514,12 @@ test("ajedrez en el navegador, con Stockfish y partida guardada", async (t) => {
     await at(from).click();
     await at(to).click();
   };
+  const fresh = async () => {
+    await p.keyboard.press("Escape");
+    await button(p, "Cambiar rival").click();
+  };
   await p.goto(base + "#/arcade/ajedrez");
-  await start(p);
+  await button(p, "Empezar").click();
   const a = (await at("e2").boundingBox())!,
     z = (await at("e4").boundingBox())!;
   await p.mouse.move(a.x + 20, a.y + 20);
@@ -399,7 +530,7 @@ test("ajedrez en el navegador, con Stockfish y partida guardada", async (t) => {
   assert.equal(await played.first().innerText(), "e4");
   // La respuesta sale del motor real, en su hilo y con la política de seguridad puesta.
   await wait(async () => (await played.count()) === 2);
-  await p.getByRole("button", { name: "Valoración" }).click();
+  await p.getByRole("button", { name: "Valorar" }).click();
   await p.getByRole("img", { name: /^Valoración/ }).waitFor();
   await p.getByRole("button", { name: "Pista" }).click();
   await p.locator(".arrows").waitFor();
@@ -409,9 +540,9 @@ test("ajedrez en el navegador, con Stockfish y partida guardada", async (t) => {
   await p.getByRole("button", { name: "Deshacer" }).click();
   assert.equal(await played.count(), 0);
   // Dos personas: coronación y mate.
-  await p.getByRole("button", { name: "Nueva" }).click();
-  await p.getByRole("button", { name: "Dos personas" }).click();
-  await start(p);
+  await fresh();
+  await button(p, "Dos personas").click();
+  await button(p, "Empezar").click();
   for (const m of [
     "a2a4",
     "b7b5",
@@ -426,11 +557,11 @@ test("ajedrez en el navegador, con Stockfish y partida guardada", async (t) => {
   await move("b7", "a8");
   await p.getByRole("button", { name: "Coronar caballo" }).click();
   assert.match(await played.last().innerText(), /=C$/);
-  await p.getByRole("button", { name: "Nueva" }).click();
-  await start(p);
+  await p.keyboard.press("Escape");
+  await button(p, "Reiniciar").click();
   for (const m of ["f2f3", "e7e5", "g2g4", "d8h4"])
     await move(m.slice(0, 2), m.slice(2));
-  await p.getByText("Ganan negras").waitFor();
+  await p.getByText("GANAN NEGRAS").waitFor();
   const copied = async () => {
     await p.getByRole("button", { name: "Copiar PGN" }).click();
     await p.getByText("Partida copiada").waitFor();
@@ -442,13 +573,16 @@ test("ajedrez en el navegador, con Stockfish y partida guardada", async (t) => {
   assert.match(mate, /Qh4# 0-1\s*$/);
   await wait(async () => (await book()).chess === null);
   // Rendirse contra el motor cuenta como partida perdida.
-  await p.getByRole("button", { name: "Cambiar rival" }).click();
-  await p.getByRole("button", { name: "Stockfish" }).click();
-  await p.getByRole("button", { name: "Negras", exact: true }).click();
-  await start(p);
+  await button(p, "Cambiar rival").click();
+  // Tras jugar a dos, cambiar de rival ya propone a Stockfish.
+  await button(p, "Stockfish: elegido").waitFor();
+  await button(p, "Juegas: Blancas").click();
+  await button(p, "Empezar").click();
   await wait(async () => (await played.count()) === 1);
-  await p.getByRole("button", { name: "Rendirse" }).click();
-  await p.getByText("Gana Stockfish").waitFor();
+  await p.keyboard.press("Escape");
+  await button(p, "Rendirse").click();
+  await p.getByText("GANA STOCKFISH").waitFor();
+  await button(p, "Revancha").waitFor();
   const lost = await copied();
   assert.match(lost, /\[White "Stockfish \(\S.*\)"\]/);
   assert.match(lost, /\[Result "1-0"\]/);
@@ -459,5 +593,100 @@ test("ajedrez en el navegador, con Stockfish y partida guardada", async (t) => {
     await post("arcade", { chess: { moves: "e2e4", side: "x" } }),
     400,
   );
+  assert.deepEqual(errors, []);
+});
+
+test("consolas en el navegador: agregar, elegir, quitar y partidas", async (t) => {
+  const { p, base, tmp, errors } = await open(t, 4378);
+  const put = (path: string, body: Buffer, headers = {}) =>
+    fetch(base + path, {
+      method: "PUT",
+      headers: { "content-type": "application/octet-stream", ...headers },
+      body: new Uint8Array(body),
+    });
+  const list = async () =>
+    ((await (await fetch(base + "roms")).json()) as any[]).map((r) => r.file);
+  assert.equal((await put("roms/..%2Fx.gba", Buffer.from("x"))).status, 400);
+  assert.equal((await put("roms/x.exe", Buffer.from("x"))).status, 400);
+  assert.equal((await put("roms/x.gba", Buffer.alloc(0))).status, 400);
+  assert.equal((await put("roms/x.zip", Buffer.from("x"))).status, 400);
+  // Otra página no puede escribir aquí.
+  assert.equal(
+    (await put("roms/x.gba", Buffer.from("x"), { origin: "http://otra" }))
+      .status,
+    403,
+  );
+  assert.equal((await fetch(base + "motor/otro")).status, 400);
+  assert.deepEqual(await list(), []);
+  // Un cartucho comprimido se guarda suelto; uno de Neo Geo, tal cual.
+  await put("roms/copia.zip", zip("Prueba (USA).gb", Buffer.from("rom")));
+  await put("roms/KOF98.zip", zip("242-p1.p1", Buffer.from("rom")));
+  assert.deepEqual(await list(), ["kof98.zip", "Prueba (USA).gb"]);
+  // Cada consola tiene su carpeta. Lo copiado a mano, suelto o en ZIP, también aparece.
+  const mine = tmp + "/roms/";
+  assert.ok(existsSync(mine + "neogeo/kof98.zip"));
+  assert.ok(existsSync(mine + "gba/Prueba (USA).gb"));
+  writeFileSync(mine + "gba/mano.zip", zip("dentro.gba", Buffer.from("hola")));
+  writeFileSync(mine + "neogeo/NEOGEO.zip", zip("sp-s2.sp1", Buffer.from("x")));
+  writeFileSync(mine + "suelto.sfc", "rom");
+  utimesSync(mine + "suelto.sfc", 1, 1);
+  const roms = ((await (await fetch(base + "roms")).json()) as any[]).map((r) =>
+    [r.system, r.file, r.as].join(" "),
+  );
+  assert.deepEqual(roms, [
+    "neo kof98.zip kof98.zip",
+    "advance mano.zip dentro.gba",
+    "neo NEOGEO.zip neogeo.zip",
+    "advance Prueba (USA).gb Prueba (USA).gb",
+    "super suelto.sfc suelto.sfc",
+  ]);
+  assert.ok(existsSync(mine + "snes/suelto.sfc"));
+  assert.equal(
+    await (await fetch(base + "roms/advance/mano.zip")).text(),
+    "hola",
+  );
+  assert.equal((await fetch(base + "roms/otra/x.gba")).status, 400);
+  for (const f of ["gba/mano.zip", "neogeo/NEOGEO.zip", "snes/suelto.sfc"])
+    rmSync(mine + f);
+  // Las partidas van y vuelven byte a byte.
+  const save = Buffer.from([0, 255, 7]),
+    at = "partidas/advance/" + encodeURIComponent("Prueba (USA).gb") + "/";
+  assert.equal((await fetch(base + at + "srm")).status, 204);
+  assert.equal((await put(at + "srm", save)).status, 200);
+  assert.equal((await put(at + "otra", save)).status, 400);
+  assert.deepEqual(
+    Buffer.from(await (await fetch(base + at + "srm")).arrayBuffer()),
+    save,
+  );
+  // Solo el marco del emulador se puede meter dentro de Megu.
+  const policy = async (path: string) =>
+    (await fetch(base + path)).headers.get("content-security-policy")!;
+  assert.match(await policy("emu.html"), /frame-ancestors 'self'/);
+  assert.match(await policy(""), /frame-ancestors 'none'/);
+
+  await p.goto(base + "#/arcade/advance");
+  const at2 = (name: string) => p.getByRole("button", { name, exact: true });
+  await at2("Prueba").waitFor();
+  const [chooser] = await Promise.all([
+    p.waitForEvent("filechooser"),
+    at2("Agregar juego").click(),
+  ]);
+  await chooser.setFiles({
+    name: "Otro juego.gba",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from("rom"),
+  });
+  await at2("Otro juego").click();
+  await phase(p, "card");
+  await at2("Quitar juego").click();
+  await at2("Quitar").click();
+  await phase(p, "shelf");
+  await at2("Otro juego").waitFor({ state: "detached" });
+  assert.deepEqual(await list(), ["kof98.zip", "Prueba (USA).gb"]);
+  await p.goto(base + "#/arcade/neo");
+  await p.getByRole("button", { name: "The King of Fighters '98" }).waitFor();
+  await p.getByRole("img", { name: /NEOGEO\.ZIP/ }).waitFor();
+  await p.keyboard.press("Escape");
+  await p.locator(".ma.vis h1", { hasText: "Megu Neo" }).waitFor();
   assert.deepEqual(errors, []);
 });

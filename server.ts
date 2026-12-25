@@ -40,6 +40,7 @@ import {
 } from "./providers.ts";
 import type { Source } from "./model.ts";
 import { backup, restored } from "./backup.ts";
+import { consoles } from "./consoles.ts";
 import { addList, entry } from "./merge-list.ts";
 import Fastify from "fastify";
 import statics from "@fastify/static";
@@ -711,6 +712,7 @@ app.addHook("onRequest", async (req, res) => {
       "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; media-src 'self' blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
     );
 });
+await consoles(app, data);
 app.setErrorHandler((e: any, req, res) => {
   if (e instanceof z.ZodError)
     return res.code(400).send({ error: "Formato o valores inválidos" });

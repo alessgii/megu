@@ -1,190 +1,37 @@
-import React, { useRef, useState } from "react";
-import { Pause, RotateCcw } from "lucide-react";
+import "@fontsource/press-start-2p/latin-400.css";
+import React, { useEffect, useRef, useState } from "react";
+import { field, size, title } from "./fono";
 import {
-  amount,
-  burst,
-  Cabinet,
   calm,
-  Canvas,
-  Choice,
-  Curtain,
-  Keys,
   play,
-  sparks,
-  Stat,
+  remember,
   useInterruption,
   useKeys,
   useRecords,
   useSetting,
-  type Spark,
 } from "./kit";
+import { box, lines, plate, screen, text, type C, type Spot } from "./lcd";
+import {
+  leave,
+  plain,
+  portrait,
+  Room,
+  Spots,
+  useFit,
+  useGamepad,
+  useLook,
+  useMenu,
+  type Row,
+} from "./room";
 import {
   begin,
   delay,
-  paces,
   step,
   turn,
-  ways,
-  type Cell,
   type Pace,
   type Snake,
   type Way,
 } from "./snake";
-
-// Dibuja la partida; `t` va de 0 a 1 entre un paso y el siguiente para que se deslice.
-export function paintSnake(
-  c: CanvasRenderingContext2D,
-  w: number,
-  h: number,
-  s: Snake,
-  t: number,
-  now: number,
-) {
-  const u = Math.min(w / s.w, h / s.h),
-    ox = (w - u * s.w) / 2,
-    oy = (h - u * s.h) / 2;
-  c.save();
-  c.translate(ox, oy);
-  c.beginPath();
-  c.rect(0, 0, u * s.w, u * s.h);
-  c.clip();
-  for (let y = 0; y < s.h; y++)
-    for (let x = 0; x < s.w; x++) {
-      c.fillStyle = (x + y) % 2 ? "#12241d" : "#152b22";
-      c.fillRect(x * u, y * u, u + 0.5, u + 0.5);
-    }
-  const mid = (p: Cell) => [(p.x + 0.5) * u, (p.y + 0.5) * u] as const;
-  // Comida: una manzana que late.
-  {
-    const [x, y] = mid(s.food),
-      r = u * (0.32 + Math.sin(now / 220) * 0.025);
-    const glow = c.createRadialGradient(x, y, 0, x, y, u * 1.5);
-    glow.addColorStop(0, "#ff405966");
-    glow.addColorStop(1, "#ff405900");
-    c.fillStyle = glow;
-    c.fillRect(x - u * 1.5, y - u * 1.5, u * 3, u * 3);
-    c.fillStyle = "#ff4059";
-    c.beginPath();
-    c.arc(x - r * 0.32, y + u * 0.04, r * 0.82, 0, 7);
-    c.arc(x + r * 0.32, y + u * 0.04, r * 0.82, 0, 7);
-    c.fill();
-    c.fillStyle = "#ffffff90";
-    c.beginPath();
-    c.arc(x - r * 0.5, y - r * 0.25, r * 0.2, 0, 7);
-    c.fill();
-    c.strokeStyle = "#8a5a35";
-    c.lineWidth = u * 0.07;
-    c.lineCap = "round";
-    c.beginPath();
-    c.moveTo(x, y - r * 0.55);
-    c.lineTo(x + u * 0.05, y - r * 1.15);
-    c.stroke();
-    c.fillStyle = "#6fe28f";
-    c.beginPath();
-    c.ellipse(x + u * 0.16, y - r * 1.05, u * 0.13, u * 0.065, -0.5, 0, 7);
-    c.fill();
-  }
-  if (s.bonus) {
-    const [x, y] = mid(s.bonus),
-      full = s.w + s.h;
-    c.strokeStyle = "#ffcd62";
-    c.lineWidth = u * 0.08;
-    c.beginPath();
-    c.arc(
-      x,
-      y,
-      u * 0.46,
-      -Math.PI / 2,
-      -Math.PI / 2 + (Math.PI * 2 * Math.max(0, s.bonus.left - t)) / full,
-    );
-    c.stroke();
-    c.save();
-    c.translate(x, y);
-    c.rotate(now / 700);
-    c.fillStyle = "#ffcd62";
-    c.beginPath();
-    for (let i = 0; i < 10; i++) {
-      const r = u * (i % 2 ? 0.13 : 0.31),
-        a = (i * Math.PI) / 5;
-      c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-    }
-    c.closePath();
-    c.fill();
-    c.restore();
-  }
-  // El cuerpo es una línea continua: la cabeza y la cola avanzan entre casillas.
-  const d = ways[s.way],
-    [head] = s.body,
-    last = s.body.at(-1)!,
-    jump = (a: Cell, b: Cell) =>
-      Math.abs(a.x - b.x) > 1 || Math.abs(a.y - b.y) > 1;
-  const from = { x: head.x - d.x, y: head.y - d.y };
-  const front = { x: from.x + d.x * t, y: from.y + d.y * t };
-  const back = jump(s.tail, last)
-    ? last
-    : {
-        x: s.tail.x + (last.x - s.tail.x) * t,
-        y: s.tail.y + (last.y - s.tail.y) * t,
-      };
-  const line: Cell[] = [front, ...s.body.slice(1), back],
-    n = line.length;
-  c.lineCap = c.lineJoin = "round";
-  const stroke = (a: Cell, b: Cell) => {
-    c.beginPath();
-    c.moveTo(...mid(a));
-    c.lineTo(...mid(b));
-    c.stroke();
-  };
-  for (const pass of [0, 1, 2]) {
-    c.lineCap = pass === 2 ? "butt" : "round";
-    for (let i = n - 1; i > 0; i--) {
-      const near = 1 - i / n,
-        thick = u * (0.5 + Math.min(0.26, near * 0.5 + 0.06));
-      if (pass === 0) {
-        c.strokeStyle = "#0006";
-        c.lineWidth = thick + u * 0.1;
-      } else if (pass === 1) {
-        c.strokeStyle = `oklch(${0.62 + near * 0.2} 0.19 ${165 - near * 22})`;
-        c.lineWidth = thick;
-      } else {
-        c.strokeStyle = "#ffffff24";
-        c.lineWidth = thick * 0.3;
-      }
-      const a = line[i],
-        b = line[i - 1];
-      if (!jump(a, b)) stroke(a, b);
-      else {
-        // Al cruzar un borde sin paredes se dibujan los dos extremos.
-        const x = Math.abs(a.x - b.x) > 1 ? Math.sign(a.x - b.x) : 0,
-          y = Math.abs(a.y - b.y) > 1 ? Math.sign(a.y - b.y) : 0;
-        stroke(a, { x: a.x + x, y: a.y + y });
-        stroke(b, { x: b.x - x, y: b.y - y });
-      }
-    }
-  }
-  const [x, y] = mid(front);
-  c.fillStyle = "oklch(0.84 0.19 143)";
-  c.beginPath();
-  c.arc(x, y, u * 0.44, 0, 7);
-  c.fill();
-  const blink = now % 3600 < 110;
-  for (const side of [-1, 1]) {
-    const ex = x + d.x * u * 0.14 - d.y * side * u * 0.2,
-      ey = y + d.y * u * 0.14 + d.x * side * u * 0.2;
-    c.fillStyle = s.over === "dead" || blink ? "#0c1a14" : "white";
-    c.beginPath();
-    c.arc(ex, ey, u * (blink ? 0.05 : 0.125), 0, 7);
-    c.fill();
-    if (s.over !== "dead" && !blink) {
-      c.fillStyle = "#0c1a14";
-      c.beginPath();
-      c.arc(ex + d.x * u * 0.045, ey + d.y * u * 0.045, u * 0.07, 0, 7);
-      c.fill();
-    }
-  }
-  c.restore();
-  return { u, ox, oy };
-}
 
 const arrows: Record<string, Way> = {
   ArrowUp: "up",
@@ -195,237 +42,472 @@ const arrows: Record<string, Way> = {
   s: "down",
   a: "left",
   d: "right",
+  // Como en el teléfono.
+  2: "up",
+  8: "down",
+  4: "left",
+  6: "right",
 };
-type Phase = "ready" | "play" | "pause" | "over";
+const paces: Record<Pace, string> = {
+  calm: "TRANQUILO",
+  normal: "NORMAL",
+  fast: "VELOZ",
+};
+type Phase = "title" | "options" | "play" | "pause" | "fall" | "over";
+type Edge = "walls" | "open";
+const markId = (pace: Pace, edge: Edge) =>
+  "snake-" + pace + (edge === "open" ? "-open" : "");
+// En vertical, el tablero también lo es.
+const shape = (): [number, number] => (portrait() ? [15, 19] : [24, 15]);
+const entries = (pace: Pace, edge: Edge): [string, string][] => [
+  ["pace", paces[pace]],
+  ["edge", edge === "walls" ? "CON PARED" : "SIN PARED"],
+  ["options", "OPCIONES"],
+];
 
-export default function SnakeGame({ active }: { active: boolean }) {
-  const { best, submit } = useRecords();
+// La portada del estante es este mismo menú.
+export function coverSnake(best: (id: string) => number | undefined) {
+  const canvas = document.createElement("canvas"),
+    area = size(...shape()),
+    lcd = screen(canvas, ...area),
+    pace = (remember("snake-pace") as Pace) || "normal",
+    edge = (remember("snake-edge") as Edge) || "walls";
+  canvas.className = "cristal";
+  const draw = () => {
+    title(lcd.c, area, {
+      rows: entries(paces[pace] ? pace : "normal", edge),
+      cursor: 0,
+      record: best(markId(pace, edge)) ?? 0,
+      blink: true,
+      step: 14,
+    });
+    lcd.show("phone", 5, remember("snake-glass") !== "off", true);
+  };
+  draw();
+  void document.fonts.load('8px "Press Start 2P"').then(draw);
+  return canvas;
+}
+
+export default function SnakeGame({
+  active,
+  leaving,
+}: {
+  active: boolean;
+  leaving: boolean;
+}) {
+  const { best, submit } = useRecords(),
+    look = useLook("snake");
   const [pace, setPace] = useSetting<Pace>("snake-pace", "normal", [
       "calm",
       "normal",
       "fast",
     ]),
-    [edge, setEdge] = useSetting("snake-edge", "walls", ["walls", "open"]);
-  // En vertical, el tablero también lo es.
-  const [tall] = useState(() => innerWidth < innerHeight);
-  const [cols, rows] = tall ? [15, 19] : [24, 15];
-  const id = "snake-" + pace + (edge === "open" ? "-open" : "");
+    [edge, setEdge] = useSetting<Edge>("snake-edge", "walls", [
+      "walls",
+      "open",
+    ]);
+  const [[cols, rows]] = useState(shape),
+    area = size(cols, rows),
+    id = markId(pace, edge);
   const make = () => begin(cols, rows, edge === "walls");
   const game = useRef<Snake>(null!);
   game.current ??= make();
-  const [phase, enter] = useState<Phase>("ready"),
-    [score, tally] = useState(0),
-    [record, celebrate] = useState(false);
+  const [phase, enter] = useState<Phase>("title"),
+    [back, from] = useState<Phase>("title"),
+    [cursor, point] = useState(0),
+    [record, celebrate] = useState(false),
+    [spots, place] = useState<Spot[]>([]),
+    [down, press] = useState("");
   const clock = useRef(0),
-    shake = useRef(0),
-    bits = useRef<Spark[]>([]),
-    texts = useRef<{ x: number; y: number; life: number; text: string }[]>([]);
-  const start = (way?: Way) => {
+    since = useRef(performance.now()),
+    fat = useRef(new Set<string>()),
+    canvas = useRef<HTMLCanvasElement>(null),
+    stage = useRef<HTMLDivElement>(null);
+  const go = (p: Phase) => {
+    since.current = performance.now();
+    enter(p);
+  };
+  const start = () => {
     game.current = make();
-    if (way) turn(game.current, way);
     clock.current = 0;
-    tally(0);
+    fat.current.clear();
     celebrate(false);
-    enter("play");
+    go("play");
     play("tick");
   };
-  const pause = () => phase === "play" && enter("pause");
-  useInterruption(pause, active);
-  useKeys((key) => {
-    const way = arrows[key];
+  useInterruption(() => phase === "play" && go("pause"), active);
+  useEffect(() => {
+    if (leaving) enter("title");
+  }, [leaving]);
+
+  const options: Row[] = [
+    ...look.rows.map((r) => ({
+      ...r,
+      text: plain(r.text),
+      value: plain(r.value!),
+    })),
+    { id: "back", text: "VOLVER", act: () => go(back) },
+  ];
+  const open = (p: Phase) => {
+    from(p);
+    setup.point(0);
+    go("options");
+  };
+  const halt: Row[] = [
+    { id: "resume", text: "SEGUIR", act: () => go("play") },
+    { id: "again", text: "REINICIAR", act: start },
+    { id: "options", text: "OPCIONES", act: () => open("pause") },
+    { id: "leave", text: "SALIR", act: leave },
+  ];
+  const last: Row[] = [
+    { id: "again", text: "OTRA VEZ", act: start },
+    { id: "menu", text: "MENU", act: () => go("title") },
+    { id: "leave", text: "SALIR", act: leave },
+  ];
+  const setup = useMenu(options, () => go(back)),
+    pause = useMenu(halt, () => go("play")),
+    end = useMenu(last);
+  const menu =
+    phase === "options"
+      ? { rows: options, ...setup }
+      : phase === "pause"
+        ? { rows: halt, ...pause }
+        : phase === "over"
+          ? { rows: last, ...end }
+          : undefined;
+  const first = entries(pace, edge);
+  function change(which: string, by: 1 | -1) {
+    const all = Object.keys(paces) as Pace[];
+    if (which === "pace") setPace(all[(all.indexOf(pace) + by + 3) % 3]);
+    else if (which === "edge") setEdge(edge === "walls" ? "open" : "walls");
+    else return;
+    play("turn");
+  }
+  function key(k: string, repeat = false) {
+    if (k === "5" || k === "0") k = "Enter";
+    const way = arrows[k];
     if (phase === "play") {
       if (way) turn(game.current, way);
-      else if (key === " " || key === "p" || key === "Escape") enter("pause");
-      else return false;
+      else if ([" ", "p", "Escape", "Enter"].includes(k)) {
+        if (!repeat) go("pause");
+      } else return false;
       return true;
     }
-    if (phase === "pause" && (key === "p" || key === "Escape")) {
-      enter("play");
+    if (phase === "fall") return true;
+    if (phase === "title") {
+      if (way === "up" || way === "down") {
+        point((cursor + (way === "up" ? -1 : 1) + first.length) % first.length);
+        play("turn");
+      } else if (way) change(first[cursor][0], way === "left" ? -1 : 1);
+      else if (k === "Escape" || k === "z") leave();
+      else if (["Enter", " ", "x"].includes(k)) {
+        if (first[cursor][0] === "options") open("title");
+        else start();
+      } else return false;
       return true;
     }
-    // Una flecha también empieza, pero con las opciones se navega.
-    if (
-      phase === "ready" &&
-      way &&
-      !document.activeElement?.closest(".choice")
-    ) {
-      start(way);
+    // Un giro de más al chocar no debe elegir nada.
+    if (phase === "over" && performance.now() - since.current < 350)
       return true;
-    }
-    return false;
-  }, active);
-  const touch = useRef<[number, number]>(undefined);
-  const paint = (
-    c: CanvasRenderingContext2D,
-    w: number,
-    h: number,
-    ms: number,
-    now: number,
-  ) => {
+    const named = {
+      up: "ArrowUp",
+      down: "ArrowDown",
+      left: "ArrowLeft",
+      right: "ArrowRight",
+    };
+    return menu?.key(way ? named[way] : k) ?? false;
+  }
+  useKeys((k, e) => key(k, e.repeat), active);
+  useGamepad({ a: "Enter", b: "Escape", start: "Enter" }, active);
+
+  const zones = useRef("");
+  const live = useRef<(c: C, ms: number, now: number) => void>(null!);
+  live.current = (c, ms, now) => {
     const s = game.current,
-      every = delay(s, pace);
+      [w, h] = area,
+      age = now - since.current,
+      top = best(id) ?? 0;
+    let found: Spot[] = [];
     if (phase === "play" && !s.over) {
       clock.current += ms;
-      while (clock.current >= every && !s.over) {
+      for (
+        let every = delay(s, pace);
+        clock.current >= every && !s.over;
+        every = delay(s, pace)
+      ) {
         clock.current -= every;
         step(s);
-        const u = Math.min(w / s.w, h / s.h),
-          x = (w - u * s.w) / 2 + (s.body[0].x + 0.5) * u,
-          y = (h - u * s.h) / 2 + (s.body[0].y + 0.5) * u;
+        const { x, y } = s.body[0];
         if (s.ate) {
-          const gold = s.ate === "bonus";
-          play(gold ? "bonus" : "eat");
-          burst(
-            bits.current,
-            x,
-            y,
-            gold ? "#ffcd62" : "#ff6d80",
-            gold ? 26 : 12,
-          );
-          texts.current.push({ x, y, life: 1, text: gold ? "+50" : "+10" });
-          tally(s.score);
+          play(s.ate === "bonus" ? "bonus" : "eat");
+          // El bocado se ve bajar por el cuerpo.
+          fat.current.add(x + "," + y);
         }
+        for (const f of fat.current)
+          if (!s.body.some((b) => b.x + "," + b.y === f)) fat.current.delete(f);
         if (s.over) {
           play(s.over === "won" ? "win" : "lose");
-          shake.current = calm() ? 0 : 1;
-          burst(bits.current, x, y, "#50df87", 30, 0.24);
           celebrate(submit(id, s.score, s.over === "won"));
-          clock.current = every;
-          setTimeout(() => enter("over"), 650);
+          go("fall");
         }
       }
     }
-    if (shake.current > 0) {
-      shake.current = Math.max(0, shake.current - ms / 400);
-      c.translate(
-        Math.sin(now / 14) * 7 * shake.current,
-        Math.cos(now / 17) * 5 * shake.current,
-      );
+    if (phase === "title")
+      found = title(c, area, {
+        rows: first,
+        cursor,
+        record: top,
+        blink: now % 2600 < 1700,
+        step: calm() ? 14 : 14 + Math.floor(age / 170),
+      });
+    else if (phase === "options") {
+      box(c, 0, 0, w, h, 0);
+      box(c, 0, 0, w, 12, 3);
+      text(c, "OPCIONES", w / 2, 2, "center", 0);
+      if (w > 120) found = lines(c, options, setup.cursor, [2, 22, w - 4], 13);
+      else
+        // En la pantalla estrecha, el valor va debajo.
+        found = options.map((r, i) => {
+          const y = 16 + i * 20,
+            on = i === setup.cursor,
+            tone = on ? 0 : 3;
+          box(c, 1, y - 1, w - 2, r.value ? 19 : 10, on ? 3 : 0);
+          text(c, r.text.replace("PANT.", ""), 4, y, "left", tone);
+          if (r.value) text(c, r.value, w - 4, y + 9, "right", tone);
+          return { id: r.id, box: [1, y - 1, w - 2, r.value ? 19 : 10] };
+        });
+    } else {
+      field(c, area, s, {
+        shown: phase !== "fall" || Math.floor(age / 110) % 2 === 1,
+        record: Math.max(top, s.score),
+        fat: fat.current,
+        beat: now % 400 < 200,
+      });
+      const wide = 90,
+        x = Math.round((w - wide) / 2);
+      if (phase === "pause") {
+        const y = Math.round((h - 74) / 2) + 4;
+        plate(c, x, y, wide, 74);
+        text(c, "PAUSA", w / 2, y + 9, "center");
+        found = lines(c, halt, pause.cursor, [x + 4, y + 23, wide - 8], 12);
+      }
+      if (phase === "over") {
+        const y = Math.round((h - 82) / 2) + 4;
+        plate(c, x, y, wide, 82);
+        text(
+          c,
+          record ? "RECORD!" : s.over === "won" ? "COMPLETO" : "FIN",
+          w / 2,
+          y + 9,
+          "center",
+        );
+        text(c, String(s.score), w / 2, y + 21, "center", 3, 16);
+        found = lines(c, last, end.cursor, [x + 4, y + 43, wide - 8], 12);
+      }
     }
-    paintSnake(c, w, h, s, Math.min(1, clock.current / every), now);
-    sparks(c, bits.current, ms);
-    c.textAlign = "center";
-    for (const t of [...texts.current]) {
-      t.life -= ms / 800;
-      t.y -= ms * 0.04;
-      if (t.life <= 0) texts.current.splice(texts.current.indexOf(t), 1);
-      c.globalAlpha = Math.max(0, t.life);
-      c.fillStyle = "white";
-      c.font = "22px Anton";
-      c.fillText(t.text, t.x, t.y - 14);
+    if (phase === "fall" && age > 750) go("over");
+    const sign = found.map((s) => s.id + s.box).join();
+    if (zones.current !== sign) {
+      zones.current = sign;
+      place(found);
     }
-    c.globalAlpha = 1;
   };
-  const top = best(id);
-  const options = (
-    <>
-      <Choice
-        label="Velocidad"
-        value={pace}
-        choose={setPace}
-        options={(Object.keys(paces) as Pace[]).map(
-          (k) => [k, paces[k].name] as const,
-        )}
-      />
-      <Choice
-        label="Bordes"
-        value={edge}
-        choose={setEdge}
-        options={[
-          ["walls", "Con paredes"],
-          ["open", "Se cruzan"],
-        ]}
-      />
-    </>
+  const tall = portrait(),
+    fit = useFit(...area, (W, H) =>
+      tall
+        ? [W - 24, look.frame === "none" ? H - 40 : H * 0.56]
+        : look.frame === "console"
+          ? [W * 0.6, H * 0.46]
+          : [W * 0.92, H],
+    ),
+    keypad = look.frame === "console" || (tall && look.frame !== "none");
+  const shade = useRef({ k: fit.k, effects: look.effects, active });
+  shade.current = { k: fit.k, effects: look.effects, active };
+  useEffect(() => {
+    const s = screen(canvas.current!, ...area);
+    let frame = 0,
+      last = performance.now(),
+      drawn = 0,
+      idle = 0;
+    const loop = (now: number) => {
+      frame = requestAnimationFrame(loop);
+      // Mientras viaja la cámara, o con algo delante, la pantalla se queda quieta.
+      if (!shade.current.active && drawn > 3) return;
+      drawn = shade.current.active ? 0 : drawn + 1;
+      // La serpiente da ocho o quince pasos por segundo: no hace falta pintar sesenta veces.
+      const playing = stage.current!.dataset.phase === "play";
+      if (++idle % (playing ? 2 : 4)) return;
+      const ms = Math.min(60, Math.max(0, now - last));
+      last = now;
+      live.current(s.c, ms, now);
+      // A menos cuadros, la estela del cristal se haría eterna: solo jugando.
+      s.show("phone", shade.current.k, shade.current.effects, !playing);
+    };
+    live.current(s.c, 0, last);
+    s.show("phone", shade.current.k, shade.current.effects, true);
+    stage.current!.dataset.ready = "";
+    frame = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  const touch = useRef<[number, number]>(undefined);
+  const names: Record<string, string> = {
+    pace: "Velocidad: " + paces[pace].toLowerCase(),
+    edge: edge === "walls" ? "Bordes: con pared" : "Bordes: sin pared",
+    options: "Opciones",
+    start: "Empezar",
+  };
+  for (const r of menu?.rows || [])
+    names[r.id] = (r.text + (r.value ? ": " + r.value : "")).toLowerCase();
+  const button = (label: string, k: string, className?: string) => (
+    <button
+      type="button"
+      key={label}
+      tabIndex={-1}
+      className={(className || "") + (down === label ? " on" : "")}
+      aria-label={label}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        press(label);
+        key(k);
+      }}
+      onPointerUp={() => press("")}
+      onPointerCancel={() => press("")}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {className === "up" || className === "down" ? null : className ===
+        "call" ? (
+        <i />
+      ) : (
+        label
+      )}
+    </button>
   );
   return (
-    <Cabinet
+    <Room
+      game="snake"
       name="Snake"
-      hue={155}
-      tools={
-        phase === "play" && (
-          <button aria-label="Pausa" title="Pausa (P)" onClick={pause}>
-            <Pause />
-          </button>
-        )
+      frame={look.frame}
+      effects={look.effects}
+      style={
+        { "--w": fit.w + "px", "--h": fit.h + "px" } as React.CSSProperties
       }
     >
-      <div className="scores">
-        <Stat label="Puntos" lit={score > (top ?? Infinity)}>
-          {amount(score)}
-        </Stat>
-        <Stat label="Récord">{top ? amount(Math.max(top, score)) : "—"}</Stat>
-        <Stat label="Largo">{game.current.body.length}</Stat>
-      </div>
-      <div
-        className="screen"
-        style={{ "--cols": cols, "--rows": rows } as React.CSSProperties}
-        onPointerDown={(e) => {
-          touch.current = [e.clientX, e.clientY];
-        }}
-        onPointerMove={(e) => {
-          if (!touch.current || phase !== "play") return;
-          const dx = e.clientX - touch.current[0],
-            dy = e.clientY - touch.current[1];
-          if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
-          turn(
-            game.current,
-            Math.abs(dx) > Math.abs(dy)
-              ? dx > 0
-                ? "right"
-                : "left"
-              : dy > 0
-                ? "down"
-                : "up",
-          );
-          touch.current = [e.clientX, e.clientY];
-        }}
-        onPointerUp={() => (touch.current = undefined)}
-      >
-        <Canvas
-          paint={paint}
-          label={"Tablero de Snake, " + score + " puntos"}
-        />
-        {phase === "ready" && (
-          <Curtain
-            eyebrow="スネーク"
-            title="Snake"
-            action="Jugar"
-            run={() => start()}
+      {look.frame === "subtle" && !tall && (
+        // La misma carcasa de la portada, a la misma escala.
+        <svg className="plastic" viewBox="0 0 384 820" aria-hidden="true">
+          <defs>
+            <linearGradient
+              id="fono-shell"
+              gradientUnits="userSpaceOnUse"
+              gradientTransform="translate(4 34) scale(376 784)"
+              x2="1"
+              y2=".25"
+            >
+              <stop stopColor="#ffd35c" />
+              <stop offset=".55" stopColor="#f0ab1f" />
+              <stop offset="1" stopColor="#b87708" />
+            </linearGradient>
+          </defs>
+          <rect
+            x="-600"
+            y="-400"
+            width="1584"
+            height="1600"
+            fill="url(#fono-shell)"
+          />
+          <path
+            d="M66 104H318Q342 104 342 128V356Q342 406 292 406H92Q42 406 42 356V128Q42 104 66 104Z"
+            fill="#26221a"
+          />
+        </svg>
+      )}
+      <div className="fono">
+        <div className="cristalera">
+          <div
+            className="stage"
+            data-screen
+            data-phase={phase}
+            ref={stage}
+            onPointerDown={(e) => {
+              if (phase !== "play") return;
+              if (e.pointerType === "mouse") return go("pause");
+              touch.current = [e.clientX, e.clientY];
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={(e) => {
+              if (!touch.current || phase !== "play") return;
+              const dx = e.clientX - touch.current[0],
+                dy = e.clientY - touch.current[1];
+              if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
+              turn(
+                game.current,
+                Math.abs(dx) > Math.abs(dy)
+                  ? dx > 0
+                    ? "right"
+                    : "left"
+                  : dy > 0
+                    ? "down"
+                    : "up",
+              );
+              touch.current = [e.clientX, e.clientY];
+            }}
+            onPointerUp={() => {
+              touch.current = undefined;
+            }}
           >
-            {options}
-          </Curtain>
+            <canvas
+              ref={canvas}
+              role="img"
+              aria-label={
+                phase === "pause"
+                  ? "En pausa"
+                  : phase === "over"
+                    ? "Fin de la partida"
+                    : "Pantalla de Snake"
+              }
+            />
+            <Spots
+              size={area}
+              spots={spots}
+              names={names}
+              over={(id) => {
+                if (menu) menu.point(menu.rows.findIndex((r) => r.id === id));
+              }}
+              run={(id) => {
+                if (menu) menu.run(menu.rows.findIndex((r) => r.id === id));
+                else if (id === "start") start();
+                else if (id === "options") open("title");
+                else {
+                  point(first.findIndex(([x]) => x === id));
+                  change(id, 1);
+                }
+              }}
+            />
+          </div>
+          <span className="brandname" aria-hidden="true">
+            megu fono
+          </span>
+        </div>
+        {keypad && (
+          <div className="keypad">
+            {button("Bajar", "ArrowDown", "down")}
+            {button("Pausa", phase === "play" ? "p" : "Enter", "call")}
+            {button("Subir", "ArrowUp", "up")}
+            {"123456789✱0#"
+              .split("")
+              .map((n) => button(n, /\d/.test(n) ? n : ""))}
+          </div>
         )}
-        {phase === "pause" && (
-          <Curtain title="En pausa" action="Seguir" run={() => enter("play")}>
-            <button className="quiet" onClick={() => enter("ready")}>
-              <RotateCcw /> Empezar otra
-            </button>
-          </Curtain>
-        )}
-        {phase === "over" && (
-          <Curtain
-            record={record}
-            eyebrow={
-              game.current.over === "won" ? "¡Tablero completo!" : "Se acabó"
-            }
-            title={amount(score) + " puntos"}
-            action="Otra vez"
-            run={() => start()}
-          >
-            {options}
-          </Curtain>
+        {tall && !keypad && phase === "play" && (
+          <button
+            type="button"
+            className="halt"
+            onClick={() => go("pause")}
+            aria-label="Pausa"
+          />
         )}
       </div>
-      <p className="tip touch">Desliza el dedo sobre el tablero para girar.</p>
-      <div className="tip keyboard">
-        <Keys
-          rows={[
-            ["← ↑ ↓ →", "Girar"],
-            ["P", "Pausa"],
-          ]}
-        />
-      </div>
-    </Cabinet>
+    </Room>
   );
 }

@@ -393,35 +393,3 @@ export function advance(t: Tetris, ms: number, soft = false): Event[] {
   }
   return [];
 }
-// Mejor sitio para la pieza actual; lo usa la demostración de la portada.
-export function best(t: Tetris) {
-  let top = -Infinity,
-    found = t.piece;
-  for (let turn = 0; turn < 4; turn++)
-    for (let x = -2; x < W; x++) {
-      const p = { ...t.piece, turn, x };
-      if (!fits(t, p)) continue;
-      while (fits(t, { ...p, y: p.y + 1 })) p.y++;
-      const rows = t.rows.map((r) => [...r]);
-      for (const [a, b] of spots(p)) if (rows[b]) rows[b][a] = p.kind;
-      const full = rows.filter((r) => r.every(Boolean)).length;
-      let holes = 0,
-        height = 0,
-        rough = 0,
-        last = -1;
-      for (let c = 0; c < W; c++) {
-        const from = rows.findIndex((r) => r[c]),
-          tall = from < 0 ? 0 : rows.length - from;
-        if (from >= 0) holes += rows.slice(from).filter((r) => !r[c]).length;
-        if (last >= 0) rough += Math.abs(tall - last);
-        last = tall;
-        height += tall;
-      }
-      const value = full * 7.6 - height * 5.1 - holes * 3.6 * 5 - rough * 1.8;
-      if (value > top) {
-        top = value;
-        found = p;
-      }
-    }
-  return found;
-}

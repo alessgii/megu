@@ -134,25 +134,3 @@ export const delay = (s: Snake, pace: Pace) => {
   const { start, end } = paces[pace];
   return Math.max(end, start - s.eaten * ((start - end) / 40));
 };
-// Conduce sola la demostración de la portada.
-export function autopilot(s: Snake) {
-  const [head] = s.body,
-    key = (c: Cell) => c.x + "," + c.y,
-    walls = new Set(s.body.slice(0, -1).map(key));
-  const open = (c: Cell) =>
-    c.x >= 0 && c.y >= 0 && c.x < s.w && c.y < s.h && !walls.has(key(c));
-  const from = new Map<string, Way>([[key(head), s.way]]);
-  const line: { c: Cell; first?: Way }[] = [{ c: head }];
-  let escape: Way | undefined;
-  for (let at = line.shift(); at; at = line.shift()) {
-    if (same(at.c, s.food) && at.first) return at.first;
-    for (const way of Object.keys(ways) as Way[]) {
-      const c = { x: at.c.x + ways[way].x, y: at.c.y + ways[way].y };
-      if (!open(c) || from.has(key(c))) continue;
-      from.set(key(c), way);
-      line.push({ c, first: at.first || way });
-      escape = at.first || way;
-    }
-  }
-  return escape;
-}

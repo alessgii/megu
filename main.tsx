@@ -49,8 +49,8 @@ import {
 import { Sources, Variants } from "./sources";
 
 // Los juegos se cargan solo al entrar.
-const Arcade = lazy(() => import("./arcade/index"));
-const arcadeBoot = () => import("./arcade/boot");
+const arcade = () => import("./arcade/index");
+const Arcade = lazy(arcade);
 
 type Playing = {
   key: string;
@@ -74,7 +74,6 @@ function App() {
     [problem, report] = useState(""),
     [intent, ask] = useState<Intent>(),
     [pairing, pair] = useState(false),
-    [booting, raise] = useState(false),
     [advanced, setAdvanced] = useState(false);
   const revision = useRef(0);
   const load = () =>
@@ -96,11 +95,6 @@ function App() {
       return false;
     }
   }
-  const intro = useRef<{ skip: () => void }>(undefined);
-  // Un episodio mandado desde el control no espera a la animación.
-  useEffect(() => {
-    if (opening || playing) intro.current?.skip();
-  }, [opening, playing]);
   // En el móvil el menú se desplaza: la sección actual siempre queda a la vista.
   useEffect(() => {
     const tab = document.querySelector<HTMLElement>("nav [aria-current]"),
@@ -324,19 +318,13 @@ function App() {
   const { finished, started } = viewed(p, d.durations);
   const go = (s: string) => navigate({ page: s });
   async function enterArcade() {
-    if (page === "Arcade" || booting) return go("Arcade");
-    raise(true);
-    try {
-      const { boot } = await arcadeBoot();
-      // Cada torre es un anime tuyo; su altura, los capítulos vistos.
-      intro.current = boot(
-        [...done.values()].map((n) => Math.min(1, Math.sqrt(n / 100))),
-        () => raise(false),
-      );
-    } catch {
-      raise(false);
-    }
-    // La portada se prepara debajo mientras tanto.
+    if (page !== "Arcade")
+      try {
+        // Cada torre de la animación es un anime tuyo; su altura, los capítulos vistos.
+        (await arcade()).greet(
+          [...done.values()].map((n) => Math.min(1, Math.sqrt(n / 100))),
+        );
+      } catch {}
     go("Arcade");
   }
   const app: Shared = {
@@ -366,7 +354,8 @@ function App() {
   return (
     <Context value={app}>
       <div inert={busy}>
-        <header>
+        {/* Arcade ocupa toda la pantalla. */}
+        <header inert={page === "Arcade" && !id}>
           <button
             className="brand"
             aria-label="megu"
@@ -394,7 +383,7 @@ function App() {
                 aria-current={page === s && !id ? "page" : undefined}
                 key={s}
                 onPointerEnter={
-                  s === "Arcade" ? () => void arcadeBoot() : undefined
+                  s === "Arcade" ? () => void arcade() : undefined
                 }
                 onClick={() => (s === "Arcade" ? enterArcade() : go(s))}
               >
@@ -467,7 +456,7 @@ function App() {
               </main>
             }
           >
-            <Arcade key={game} game={game} active={!busy && !booting} />
+            <Arcade game={game} active={!busy} />
           </Suspense>
         ) : page === "Buscar" ? (
           <SearchPage query={query} reload={load} />

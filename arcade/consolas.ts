@@ -1,0 +1,468 @@
+// Las tres consolas del estante: su aparato, su pantalla y la lista de juegos que enseñan.
+import { useSyncExternalStore } from "react";
+import type { Line, Spot } from "./lcd";
+
+export type System = "super" | "advance" | "neo";
+export type Rom = {
+  file: string;
+  // El nombre con el que lo abre el motor.
+  as: string;
+  system: System;
+  size: number;
+  left: number;
+};
+type Look = {
+  name: string;
+  // Lo que pone en el aparato y en la cabecera de su pantalla.
+  brand: string;
+  kinds: string;
+  accept: string;
+  screen: [number, number];
+  core: string;
+  options: Record<string, string>;
+  // En modo ligero, saltar cuadros antes que ir a tirones.
+  lean?: Record<string, string>;
+  // Hueco de la pantalla dentro del dibujo.
+  w: number;
+  h: number;
+  hole: [number, number, number, number];
+  size: number;
+  colors: [string, string];
+  body: string;
+  ink: { back: string; line: string; bar: string; on: string; text: string };
+  help: [string, string][];
+};
+export const systems: Record<System, Look> = {
+  super: {
+    name: "Megu Super",
+    brand: "MEGU SUPER",
+    kinds: ".SFC .SMC",
+    accept: ".sfc,.smc,.fig,.zip",
+    screen: [256, 224],
+    core: "snes9x",
+    options: { snes9x_overscan: "enabled", snes9x_aspect: "uncorrected" },
+    w: 1000,
+    h: 780,
+    hole: [170, 52, 560, 490],
+    size: 1.08,
+    colors: ["#5c5a86", "#15142a"],
+    body: "#c9c6d3",
+    ink: {
+      back: "#1b1840",
+      line: "#241f55",
+      bar: "#6a53c9",
+      on: "#ffd45e",
+      text: "#f3f0ff",
+    },
+    help: [
+      ["FLECHAS", "CRUCETA"],
+      ["X / Z", "A / B"],
+      ["S / A", "X / Y"],
+      ["Q / W", "L / R"],
+      ["ENTER", "START"],
+      ["SHIFT", "SELECT"],
+      ["ESC", "PAUSA"],
+    ],
+  },
+  advance: {
+    name: "Megu Advance",
+    brand: "MEGU ADVANCE",
+    kinds: ".GBA .GBC .GB",
+    accept: ".gba,.gbc,.gb,.zip",
+    screen: [240, 160],
+    core: "mgba",
+    options: { mgba_skip_bios: "ON", mgba_sgb_borders: "OFF" },
+    lean: { mgba_frameskip: "auto" },
+    w: 1180,
+    h: 620,
+    hole: [320, 96, 540, 360],
+    size: 0.98,
+    colors: ["#0f7f8f", "#03222b"],
+    body: "#2aa5b5",
+    ink: {
+      back: "#04303c",
+      line: "#063b49",
+      bar: "#0f8ea0",
+      on: "#ff9d7a",
+      text: "#eafcff",
+    },
+    help: [
+      ["FLECHAS", "CRUCETA"],
+      ["X / Z", "A / B"],
+      ["Q / W", "L / R"],
+      ["ENTER", "START"],
+      ["SHIFT", "SELECT"],
+      ["ESC", "PAUSA"],
+    ],
+  },
+  neo: {
+    name: "Megu Neo",
+    brand: "MEGU NEO",
+    kinds: ".ZIP",
+    accept: ".zip",
+    screen: [320, 224],
+    core: "fbneo",
+    options: {},
+    lean: { "fbneo-frameskip-type": "Auto" },
+    w: 900,
+    h: 860,
+    hole: [150, 158, 600, 420],
+    size: 1.12,
+    colors: ["#8a6a14", "#1c1203"],
+    body: "#1b1a1f",
+    ink: {
+      back: "#0d0c10",
+      line: "#17151c",
+      bar: "#b3202f",
+      on: "#f5c542",
+      text: "#fff6e0",
+    },
+    help: [
+      ["FLECHAS", "PALANCA"],
+      ["Z / X", "A / B"],
+      ["A / S", "C / D"],
+      ["SHIFT", "MONEDA"],
+      ["ENTER", "START"],
+      ["ESC", "PAUSA"],
+      ["2 JUGADORES", "SEGUNDO MANDO"],
+    ],
+  },
+};
+export const isSystem = (s: string): s is System => s in systems;
+
+// ---------- Juegos guardados ----------
+let roms: Rom[] | undefined;
+const watchers = new Set<() => void>();
+export async function refreshRoms() {
+  try {
+    const r = await fetch("/roms");
+    if (!r.ok) return;
+    roms = (await r.json()) as Rom[];
+    for (const f of watchers) f();
+  } catch {}
+}
+export function useRoms() {
+  return useSyncExternalStore(
+    (f) => {
+      watchers.add(f);
+      if (!roms) void refreshRoms();
+      return () => watchers.delete(f);
+    },
+    () => roms,
+  );
+}
+export const BIOS = "neogeo.zip";
+export const gamesOf = (system: System) =>
+  (roms || []).filter((r) => r.system === system && r.as !== BIOS);
+export const hasBios = () => (roms || []).some((r) => r.as === BIOS);
+const kof = /^kof(9[4-9]|200[0-3])/;
+export function titleOf({ file, system }: Pick<Rom, "file" | "system">) {
+  const bare = (system === "neo" ? file.toLowerCase() : file).replace(
+    /\.[^.]+$/,
+    "",
+  );
+  const year = system === "neo" && kof.exec(bare)?.[1];
+  if (year)
+    return (
+      "The King of Fighters " +
+      (year.length === 2 ? "'" + year : year) +
+      (bare.length > 3 + year.length ? " (" + bare + ")" : "")
+    );
+  return (
+    bare
+      .replace(/\s*[([][^)\]]*[)\]]/g, "")
+      .replace(/_/g, " ")
+      .trim() || bare
+  );
+}
+// Las variantes de un juego de Neo Geo necesitan también el original.
+export const parentOf = (file: string) => {
+  const m = kof.exec(file);
+  return m && file !== m[0] + ".zip" ? m[0] + ".zip" : undefined;
+};
+
+// ---------- Dibujo en píxeles, a la resolución de la consola ----------
+type C = CanvasRenderingContext2D;
+const letters = new Map<string, HTMLCanvasElement>();
+export const upper = (s: string) =>
+  s
+    .replace(/ñ/gi, "N")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f¡¿]/g, "")
+    .toUpperCase();
+function write(
+  c: C,
+  s: string,
+  x: number,
+  y: number,
+  color: string,
+  align: "left" | "center" | "right" = "left",
+) {
+  s = upper(s);
+  if (!s) return;
+  let e = letters.get(color + s);
+  if (!e) {
+    e = document.createElement("canvas");
+    e.width = s.length * 8;
+    e.height = 8;
+    const g = e.getContext("2d")!;
+    g.font = '8px "Press Start 2P"';
+    g.textBaseline = "top";
+    g.fillStyle = color;
+    g.fillText(s, 0, 0);
+    // Sin medias tintas en los bordes.
+    const d = g.getImageData(0, 0, e.width, 8);
+    for (let i = 3; i < d.data.length; i += 4)
+      d.data[i] = d.data[i] > 110 ? 255 : 0;
+    g.putImageData(d, 0, 0);
+    if (document.fonts.check('8px "Press Start 2P"')) {
+      if (letters.size > 400) letters.clear();
+      letters.set(color + s, e);
+    }
+  }
+  const w = s.length * 8;
+  c.drawImage(
+    e,
+    Math.round(align === "center" ? x - w / 2 : align === "right" ? x - w : x),
+    y,
+  );
+}
+const clip = (s: string, n: number) =>
+  s.length > n ? s.slice(0, Math.max(1, n - 2)).trimEnd() + ".." : s;
+
+export type Panel = {
+  title: string;
+  rows: Line[];
+  cursor: number;
+  // Texto debajo de la lista.
+  note?: string[];
+  // Avance de una descarga, de 0 a 1.
+  done?: number;
+  // Encima del juego en pausa: deja verlo detrás.
+  over?: boolean;
+  table?: [string, string][];
+};
+const STEP = 14;
+export function drawPanel(c: C, system: System, p: Panel): Spot[] {
+  const { ink, brand, screen } = systems[system],
+    [W, H] = screen;
+  c.imageSmoothingEnabled = false;
+  c.clearRect(0, 0, W, H);
+  if (p.over) {
+    // Pausa: una ventana sobre el cuadro congelado.
+    const w = Math.min(176, W - 32),
+      h = 30 + p.rows.length * STEP + 4,
+      x = Math.round((W - w) / 2),
+      y = Math.round((H - h) / 2);
+    c.fillStyle = "#000000a6";
+    c.fillRect(0, 0, W, H);
+    c.fillStyle = "#000";
+    c.fillRect(x + 3, y + 3, w, h);
+    c.fillStyle = ink.on;
+    c.fillRect(x, y, w, h);
+    c.fillStyle = ink.back;
+    c.fillRect(x + 2, y + 2, w - 4, h - 4);
+    c.fillStyle = ink.bar;
+    c.fillRect(x + 2, y + 2, w - 4, 16);
+    write(c, p.title, W / 2, y + 6, ink.text, "center");
+    return list(c, p, ink, x + 8, y + 26, w - 16, p.rows.length);
+  }
+  c.fillStyle = ink.back;
+  c.fillRect(0, 0, W, H);
+  // Trama diagonal muy leve.
+  c.fillStyle = ink.line;
+  for (let y = 0; y < H; y += 2)
+    for (let x = (y * 1) % 16; x < W; x += 16) c.fillRect(x, y, 8, 2);
+  c.fillStyle = ink.bar;
+  c.fillRect(0, 0, W, 20);
+  c.fillStyle = ink.on;
+  c.fillRect(0, 20, W, 2);
+  write(c, p.title || brand, W / 2, 6, ink.text, "center");
+  const note = p.note || [],
+    bottom = H - 6 - note.length * 12,
+    fits = Math.max(1, Math.floor((bottom - 30) / STEP));
+  if (p.table)
+    p.table.forEach(([a, b], i) => {
+      write(c, a, 14, 34 + i * STEP, ink.on);
+      write(c, b, W - 14, 34 + i * STEP, ink.text, "right");
+    });
+  if (p.done !== undefined) {
+    const w = W - 60,
+      y = Math.round(H / 2);
+    c.fillStyle = ink.on;
+    c.fillRect(29, y - 1, w + 2, 12);
+    c.fillStyle = ink.back;
+    c.fillRect(30, y, w, 10);
+    c.fillStyle = ink.bar;
+    c.fillRect(32, y + 2, Math.round((w - 4) * p.done), 6);
+  }
+  note.forEach((s, i) =>
+    write(c, s, W / 2, bottom + 2 + i * 12, ink.on, "center"),
+  );
+  return list(
+    c,
+    p,
+    ink,
+    12,
+    p.table ? 34 + p.table.length * STEP + 4 : 32,
+    W - 24,
+    fits,
+  );
+}
+function list(
+  c: C,
+  { rows, cursor }: Panel,
+  ink: Look["ink"],
+  x: number,
+  y: number,
+  w: number,
+  fits: number,
+): Spot[] {
+  const from = Math.max(
+      0,
+      Math.min(rows.length - fits, cursor - Math.floor(fits / 2)),
+    ),
+    seen = rows.slice(from, from + fits);
+  // Marcas de que hay más por arriba o por abajo.
+  c.fillStyle = ink.on;
+  for (let i = 0; i < 3; i++) {
+    if (from) c.fillRect(x + w + 3 + i, y + 4 - i, 5 - i * 2, 1);
+    if (from + fits < rows.length)
+      c.fillRect(x + w + 3 + i, y + fits * STEP - 8 + i, 5 - i * 2, 1);
+  }
+  return seen.map((r, i) => {
+    const at = y + i * STEP,
+      on = from + i === cursor,
+      value = r.value ? upper(r.value) : "",
+      room = Math.floor((w - 16 - (value ? value.length * 8 + 8 : 0)) / 8);
+    if (on) {
+      c.fillStyle = ink.on;
+      c.fillRect(x, at - 3, w, 13);
+    }
+    const color = on ? ink.back : ink.text;
+    write(c, clip(upper(r.text), room), x + 8, at, color);
+    if (value) write(c, value, x + w - 6, at, color, "right");
+    return { id: r.id, box: [x, at - 3, w, 13] };
+  });
+}
+
+// ---------- Portada ----------
+export const shelfRows = (system: System): Line[] => [
+  ...gamesOf(system).map((r) => ({
+    id: "rom:" + r.file,
+    text: titleOf(r),
+    value: r.left ? "II" : undefined,
+  })),
+  { id: "add", text: "Agregar juego" },
+  { id: "options", text: "Opciones" },
+  { id: "leave", text: "Al estante" },
+];
+export const shelfNote = (system: System) =>
+  gamesOf(system).length
+    ? system === "neo" && !hasBios()
+      ? ["FALTA NEOGEO.ZIP"]
+      : []
+    : [
+        "ELIGE AGREGAR JUEGO",
+        "O ARRASTRA AQUI TUS " +
+          (system === "advance" ? ".GBA" : systems[system].kinds),
+        ...(system === "neo" && !hasBios() ? ["(TAMBIEN NEOGEO.ZIP)"] : []),
+      ];
+export function coverConsole(system: System) {
+  const canvas = document.createElement("canvas"),
+    [w, h] = systems[system].screen;
+  canvas.width = w;
+  canvas.height = h;
+  canvas.style.imageRendering = "pixelated";
+  const draw = () =>
+    drawPanel(canvas.getContext("2d")!, system, {
+      title: systems[system].brand,
+      rows: shelfRows(system),
+      cursor: 0,
+      note: shelfNote(system),
+    });
+  draw();
+  void document.fonts.load('8px "Press Start 2P"').then(draw);
+  return canvas;
+}
+
+// ---------- Aparatos ----------
+const round = (x: number, y: number, r: number, fill: string, under: string) =>
+  `<circle cx="${x}" cy="${y + 5}" r="${r}" fill="${under}"/><circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/><ellipse cx="${x - r * 0.25}" cy="${y - r * 0.4}" rx="${r * 0.45}" ry="${r * 0.22}" fill="#fff" fill-opacity=".35"/>`;
+const label = (
+  x: number,
+  y: number,
+  size: number,
+  fill: string,
+  text: string,
+  more = "",
+) =>
+  `<text x="${x}" y="${y}" font-size="${size}" font-weight="800" text-anchor="middle" fill="${fill}" ${more}>${text}</text>`;
+const cross = (x: number, y: number, a: number, fill: string, top: string) => {
+  const d = (dy: number) =>
+    `M${x - a / 2} ${y - a * 1.5 + dy}h${a}v${a}h${a}v${a}h${-a}v${a}h${-a}v${-a}h${-a}v${-a}h${a}Z`;
+  return `<path d="${d(6)}" fill="${fill}" stroke="${fill}" stroke-width="10" stroke-linejoin="round"/><path d="${d(0)}" fill="${top}" stroke="${top}" stroke-width="10" stroke-linejoin="round"/><circle cx="${x}" cy="${y}" r="${a * 0.34}" fill="${fill}"/>`;
+};
+const art: Record<System, () => string> = {
+  // Televisor de los noventa con la consola delante.
+  super: () => `<defs>
+<linearGradient id="msA" x2=".3" y2="1"><stop stop-color="#eceaf2"/><stop offset=".5" stop-color="#c9c6d3"/><stop offset="1" stop-color="#97939f"/></linearGradient>
+<linearGradient id="msB" x2="0" y2="1"><stop stop-color="#dcd9e4"/><stop offset="1" stop-color="#a5a1b0"/></linearGradient></defs>
+<path d="M92 34Q92 8 120 8H880Q908 8 908 34L900 590Q898 612 874 612H126Q102 612 100 590Z" fill="url(#msA)"/><path d="M98 36Q98 13 122 13H878Q902 13 902 36" fill="none" stroke="#fff" stroke-width="4" stroke-opacity=".8"/>
+<rect x="136" y="26" width="628" height="548" rx="34" fill="#26242e"/><rect x="170" y="52" width="560" height="490" fill="#3b3945"/>
+${label(450, 562, 15, "#a9a5ba", "megu visión", 'font-style="italic" letter-spacing="1.5"')}
+<g fill="#8a8695">${Array.from({ length: 11 }, (_, i) => `<rect x="796" y="${66 + i * 16}" width="78" height="7" rx="3.5"/>`).join("")}</g>
+${round(835, 300, 30, "#4b4757", "#2b2833")}<path d="M835 274v20" stroke="#e9e6f2" stroke-width="5" stroke-linecap="round"/>${round(835, 386, 30, "#4b4757", "#2b2833")}<path d="M818 368l12 13" stroke="#e9e6f2" stroke-width="5" stroke-linecap="round"/>
+<g fill="#4b4757"><rect x="806" y="446" width="58" height="16" rx="8"/><rect x="806" y="474" width="58" height="16" rx="8"/></g><circle cx="835" cy="528" r="7" fill="#5b2230"/><circle class="ma-on" cx="835" cy="528" r="7" fill="#ff4d62"/>
+<path d="M176 640H824Q846 640 850 660L866 746Q868 772 842 772H158Q132 772 134 746L150 660Q154 640 176 640Z" fill="url(#msB)"/><path d="M160 662Q164 646 180 646H820Q836 646 840 662" fill="none" stroke="#fff" stroke-width="3.500" stroke-opacity=".75"/>
+<path d="M330 640H670L684 700H316Z" fill="#8a8598"/><rect x="352" y="652" width="296" height="22" rx="6" fill="#2d2a37"/>
+<g><rect x="222" y="664" width="70" height="26" rx="8" fill="#7b6cd0"/><rect x="222" y="660" width="70" height="26" rx="8" fill="#9585ea"/><rect x="708" y="664" width="70" height="26" rx="8" fill="#7b6cd0"/><rect x="708" y="660" width="70" height="26" rx="8" fill="#9585ea"/></g>
+<rect x="196" y="716" width="130" height="34" rx="9" fill="#6f6a7d"/><g fill="#2d2a37"><circle cx="222" cy="733" r="7"/><circle cx="244" cy="733" r="7"/><circle cx="278" cy="733" r="7"/><circle cx="300" cy="733" r="7"/></g><rect x="674" y="716" width="130" height="34" rx="9" fill="#6f6a7d"/><g fill="#2d2a37"><circle cx="700" cy="733" r="7"/><circle cx="722" cy="733" r="7"/><circle cx="756" cy="733" r="7"/><circle cx="778" cy="733" r="7"/></g>
+${label(500, 744, 30, "#5b5570", "megu super", 'font-style="italic"')}<g><circle cx="352" cy="733" r="6" fill="#ea4a5c"/><circle cx="368" cy="733" r="6" fill="#f3c542"/><circle cx="632" cy="733" r="6" fill="#48b06a"/><circle cx="648" cy="733" r="6" fill="#4c7fe0"/></g>`,
+  // Portátil apaisada, de plástico turquesa translúcido.
+  advance: () => `<defs>
+<linearGradient id="maA" x2=".3" y2="1"><stop stop-color="#6fdbe4"/><stop offset=".45" stop-color="#2aa5b5"/><stop offset="1" stop-color="#0c6675"/></linearGradient></defs>
+<path d="M96 30Q180 0 300 4H880Q1000 0 1084 30L1100 90H80Z" fill="#0b4f5c"/>
+<path d="M210 26H970Q1080 26 1130 96Q1180 180 1174 320Q1168 470 1096 548Q1040 604 960 604H220Q140 604 84 548Q12 470 6 320Q0 180 50 96Q100 26 210 26Z" fill="url(#maA)"/><path d="M212 32H968Q1072 32 1122 98" fill="none" stroke="#d6fbff" stroke-opacity=".8" stroke-width="4" stroke-linecap="round"/><path d="M210 32Q108 32 58 98" fill="none" stroke="#d6fbff" stroke-opacity=".8" stroke-width="4" stroke-linecap="round"/>
+<path d="M300 58H880Q912 58 912 92V464Q912 520 846 526H334Q268 520 268 464V92Q268 58 300 58Z" fill="#10222a"/><rect x="320" y="96" width="540" height="360" fill="#33453f"/>
+${label(590, 500, 25, "#8fd3dc", "megu advance", 'font-style="italic" letter-spacing="1"')}<circle cx="292" cy="150" r="8" fill="#4a2320"/><circle class="ma-on" cx="292" cy="150" r="8" fill="#ff7a5c"/>
+${cross(142, 230, 46, "#0a3b46", "#e9f8fa")}
+${round(1098, 196, 42, "#ff9d7a", "#0a3b46")}${round(990, 246, 42, "#ff9d7a", "#0a3b46")}<g fill="#0a4b58" font-size="22" font-weight="800" text-anchor="middle"><text x="1098" y="268">A</text><text x="990" y="318">B</text></g>
+<g fill="#0a3b46"><rect x="112" y="402" width="62" height="24" rx="12"/><rect x="112" y="452" width="62" height="24" rx="12"/></g><g fill="#e9f8fa"><rect x="112" y="397" width="62" height="24" rx="12"/><rect x="112" y="447" width="62" height="24" rx="12"/></g><g fill="#d6fbff" font-size="13" font-weight="800" letter-spacing="1"><text x="184" y="415">START</text><text x="184" y="465">SELECT</text></g>
+<path d="M972 440l22 60M996 432l22 60M1020 424l22 60M1044 416l22 60M1068 408l22 60" stroke="#0a4b58" stroke-width="9" stroke-linecap="round"/>`,
+  // Mueble de salón recreativo.
+  neo: () => `<defs>
+<linearGradient id="mnA" x2="0" y2="1"><stop stop-color="#34323b"/><stop offset="1" stop-color="#131217"/></linearGradient>
+<linearGradient id="mnB" x2="0" y2="1"><stop stop-color="#f7cf58"/><stop offset="1" stop-color="#c08d12"/></linearGradient></defs>
+<path d="M40 0H860L846 640L900 846Q900 860 886 860H14Q0 860 0 846L54 640Z" fill="url(#mnA)"/><path d="M40 0L54 640L4 832M860 0L846 640L896 832" fill="none" stroke="#e0a91f" stroke-width="8"/>
+<rect x="70" y="16" width="760" height="100" rx="10" fill="#5b1119"/><g class="ma-on"><rect x="70" y="16" width="760" height="100" rx="10" fill="#c2202f"/><path d="M70 90L830 36V60L70 114Z" fill="#fff" fill-opacity=".12"/></g><rect x="70" y="16" width="760" height="100" rx="10" fill="none" stroke="url(#mnB)" stroke-width="5"/>
+<text x="450" y="93" font-size="76" text-anchor="middle" fill="#ffe08a" style="font-family:Anton,Impact,sans-serif" letter-spacing="5">MEGU NEO</text>
+<path d="M92 128H808L796 628H104Z" fill="#08080a"/><rect x="126" y="140" width="648" height="456" rx="22" fill="#1d1c22"/><rect x="150" y="158" width="600" height="420" fill="#2b2a31"/>
+<path d="M58 640H842L884 820H16Z" fill="#26242c"/><path d="M58 640H842L846 656H54Z" fill="url(#mnB)"/><path d="M16 820H884L890 836H10Z" fill="#0c0b0e"/>
+${[
+  [0, "#e23b4c"],
+  [436, "#4c7fe0"],
+]
+  .map(
+    ([x, ball]) =>
+      `<ellipse cx="${+x + 122}" cy="776" rx="44" ry="17" fill="#0c0b0e"/><path d="M${+x + 122} 774V716" stroke="#c9c6d3" stroke-width="13" stroke-linecap="round"/>${round(+x + 122, 704, 31, String(ball), "#00000055")}` +
+      [
+        ["#e23b4c", "A", 212, 776],
+        ["#f3c542", "B", 268, 744],
+        ["#48b06a", "C", 328, 736],
+        ["#4c7fe0", "D", 388, 744],
+      ]
+        .map(
+          ([fill, name, dx, y]) =>
+            round(+x + +dx, +y, 23, String(fill), "#0c0b0e") +
+            label(+x + +dx, +y + 7, 19, "#16151a", String(name)),
+        )
+        .join(""),
+  )
+  .join("")}
+<g><circle cx="424" cy="684" r="14" fill="#f4f1ea"/><circle cx="476" cy="684" r="14" fill="#f4f1ea"/><g fill="#16151a" font-size="15" font-weight="800" text-anchor="middle"><text x="424" y="690">1</text><text x="476" y="690">2</text></g></g>`,
+};
+export const shell = (system: System) => {
+  const { w, h } = systems[system];
+  return `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true" font-family="Manrope Variable,Manrope,system-ui,sans-serif">${art[system]()}</svg>`;
+};

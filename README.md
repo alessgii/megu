@@ -40,9 +40,29 @@ A los 3 minutos sin actividad ni reproducción aparece la fecha y la hora sobre 
 
 ## Megu Arcade
 
-Cuatro juegos para el rato entre capítulos, sin conexión y con récords por perfil: Snake (tres velocidades, con paredes o cruzando los bordes), Tetris (maratón o 40 líneas, con pieza guardada y sombra de caída, y un modo clásico con las reglas del de Game Boy según [Hard Drop Wiki](<https://harddrop.com/wiki/Tetris_(Game_Boy)>)), Buscaminas (tres niveles; la primera casilla siempre es segura y se buscan tableros que no obliguen a adivinar) y ajedrez.
+Cuatro juegos para el rato entre capítulos, sin conexión y con récords por perfil, y tres consolas para los que pongas tú. Los juegos: Snake (tres velocidades, con paredes o cruzando los bordes), Tetris (maratón o 40 líneas, con pieza guardada y sombra de caída, y un modo clásico con las reglas del de Game Boy según [Hard Drop Wiki](<https://harddrop.com/wiki/Tetris_(Game_Boy)>)), Buscaminas (tres niveles; la primera casilla siempre es segura y se buscan tableros que no obliguen a adivinar) y ajedrez.
 
-El ajedrez se juega contra Stockfish, en ocho niveles o a medida (Elo de 1320 a 3190 y tiempo por jugada), o entre dos personas en la misma pantalla. Tiene pista, valoración, repaso de jugadas y copia en PGN. La partida se guarda sola en el perfil. Los Elo son los que declara el motor; en un equipo lento jugará algo peor.
+El ajedrez se juega contra Stockfish, en ocho niveles o a medida (Elo de 1320 a 3190 y tiempo por jugada), o entre dos personas en la misma pantalla. Tiene pista, valoración, repaso de jugadas y copia en PGN. La partida se guarda sola en el perfil. En pausa, **Cambiar rival** deja elegir Stockfish o dos personas; en Opciones, **Tema** cambia la pantalla: Retro, Nogal o Planilla. Los Elo son los que declara el motor; en un equipo lento jugará algo peor.
+
+Los juegos se eligen en un estante a pantalla completa, con flechas y Enter, ratón, dedo o mando. Para salir se mantiene Esc o se pulsa **Apagar**. Al abrir uno, la cámara entra en la pantalla de su aparato y ahí se juega, a pantalla completa, con teclado, ratón, dedo o mando (A elige, B o Start pausa; en Tetris, B gira y pausa Start).
+
+Esc abre la pausa: seguir, reiniciar, opciones y volver al estante. En las opciones de cada juego, **Marco** decide qué rodea la pantalla (Nada, Sutil o la Consola entera) y **Efectos** quita la rejilla, las líneas y el reflejo. **Modo ligero** cambia el vuelo de la cámara por un fundido y quita las demás animaciones; viene puesto en equipos de cuatro núcleos o menos.
+
+### Consolas
+
+| Aparato      | Juegos                                           | Motor                                                  |
+| ------------ | ------------------------------------------------ | ------------------------------------------------------ |
+| Megu Super   | Super Nintendo: `.sfc`, `.smc`                   | [Snes9x](https://github.com/snes9xgit/snes9x)          |
+| Megu Advance | Game Boy, Color y Advance: `.gb`, `.gbc`, `.gba` | [mGBA](https://github.com/mgba-emu/mgba)               |
+| Megu Neo     | Neo Geo y otros arcades: `.zip`                  | [FinalBurn Neo](https://github.com/finalburnneo/FBNeo) |
+
+MEGU no trae juegos ni BIOS, ni ayuda a buscarlos: usa copias de lo que sea tuyo. Se ponen con **Agregar juego**, arrastrándolos a la pantalla o copiándolos en la carpeta de su consola, dentro de `data/roms/`: `snes/`, `gba/` (también Game Boy y Color) o `neogeo/` (la BIOS y los juegos). Los de cartucho pueden ir en un ZIP. Lo que quede suelto en `data/roms/` se ordena solo.
+
+Al pausar se guarda la partida tal como está y el cartucho; al volver se elige **Seguir** o **Desde el principio**. Las partidas están en `data/roms/partidas/` y no entran en la copia de seguridad del perfil. Con teclado: flechas, X y Z (A y B), S y A (X e Y), Q y W (L y R), Enter y Mayús (Start y Select). Con mando, Start y Select a la vez pausan; el segundo mando es el segundo jugador.
+
+Neo Geo necesita `neogeo.zip` (la BIOS) y cada juego con el nombre y la versión que espera FBNeo. Para The King of Fighters: `kof94.zip`, `kof95.zip`, `kof96.zip`, `kof97.zip`, `kof98.zip`, `kof99.zip`, `kof2000.zip`, `kof2001.zip`, `kof2002.zip` y `kof2003.zip`. Si falta algo, la pantalla dice qué archivo es.
+
+Los motores no van en el repositorio: la primera vez que se abre una consola se descargan de [retroarch-emscripten-build](https://github.com/arianrhodsandlot/retroarch-emscripten-build) (1 MB; el de Neo Geo, 10), se comprueba su huella y quedan en `data/cores/`. Después funcionan sin conexión. RetroArch es GPL-3.0 y mGBA, MPL-2.0; Snes9x y FinalBurn Neo solo permiten uso no comercial.
 
 Los juegos se pausan al cambiar de ventana, al salir el protector de pantalla y al abrir un episodio desde el control remoto. Récords y partida entran en la copia de seguridad.
 

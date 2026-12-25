@@ -182,7 +182,10 @@ export function Saver({ busy }: { busy: boolean }) {
     const wake = () => {
       last = Date.now();
       anchor = undefined;
-      if (live.current.on) turn(false);
+      if (live.current.on) {
+        turn(false);
+        window.dispatchEvent(new Event("megu-awake"));
+      }
     };
     const start = () => {
       since = Date.now();

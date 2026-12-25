@@ -98,7 +98,8 @@ export function useArrows() {
         return;
       }
       const way = directions[e.key];
-      if (!way || e.shiftKey || document.querySelector(".player")) return;
+      if (!way || e.shiftKey || document.querySelector(".player, .ma.vis, .room"))
+        return;
       if (target?.closest("[role=menu]")) return;
       if (target?.matches("textarea, input[type=radio]")) return;
       if (target?.matches("input:not([type=checkbox])") && (way[0] || dialog()))

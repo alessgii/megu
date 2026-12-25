@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>Consola</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #000;
+      }
+      canvas {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform-origin: 0 0;
+        image-rendering: pixelated;
+        outline: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="canvas" width="256" height="224"></canvas>
+    <script type="module" src="/emu.js"></script>
+  </body>
+</html>

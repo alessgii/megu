@@ -1,3 +1,4 @@
+import "@fontsource/press-start-2p/latin-400.css";
 import React, {
   useCallback,
   useEffect,
@@ -6,24 +7,10 @@ import React, {
   useState,
 } from "react";
 import { Chess, type Move } from "chess.js";
-import {
-  ArrowUpDown,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
-  Copy,
-  Cpu,
-  Flag,
-  Gauge,
-  Lightbulb,
-  Plus,
-  Undo2,
-  UserRound,
-} from "lucide-react";
 import { useApp } from "../app";
 import type { ChessGame } from "../model";
 import { Men } from "./board";
+import { caps } from "./caps";
 import { place, setup, trace } from "./position";
 import {
   blunder,
@@ -35,15 +22,17 @@ import {
   type Limit,
   type Score,
 } from "./engine";
+import { play, useKeys, useRecords, useSetting } from "./kit";
 import {
-  Cabinet,
-  Choice,
-  Confetti,
-  play,
-  useKeys,
-  useRecords,
-  useSetting,
-} from "./kit";
+  leave,
+  plain,
+  portrait,
+  Room,
+  useGamepad,
+  useLook,
+  useMenu,
+  type Row,
+} from "./room";
 
 type Setup = Omit<ChessGame, "moves" | "at">;
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -122,188 +111,88 @@ const strength = (g: Setup): Limit =>
 const rivalName = (g: Setup) =>
   g.level === custom ? "A medida · " + g.elo : levels[g.level - 1].name;
 
-function Player({
-  color,
-  name,
+// De qué está hecho el panel de al lado.
+type Skin = "lcd" | "wood" | "paper";
+const skins: Record<Skin, string> = {
+  lcd: "Retro",
+  wood: "Nogal",
+  paper: "Planilla",
+};
+type Panel = "" | "pause" | "options" | "setup" | "over";
+const thoughts = [100, 300, 500, 1000, 2000, 5000, 10000];
+
+// Los menús salen en la pantalla lateral, como en los tableros electrónicos.
+function Lines({
+  title,
+  rows,
+  menu,
   note,
-  lost,
-  lead,
-  turn,
-  engine,
+  say,
 }: {
-  color: "w" | "b";
-  name: string;
+  say: (s: string) => string;
+  title: string;
+  rows: Row[];
+  menu: ReturnType<typeof useMenu>;
   note?: string;
-  lost: string[];
-  lead: number;
-  turn: boolean;
-  engine?: boolean;
 }) {
+  const here = useRef<HTMLButtonElement>(null);
+  // Si la lista no cabe entera, sigue a la fila elegida.
+  useEffect(() => {
+    here.current?.scrollIntoView({ block: "nearest" });
+  }, [menu.cursor]);
   return (
-    <div className={"seat " + color + (turn ? " turn" : "")}>
-      <i>{engine ? <Cpu /> : <UserRound />}</i>
-      <div>
-        <b>{name}</b>
-        {note && <small>{note}</small>}
-      </div>
-      <span />
-      <div
-        className="loot"
-        aria-label={
-          lost.length ? lost.length + " piezas capturadas" : undefined
-        }
-      >
-        {lost.map((p, i) => (
-          <img
-            key={i}
-            className={p === lost[i - 1] ? "same" : ""}
-            src={`/chess/${color === "w" ? "b" : "w"}${p.toUpperCase()}.svg`}
-            alt=""
-          />
-        ))}
-        {lead > 0 && <small>+{lead}</small>}
-      </div>
+    <div
+      className={"lines" + (rows.length > 7 ? " many" : "")}
+      role="group"
+      aria-label={title}
+    >
+      <h2>{say(title)}</h2>
+      {rows.map((r, i) => (
+        <button
+          type="button"
+          key={r.id}
+          tabIndex={-1}
+          aria-label={
+            r.text +
+            (!r.value || r.value === "○"
+              ? ""
+              : ": " + r.value.replace("●", "elegido"))
+          }
+          ref={i === menu.cursor ? here : undefined}
+          className={i === menu.cursor ? "on" : undefined}
+          onPointerMove={(e) => e.pointerType === "mouse" && menu.point(i)}
+          onClick={(e) => {
+            // La mitad izquierda del valor lo baja y la derecha lo sube.
+            const v = e.currentTarget
+              .querySelector("em")
+              ?.getBoundingClientRect();
+            menu.run(
+              i,
+              v &&
+                r.turn &&
+                e.clientX > v.left &&
+                e.clientX < v.left + v.width / 2
+                ? -1
+                : 1,
+            );
+          }}
+        >
+          <span>{say(r.text)}</span>
+          {r.value && <em>{say(r.value)}</em>}
+        </button>
+      ))}
+      {note && <p>{say(note)}</p>}
     </div>
   );
 }
 
-function NewGame({
-  start,
-  cancel,
-  last,
+export default function ChessGameView({
+  active,
+  leaving,
 }: {
-  start: (g: Setup) => void;
-  cancel?: () => void;
-  last: Setup;
+  active: boolean;
+  leaving: boolean;
 }) {
-  const { best, book } = useRecords();
-  const [rival, setRival] = useState(last.rival),
-    [side, setSide] = useSetting<"w" | "b" | "?">("chess-side", "w", [
-      "w",
-      "b",
-      "?",
-    ]),
-    [level, setLevel] = useState(last.level),
-    [elo, setElo] = useState(last.elo),
-    [think, setThink] = useState(last.think);
-  const beaten = best("chess") || 0;
-  return (
-    <form
-      className="setup"
-      onSubmit={(e) => {
-        e.preventDefault();
-        start({
-          rival,
-          level,
-          elo,
-          think,
-          side:
-            rival === "friend"
-              ? "w"
-              : side === "?"
-                ? Math.random() < 0.5
-                  ? "w"
-                  : "b"
-                : side,
-        });
-      }}
-    >
-      <h2>Partida nueva</h2>
-      <Choice
-        label="Contra quién"
-        value={rival}
-        choose={setRival}
-        options={[
-          ["engine", "Stockfish"],
-          ["friend", "Dos personas"],
-        ]}
-      />
-      {rival === "engine" ? (
-        <>
-          <div className="levels" role="group" aria-label="Nivel del rival">
-            {levels.map((l, i) => (
-              <button
-                type="button"
-                key={l.name}
-                aria-pressed={level === i + 1}
-                onClick={() => setLevel(i + 1)}
-              >
-                <i style={{ "--n": i + 1 } as React.CSSProperties} />
-                <b>{l.name}</b>
-                <small>{i < beaten ? "Vencido · " + l.note : l.note}</small>
-              </button>
-            ))}
-            <button
-              type="button"
-              className="custom"
-              aria-pressed={level === custom}
-              onClick={() => setLevel(custom)}
-            >
-              <Gauge />
-              <b>A medida</b>
-              <small>Tú pones el Elo y el tiempo</small>
-            </button>
-          </div>
-          {level === custom && (
-            <div className="dials">
-              <label>
-                Elo <output>{elo}</output>
-                <input
-                  type="range"
-                  min="1320"
-                  max="3190"
-                  step="10"
-                  value={elo}
-                  onChange={(e) => setElo(Number(e.target.value))}
-                />
-              </label>
-              <label>
-                Piensa{" "}
-                <output>{String(think / 1000).replace(".", ",")} s</output>
-                <input
-                  type="range"
-                  min="100"
-                  max="10000"
-                  step="100"
-                  value={think}
-                  onChange={(e) => setThink(Number(e.target.value))}
-                />
-              </label>
-            </div>
-          )}
-          <Choice
-            label="Juegas con"
-            value={side}
-            choose={setSide}
-            options={[
-              ["w", "Blancas"],
-              ["b", "Negras"],
-              ["?", "Al azar"],
-            ]}
-          />
-        </>
-      ) : (
-        <p>Por turnos, en esta misma pantalla.</p>
-      )}
-      <div className="row">
-        <button className="primary">Jugar</button>
-        {cancel && (
-          <button type="button" className="secondary" onClick={cancel}>
-            Volver a la partida
-          </button>
-        )}
-      </div>
-      {!!book.stats.chess?.played && !cancel && (
-        <small className="faint">
-          Contra Stockfish: {book.stats.chess.won} de {book.stats.chess.played}{" "}
-          ganadas
-        </small>
-      )}
-    </form>
-  );
-}
-
-export default function ChessGameView({ active }: { active: boolean }) {
   const { d, post, msg } = useApp(),
     { submit } = useRecords();
   const saved = d.p.arcade?.chess;
@@ -329,7 +218,7 @@ export default function ChessGameView({ active }: { active: boolean }) {
     ),
     [moves, setMoves] = useState(initial),
     [on, begin] = useState(!!saved),
-    [asking, ask] = useState(!saved),
+    [panel, show] = useState<Panel>(saved ? "" : "setup"),
     [resigned, resign] = useState<"" | "w" | "b">(""),
     [view, look] = useState<number>(),
     [picked, pick] = useState(""),
@@ -352,9 +241,10 @@ export default function ChessGameView({ active }: { active: boolean }) {
       () => (on ? trace(moves.slice(0, at)) : setup()),
       [moves, at, on],
     );
+  const asking = panel === "setup";
   const turn = chess.turn(),
     friend = game.rival === "friend",
-    mine = on && !asking && !over && live && (friend || turn === game.side),
+    mine = on && !panel && !over && live && (friend || turn === game.side),
     base = friend
       ? follow === "on" && !over && turn === "b"
       : game.side === "b",
@@ -420,14 +310,14 @@ export default function ChessGameView({ active }: { active: boolean }) {
     flip(false);
     fail("");
     begin(true);
-    ask(false);
+    show("");
     save(g, []);
     play("tick");
   }
   // Turno de Stockfish.
   const reply = useRef(commit);
   reply.current = commit;
-  const his = on && !asking && !over && !friend && turn !== game.side;
+  const his = on && !panel && !over && !friend && turn !== game.side;
   useEffect(() => {
     if (!his || trouble) return;
     const stop = new AbortController(),
@@ -570,33 +460,303 @@ export default function ChessGameView({ active }: { active: boolean }) {
   }
   const watch = (n: number) =>
     look(n >= moves.length ? undefined : Math.max(0, n));
-  useKeys((key) => {
-    if (asking) return false;
-    const focus = document.activeElement as HTMLElement | null,
-      here = focus?.dataset.square;
-    if (key === "Escape" && (picked || promoting)) {
-      pick("");
-      promote("");
-    } else if (key === "f") flip(!turned);
-    else if (key === "Home" && moves.length) watch(0);
+  const gear = useLook("chess"),
+    { best } = useRecords(),
+    [back, from] = useState<Panel>(""),
+    [steered, steer] = useState(false);
+  const [draft, sketch] = useState(game),
+    [side, setSide] = useSetting<"w" | "b" | "?">("chess-side", "w", [
+      "w",
+      "b",
+      "?",
+    ]);
+  const [skin, setSkin] = useSetting<Skin>(
+    "chess-skin",
+    "lcd",
+    Object.keys(skins) as Skin[],
+  );
+  // La pantalla retro solo sabe de mayúsculas; en madera y papel se escribe normal.
+  const say = (s: string) =>
+    skin === "lcd" ? plain(s).replace("●", "[X]").replace("○", "[ ]") : s;
+  const open = (p: Panel) => {
+    from(panel);
+    // Quien cambia de rival quiere el otro: tras jugar a dos, sale marcado Stockfish, y al revés no.
+    if (p === "setup") sketch({ ...game, rival: "engine" });
+    ({ pause: halt, options: opts, setup: fresh, over: end, "": halt })[
+      p
+    ].point(0);
+    pick("");
+    promote("");
+    show(p);
+  };
+  const giveUp = () => {
+    const loser = friend ? turn : game.side;
+    show("");
+    resign(loser);
+    look(undefined);
+    pick("");
+    finish(loser === "w" ? "b" : "w");
+    save(game, null);
+  };
+  const copy: Row = {
+    id: "copy",
+    text: "Copiar PGN",
+    act: () =>
+      navigator.clipboard.writeText(pgn(moves, game, d.p.name, over)).then(
+        () => msg("Partida copiada en formato PGN."),
+        () => msg("El navegador no ha dejado copiar."),
+      ),
+  };
+  const out: Row = { id: "leave", text: "Al estante", act: leave };
+  const paused: Row[] = [
+      { id: "resume", text: "Seguir", act: () => show("") },
+      { id: "again", text: "Reiniciar", act: () => start(game) },
+      { id: "new", text: "Cambiar rival", act: () => open("setup") },
+      ...(moves.length && !over
+        ? [{ id: "resign", text: "Rendirse", act: giveUp }]
+        : []),
+      ...(moves.length ? [copy] : []),
+      { id: "options", text: "Opciones", act: () => open("options") },
+      out,
+    ],
+    options: Row[] = [
+      {
+        id: "skin",
+        text: "Tema",
+        value: skins[skin],
+        turn: (by) => {
+          const all = Object.keys(skins) as Skin[];
+          setSkin(all[(all.indexOf(skin) + by + all.length) % all.length]);
+        },
+      },
+      ...gear.rows,
+      {
+        id: "meter",
+        text: "Valoración",
+        value: meter === "on" ? "Sí" : "No",
+        turn: () => setMeter(meter === "on" ? "off" : "on"),
+      },
+      {
+        id: "follow",
+        text: "Girar x turno",
+        value: follow === "on" ? "Sí" : "No",
+        turn: () => {
+          flip(false);
+          setFollow(follow === "on" ? "off" : "on");
+        },
+      },
+      { id: "back", text: "Volver", act: () => show(back) },
+    ],
+    ended: Row[] = [
+      { id: "again", text: "Revancha", act: () => start(game) },
+      { id: "new", text: "Cambiar rival", act: () => open("setup") },
+      copy,
+      out,
+    ],
+    beaten = best("chess") || 0,
+    robot = draft.rival === "engine",
+    setupRows: Row[] = [
+      {
+        id: "engine",
+        text: "Stockfish",
+        value: robot ? "●" : "○",
+        act: () => sketch({ ...draft, rival: "engine" }),
+      },
+      {
+        id: "friend",
+        text: "Dos personas",
+        value: robot ? "○" : "●",
+        act: () => sketch({ ...draft, rival: "friend" }),
+      },
+      ...(robot
+        ? ([
+            {
+              id: "level",
+              text: "Nivel",
+              value:
+                draft.level === custom
+                  ? "A medida"
+                  : levels[draft.level - 1].name,
+              turn: (by) =>
+                sketch({
+                  ...draft,
+                  level: ((draft.level - 1 + by + custom) % custom) + 1,
+                }),
+            },
+            ...(draft.level === custom
+              ? [
+                  {
+                    id: "elo",
+                    text: "Elo",
+                    value: String(draft.elo),
+                    turn: (by: number) =>
+                      sketch({
+                        ...draft,
+                        elo: Math.min(
+                          3190,
+                          Math.max(1320, draft.elo + by * 10),
+                        ),
+                      }),
+                  },
+                  {
+                    id: "think",
+                    text: "Piensa",
+                    value: String(draft.think / 1000).replace(".", ",") + " s",
+                    turn: (by: number) =>
+                      sketch({
+                        ...draft,
+                        think:
+                          (by > 0
+                            ? thoughts.find((t) => t > draft.think)
+                            : thoughts.findLast((t) => t < draft.think)) ??
+                          draft.think,
+                      }),
+                  },
+                ]
+              : []),
+            {
+              id: "side",
+              text: "Juegas",
+              value: { w: "Blancas", b: "Negras", "?": "Al azar" }[side],
+              turn: (by) => {
+                const all = ["w", "b", "?"] as const;
+                setSide(all[(all.indexOf(side) + by + 3) % 3]);
+              },
+            },
+          ] as Row[])
+        : []),
+      {
+        id: "start",
+        text: "Empezar",
+        act: () =>
+          start({
+            ...draft,
+            side: !robot
+              ? "w"
+              : side === "?"
+                ? Math.random() < 0.5
+                  ? "w"
+                  : "b"
+                : side,
+          }),
+      },
+      on
+        ? { id: "back", text: "Volver", act: () => show(over ? "over" : "") }
+        : out,
+    ];
+  const halt = useMenu(paused, () => show("")),
+    opts = useMenu(options, () => show(back)),
+    fresh = useMenu(setupRows, () => (on ? show(over ? "over" : "") : leave())),
+    end = useMenu(ended, () => show(""));
+  const menu = {
+    "": undefined,
+    pause: { title: "Pausa", rows: paused, menu: halt, note: undefined },
+    options: { title: "Opciones", rows: options, menu: opts, note: undefined },
+    setup: {
+      title: "Partida nueva",
+      rows: setupRows,
+      menu: fresh,
+      note: !robot
+        ? "Por turnos, aquí mismo"
+        : draft.level === custom
+          ? "Tú pones el Elo"
+          : (draft.level <= beaten ? "Vencido. " : "") +
+            levels[draft.level - 1].note,
+    },
+    over: { title: "", rows: ended, menu: end, note: undefined },
+  }[panel];
+  // El resultado se lee después de ver la última jugada.
+  useEffect(() => {
+    if (!over) return;
+    const t = setTimeout(() => {
+      end.point(0);
+      show((p) => p || "over");
+    }, 900);
+    return () => clearTimeout(t);
+  }, [!over]);
+  // La portada enseña la partida guardada: si ya acabó, el tablero vuelve al principio.
+  useEffect(() => {
+    if (!leaving) return;
+    look(undefined);
+    pick("");
+    promote("");
+    suggest("");
+    flip(false);
+    if (over) {
+      setMoves([]);
+      resign("");
+      begin(false);
+    }
+  }, [leaving]);
+  const focus = (s: string) => {
+    point(s);
+    steer(true);
+    board.current!.querySelector<HTMLElement>(`[data-square=${s}]`)!.focus();
+  };
+  useKeys((key, e) => {
+    if (menu) return menu.menu.key(key);
+    const here = (document.activeElement as HTMLElement | null)?.dataset.square,
+      way = key.startsWith("Arrow");
+    if (promoting) {
+      const all = [
+          ...board.current!.querySelectorAll<HTMLElement>(".promotion button"),
+        ],
+        i = all.indexOf(document.activeElement as HTMLElement);
+      if (way)
+        all[
+          (i +
+            (key === "ArrowUp" || key === "ArrowLeft" ? -1 : 1) +
+            all.length) %
+            all.length
+        ].focus();
+      else if (key === "Enter" || key === " ") all[Math.max(0, i)].click();
+      else if (key === "Escape") promote("");
+      else return false;
+    } else if (key === "Escape" && picked) pick("");
+    else if (key === "Escape" || key === "p") open("pause");
+    else if (key === "f") flip(!turned);
+    else if (key === "u") {
+      if (canUndo) undo();
+    } else if (key === "h") {
+      if (mine && !hinting) void help();
+    } else if (key === "Home" && moves.length) watch(0);
     else if (key === "End") watch(moves.length);
-    else if (here && key.startsWith("Arrow")) {
+    else if (key === "[" || key === "]") watch(at + (key === "[" ? -1 : 1));
+    else if (
+      (key === "ArrowLeft" || key === "ArrowRight") &&
+      !here &&
+      e.isTrusted &&
+      moves.length
+    )
+      watch(at + (key === "ArrowLeft" ? -1 : 1));
+    else if (way) {
+      // Con el mando, o al subir o bajar, el cursor entra en el tablero.
+      if (!here || !steered) return (focus(here || cursor), true);
       let [x, y] = place(here, flipped);
       x += key === "ArrowLeft" ? -1 : key === "ArrowRight" ? 1 : 0;
       y += key === "ArrowUp" ? -1 : key === "ArrowDown" ? 1 : 0;
-      if (x < 0 || y < 0 || x > 7 || y > 7) return false;
-      const to = flipped ? files[7 - x] + (y + 1) : files[x] + (8 - y);
-      point(to);
-      board.current!.querySelector<HTMLElement>(`[data-square=${to}]`)!.focus();
-    } else if (
-      (key === "ArrowLeft" || key === "ArrowRight") &&
-      moves.length &&
-      (focus === document.body || focus?.closest(".moves"))
-    )
-      watch(at + (key === "ArrowLeft" ? -1 : 1));
-    else return false;
+      if (x < 0 || y < 0 || x > 7 || y > 7) return true;
+      focus(flipped ? files[7 - x] + (y + 1) : files[x] + (8 - y));
+    } else if ((key === "Enter" || key === " ") && (here || !e.isTrusted)) {
+      steer(true);
+      if (on && !live) watch(moves.length);
+      else choose(here || cursor);
+    } else return false;
     return true;
   }, active);
+  useGamepad(
+    {
+      a: "Enter",
+      b: "Escape",
+      start: "p",
+      x: "u",
+      y: "h",
+      l: "[",
+      r: "]",
+      select: "f",
+    },
+    active,
+  );
   useEffect(() => {
     const box = list.current,
       e = box?.querySelector<HTMLElement>("[aria-current]");
@@ -606,7 +766,7 @@ export default function ChessGameView({ active }: { active: boolean }) {
         : live
           ? box.scrollHeight
           : 0;
-  }, [at, moves, asking]);
+  }, [at, moves, panel]);
   const last = moves[at - 1],
     position = useMemo(() => (fen ? new Chess(fen) : undefined), [fen]),
     check =
@@ -624,38 +784,6 @@ export default function ChessGameView({ active }: { active: boolean }) {
       0,
     );
   const lead = force("w") - force("b");
-  const seat = (color: "w" | "b") => {
-    const bot = !friend && color !== game.side;
-    return (
-      <Player
-        color={color}
-        engine={bot}
-        name={
-          bot
-            ? "Stockfish"
-            : friend || !on
-              ? color === "w"
-                ? "Blancas"
-                : "Negras"
-              : d.p.name
-        }
-        note={
-          bot && on
-            ? thinking
-              ? "Pensando…"
-              : rivalName(game)
-            : !friend && on
-              ? color === "w"
-                ? "Blancas"
-                : "Negras"
-              : undefined
-        }
-        lost={loot(color)}
-        lead={color === "w" ? lead : -lead}
-        turn={on && !over && turn === color}
-      />
-    );
-  };
   const arrow = (m: string, kind: string) => {
     const [ax, ay] = place(m.slice(0, 2), flipped),
       [bx, by] = place(m.slice(2, 4), flipped),
@@ -690,31 +818,142 @@ export default function ChessGameView({ active }: { active: boolean }) {
       y = Math.floor(i / 8);
     return flipped ? files[7 - x] + (y + 1) : files[x] + (8 - y);
   });
-  const [up, down]: ("w" | "b")[] = flipped ? ["w", "b"] : ["b", "w"];
+  const [low, high]: ("w" | "b")[] = flipped ? ["w", "b"] : ["b", "w"];
+  // Lo que ha comido cada bando, al lado de su mitad del tablero.
+  const tray = (color: "w" | "b") => {
+    const lost = loot(color),
+      ahead = color === "w" ? lead : -lead;
+    return (
+      <div
+        className="tray"
+        aria-label={
+          lost.length ? lost.length + " piezas capturadas" : undefined
+        }
+      >
+        {lost.map((p, i) => (
+          <img
+            key={i}
+            className={p === lost[i - 1] ? "same" : ""}
+            src={`/chess/${color === "w" ? "b" : "w"}${p.toUpperCase()}.svg`}
+            alt=""
+          />
+        ))}
+        {ahead > 0 && <b>+{ahead}</b>}
+      </div>
+    );
+  };
+  const [, resize] = useState(0);
+  useEffect(() => {
+    const again = () => resize((n) => n + 1);
+    window.addEventListener("resize", again);
+    return () => window.removeEventListener("resize", again);
+  }, []);
+  // La casilla mide puntos enteros, y las letras de la pantalla son múltiplos de ocho.
+  const tall = portrait(),
+    whole = gear.frame === "console" && !tall,
+    p = !tall && innerHeight >= 940 && innerWidth >= 1500 ? 24 : 16,
+    wide = p * 20,
+    c = Math.floor(
+      tall
+        ? Math.min((innerWidth - 40) / 8, (innerHeight - 420) / 8)
+        : Math.min(
+            (innerHeight * (whole ? 0.78 : 0.85)) / 8,
+            (innerWidth - wide - 130) / 8,
+          ),
+    );
+  const lit = (axis: 0 | 1, i: number) => {
+    if (won && over) return " win";
+    if (!last || !on) return "";
+    if (place(last.slice(2, 4), flipped)[axis] === i) return " on";
+    return place(last.slice(0, 2), flipped)[axis] === i ? " from" : "";
+  };
+  const lights = (axis: 0 | 1) => (
+    <div className={axis ? "leds rows" : "leds"} aria-hidden="true">
+      {files.map((f, i) => (
+        <i
+          key={f}
+          className={lit(axis, i)}
+          style={{ animationDelay: i * 90 + "ms" }}
+        />
+      ))}
+    </div>
+  );
+  // Letras y números van en el marco: las piezas no los tapan.
+  const signs = (axis: 0 | 1) => (
+    <div className={axis ? "signs rows" : "signs"} aria-hidden="true">
+      {files.map((f, i) => (
+        <span key={f}>
+          {axis ? (flipped ? i + 1 : 8 - i) : files[flipped ? 7 - i : i]}
+        </span>
+      ))}
+    </div>
+  );
+  const long = !!at && spanish(history[at - 1].san).length > 5;
+  const headline = trouble
+    ? "Error"
+    : over
+      ? !over.winner
+        ? "Tablas"
+        : friend
+          ? "Ganan " + (over.winner === "w" ? "blancas" : "negras")
+          : won
+            ? "¡Has ganado!"
+            : "Gana Stockfish"
+      : !live
+        ? "Repasando"
+        : thinking || his
+          ? "Pensando" + "..."
+          : friend
+            ? "Van " + (turn === "w" ? "blancas" : "negras")
+            : "Te toca";
+  const key = (
+    i: number,
+    run: () => void,
+    enabled = true,
+    pressed?: boolean,
+    label: string = caps[i][0],
+  ) => (
+    <button
+      type="button"
+      tabIndex={-1}
+      disabled={!enabled}
+      aria-pressed={pressed}
+      onClick={() => {
+        run();
+        play("tick");
+      }}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d={caps[i][1]} fill="currentColor" />
+      </svg>
+      <span>{label}</span>
+    </button>
+  );
   return (
-    <Cabinet name="Ajedrez" hue={65}>
-      <div className={"table" + (meter === "on" ? " metered" : "")}>
-        <div className="play">
-          {seat(up)}
-          <div className="battle">
-            {meter === "on" && (
-              <div
-                className={"meter" + (flipped ? " flipped" : "")}
-                role="img"
-                aria-label={
-                  score ? "Valoración " + label(score) : "Sin valoración"
-                }
-              >
-                <i
-                  style={{
-                    height: (score ? 50 + chance(score) * 50 : 50) + "%",
-                  }}
-                />
-                <b className={score && chance(score) < 0 ? "black" : ""}>
-                  {score ? label(score) : ""}
-                </b>
-              </div>
-            )}
+    <Room
+      game="chess"
+      name="Ajedrez"
+      frame={gear.frame}
+      effects={gear.effects}
+      style={
+        {
+          "--c": c + "px",
+          "--size": c * 8 + "px",
+          "--p": p + "px",
+          "--big": "48px",
+          "--side": wide + "px",
+        } as React.CSSProperties
+      }
+    >
+      {gear.frame !== "none" && !whole && <Grain />}
+      <div className="mate">
+        {whole && <Grain />}
+        <div className="plank">
+          {lights(0)}
+          {lights(1)}
+          {signs(0)}
+          {signs(1)}
+          <div className="stage" data-screen="soft" data-ready="">
             <div
               className={
                 "checkers" +
@@ -731,6 +970,8 @@ export default function ChessGameView({ active }: { active: boolean }) {
                 if (!s) return;
                 e.preventDefault();
                 if (on && !live) return watch(moves.length);
+                steer(false);
+                if (menu) return;
                 if (own(s) && !promoting) {
                   drag.current = {
                     from: s,
@@ -766,7 +1007,7 @@ export default function ChessGameView({ active }: { active: boolean }) {
               onClick={(e) => {
                 // Con el teclado no hay puntero: Intro llega como clic.
                 const s = (e.target as HTMLElement).dataset.square;
-                if (e.detail === 0 && s) choose(s);
+                if (e.detail === 0 && s && !menu) choose(s);
               }}
             >
               {squares.map((s, i) => {
@@ -782,6 +1023,7 @@ export default function ChessGameView({ active }: { active: boolean }) {
                     className={[
                       "square",
                       (x + y) % 2 ? "dark" : "light",
+                      steered && s === cursor && "here",
                       picked === s && "picked",
                       last && (last.startsWith(s) || last.slice(2, 4) === s)
                         ? "last"
@@ -798,10 +1040,7 @@ export default function ChessGameView({ active }: { active: boolean }) {
                         : "") +
                       (to ? ", posible" : "")
                     }
-                  >
-                    {x === 0 && <small className="rank">{s[1]}</small>}
-                    {y === 7 && <small className="file">{s[0]}</small>}
-                  </button>
+                  ></button>
                 );
               })}
               <Men men={men} flipped={flipped} dragging={lifted} />
@@ -854,184 +1093,149 @@ export default function ChessGameView({ active }: { active: boolean }) {
                   ))}
                 </div>
               )}
-              {won && live && <Confetti />}
             </div>
           </div>
-          {seat(down)}
         </div>
-        <div className="desk">
-          {asking ? (
-            <NewGame
-              start={start}
-              last={game}
-              cancel={on ? () => ask(false) : undefined}
-            />
-          ) : (
-            <>
-              <div className={"state" + (over ? " end" : "")} role="status">
-                {trouble ? (
-                  <>
-                    <b>{trouble}</b>
-                    <button className="secondary" onClick={() => fail("")}>
-                      Reintentar
+        <div
+          className={"flank " + (skin === "lcd" ? "retro" : skin)}
+          data-panel=""
+        >
+          <div className="lcd">
+            <div className={"glass" + (menu ? " menu" : "")}>
+              {(!menu || panel === "over") && (
+                <div className="state" role="status">
+                  <b className={thinking ? "wait" : undefined}>
+                    {say(
+                      (live && !over && !trouble && chess.inCheck()
+                        ? "Jaque. "
+                        : "") + headline,
+                    )}
+                  </b>
+                  {trouble ? (
+                    <button type="button" onClick={() => fail("")}>
+                      {say(trouble + ". Reintentar")}
                     </button>
-                  </>
-                ) : over ? (
-                  <>
-                    <b>
-                      {!over.winner
-                        ? "Tablas"
-                        : friend
-                          ? "Ganan " +
-                            (over.winner === "w" ? "blancas" : "negras")
-                          : won
-                            ? "¡Has ganado!"
-                            : "Gana Stockfish"}
-                    </b>
-                    <small>{over.why}</small>
-                  </>
-                ) : (
-                  <>
-                    <b>
-                      {!live
-                        ? "Repasando"
-                        : thinking || his
-                          ? "Juega Stockfish"
-                          : friend
-                            ? "Juegan " + (turn === "w" ? "blancas" : "negras")
-                            : "Te toca"}
-                    </b>
-                    <small>
-                      {!live
-                        ? "Toca el tablero para volver a la partida"
-                        : chess.inCheck()
-                          ? "Jaque"
-                          : "Jugada " + (Math.floor(moves.length / 2) + 1)}
-                    </small>
-                  </>
-                )}
-              </div>
-              <div className="moves" ref={list} aria-label="Jugadas">
-                {!history.length && (
-                  <p>Aquí irán las jugadas. Toca una para volver a verla.</p>
-                )}
-                {history.map((m, i) => (
-                  <React.Fragment key={i}>
-                    {i % 2 === 0 && <small>{i / 2 + 1}</small>}
-                    <button
-                      aria-current={i + 1 === at ? "step" : undefined}
-                      onClick={() => watch(i + 1)}
-                    >
-                      {spanish(m.san)}
-                    </button>
-                  </React.Fragment>
-                ))}
-              </div>
-              <div className="row browse">
-                <button
-                  aria-label="Al principio"
-                  disabled={!at}
-                  onClick={() => watch(0)}
-                >
-                  <ChevronsLeft />
-                </button>
-                <button
-                  aria-label="Jugada anterior"
-                  disabled={!at}
-                  onClick={() => watch(at - 1)}
-                >
-                  <ChevronLeft />
-                </button>
-                <button
-                  aria-label="Jugada siguiente"
-                  disabled={live}
-                  onClick={() => watch(at + 1)}
-                >
-                  <ChevronRight />
-                </button>
-                <button
-                  aria-label="A la última"
-                  disabled={live}
-                  onClick={() => watch(moves.length)}
-                >
-                  <ChevronsRight />
-                </button>
-              </div>
-              {over ? (
-                <div className="row">
-                  <button className="primary" onClick={() => start(game)}>
-                    Revancha
-                  </button>
-                  <button className="secondary" onClick={() => ask(true)}>
-                    <Plus /> Cambiar rival
-                  </button>
-                </div>
-              ) : (
-                <div className="commands">
-                  <button disabled={!canUndo} onClick={undo}>
-                    <Undo2 /> Deshacer
-                  </button>
-                  <button disabled={!mine || hinting} onClick={help}>
-                    <Lightbulb /> {hinting ? "Buscando…" : "Pista"}
-                  </button>
-                  <button
-                    disabled={!moves.length}
-                    onClick={() => {
-                      const loser = friend ? turn : game.side;
-                      resign(loser);
-                      look(undefined);
-                      pick("");
-                      finish(loser === "w" ? "b" : "w");
-                      save(game, null);
-                    }}
-                  >
-                    <Flag /> Rendirse
-                  </button>
-                  <button onClick={() => ask(true)}>
-                    <Plus /> Nueva
-                  </button>
+                  ) : over ? (
+                    <small>{say(over.why)}</small>
+                  ) : (
+                    <>
+                      <strong className={long ? "long" : undefined}>
+                        {at ? spanish(history[at - 1].san) : "--"}
+                      </strong>
+                    </>
+                  )}
                 </div>
               )}
-              <div className="commands small">
-                <button
-                  aria-pressed={meter === "on"}
-                  onClick={() => setMeter(meter === "on" ? "off" : "on")}
-                >
-                  <Gauge /> Valoración
-                </button>
-                <button onClick={() => flip(!turned)}>
-                  <ArrowUpDown /> Girar tablero
-                </button>
-                {friend && (
-                  <button
-                    aria-pressed={follow === "on"}
-                    onClick={() => {
-                      flip(false);
-                      setFollow(follow === "on" ? "off" : "on");
-                    }}
-                  >
-                    <UserRound /> Girar en cada turno
-                  </button>
-                )}
-                {!!moves.length && (
-                  <button
-                    onClick={() =>
-                      navigator.clipboard
-                        .writeText(pgn(moves, game, d.p.name, over))
-                        .then(
-                          () => msg("Partida copiada en formato PGN."),
-                          () => msg("El navegador no ha dejado copiar."),
-                        )
-                    }
-                  >
-                    <Copy /> Copiar PGN
-                  </button>
-                )}
-              </div>
-            </>
-          )}
+              {menu ? (
+                <Lines {...menu} say={say} />
+              ) : (
+                <>
+                  {meter === "on" && (
+                    <div
+                      className="meter"
+                      role="img"
+                      aria-label={
+                        score ? "Valoración " + label(score) : "Sin valoración"
+                      }
+                    >
+                      <i>
+                        <u
+                          style={{
+                            width: (score ? 50 + chance(score) * 50 : 50) + "%",
+                          }}
+                        />
+                      </i>
+                      <b>{score ? label(score) : "..."}</b>
+                    </div>
+                  )}
+                  <div className="roll">
+                    <div className="moves" ref={list} aria-label="Jugadas">
+                      {history.map((m, i) => (
+                        <React.Fragment key={i}>
+                          {i % 2 === 0 && <small>{i / 2 + 1}</small>}
+                          <button
+                            type="button"
+                            tabIndex={-1}
+                            aria-current={i + 1 === at ? "step" : undefined}
+                            onClick={() => watch(i + 1)}
+                          >
+                            {spanish(m.san)}
+                          </button>
+                        </React.Fragment>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="loot">
+                    {tray(low)}
+                    {tray(high)}
+                  </div>
+                  <p className="foe">
+                    {say(
+                      friend
+                        ? "Dos personas"
+                        : game.level === custom
+                          ? "Stockfish " + game.elo
+                          : rivalName(game),
+                    )}
+                  </p>
+                </>
+              )}
+            </div>
+            <span className="brandname" aria-hidden="true">
+              megu mate
+            </span>
+          </div>
+          <div className="keys">
+            {key(0, undo, !panel && canUndo)}
+            {key(
+              1,
+              () => void help(),
+              mine && !hinting,
+              undefined,
+              hinting ? "Buscando" : undefined,
+            )}
+            {key(2, () => flip(!turned))}
+            {key(3, () => watch(at - 1), !!at && !panel)}
+            {key(4, () => watch(at + 1), !live && !panel)}
+            {key(
+              5,
+              () => setMeter(meter === "on" ? "off" : "on"),
+              !panel,
+              meter === "on",
+            )}
+          </div>
+          <button
+            type="button"
+            className="go"
+            tabIndex={-1}
+            onClick={() => {
+              if (menu) menu.menu.run(menu.menu.cursor);
+              else open(over ? "over" : "pause");
+            }}
+          >
+            {menu ? "Elegir" : "Menú"}
+          </button>
         </div>
       </div>
-    </Cabinet>
+    </Room>
+  );
+}
+// Vetas de la madera de la portada.
+function Grain() {
+  return (
+    <svg
+      className="grain"
+      viewBox="0 0 940 700"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M0 30Q300 8 560 34T940 22M0 90Q300 70 640 96T940 84M0 190Q200 176 420 200T940 180M0 300Q260 318 520 296T940 306M0 410Q300 396 600 420T940 404M0 520Q240 506 500 528T940 512M0 612Q320 632 580 606T940 620M0 676Q320 690 560 670T940 682"
+        fill="none"
+        stroke="#3f190b"
+        strokeOpacity=".2"
+        strokeWidth="3"
+      />
+    </svg>
   );
 }

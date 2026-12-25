@@ -39,3 +39,27 @@ export function place(square: string, flipped = false) {
     y = 8 - Number(square[1]);
   return flipped ? [7 - x, 7 - y] : [x, y];
 }
+// La última jugada, como en la pantalla del Megu Mate. Sin reglas no se sabe si dio jaque.
+export function note(moves: string[]) {
+  const m = moves.at(-1)!,
+    before = trace(moves.slice(0, -1)),
+    man = before.find((x) => x.at === m.slice(0, 2)),
+    to = m.slice(2, 4),
+    took = before.length !== trace(moves).length;
+  if (!man) return "--";
+  if (man.type === "K" && Math.abs(m.charCodeAt(0) - m.charCodeAt(2)) === 2)
+    return m[2] === "g" ? "O-O" : "O-O-O";
+  const names: Record<string, string> = {
+    K: "R",
+    Q: "D",
+    R: "T",
+    B: "A",
+    N: "C",
+  };
+  return (
+    (names[man.type] || (took ? m[0] : "")) +
+    (took ? "x" : "") +
+    to +
+    (m[4] ? "=" + names[m[4].toUpperCase()] : "")
+  );
+}
