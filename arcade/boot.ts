@@ -8,6 +8,7 @@ import type { Shelf } from "./stand";
 export const boots = {
   megu: "Generaciones",
   canal: "Canal 3",
+  cartucho: "Cartucho",
   random: "Aleatorio",
   none: "Ninguno",
 };
@@ -21,10 +22,14 @@ export type Span = keyof typeof spans;
 export const bootNames = Object.keys(boots) as Boot[],
   spanNames = Object.keys(spans) as Span[];
 
+// El lienzo no pide la letra por su cuenta: hay que tenerla antes de pintar.
+const letters = () =>
+  void document.fonts.load('26px "Press Start 2P"').catch(() => {});
 let towers: number[] | undefined;
 // Se pide al pulsar Arcade en el menú y sale en cuanto el estante está montado.
 export function greet(memory: number[]) {
   towers = memory;
+  letters();
 }
 // Al azar, pero nunca dos veces seguidas el mismo.
 function pick(which: Boot) {
@@ -79,6 +84,7 @@ export function boot(shelf: Shelf, onReveal: () => void) {
 // Vista previa desde Ajustes. Sin estante a la vista, el logo no viaja: se funde.
 export function preview(which: Boot, short: boolean, done: () => void) {
   if (which === "none") return void done();
+  letters();
   const shelf = document.querySelector(".ma.vis"),
     logo = shelf?.querySelector<HTMLElement>(".ma-logo") ?? undefined,
     mark = logo?.querySelector("svg") ?? undefined;
