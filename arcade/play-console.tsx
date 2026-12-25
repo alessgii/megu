@@ -2,13 +2,12 @@ import "@fontsource/press-start-2p/latin-400.css";
 import React, { useEffect, useRef, useState } from "react";
 import {
   BIOS,
+  begin,
   drawPanel,
   gamesOf,
   hasBios,
   parentOf,
   refreshRoms,
-  shelfNote,
-  shelfRows,
   shell,
   systems,
   titleOf,
@@ -17,7 +16,7 @@ import {
   type Rom,
   type System,
 } from "./consolas";
-import { hushed, light, play, useInterruption, useKeys } from "./kit";
+import { hushed, light, useInterruption, useKeys } from "./kit";
 import { pads } from "./pads";
 import type { Spot } from "./lcd";
 import {
@@ -33,16 +32,7 @@ import {
   type Row,
 } from "./room";
 
-type Phase =
-  | "shelf"
-  | "card"
-  | "remove"
-  | "options"
-  | "controls"
-  | "load"
-  | "play"
-  | "pause"
-  | "fail";
+type Phase = "options" | "controls" | "load" | "play" | "pause" | "fail";
 type Button =
   | "a"
   | "b"
@@ -141,10 +131,13 @@ const wrap = (s: string, n: number) => {
 
 export default function ConsoleGame({
   system,
+  rom: file,
   active,
   leaving,
 }: {
   system: System;
+  // El archivo elegido en el estante.
+  rom: string;
   active: boolean;
   leaving: boolean;
 }) {
@@ -152,20 +145,17 @@ export default function ConsoleGame({
     [W, H] = it.screen,
     look = useLook(system),
     roms = useRoms();
-  const [phase, enter] = useState<Phase>("shelf"),
-    [back, from] = useState<"shelf" | "pause">("shelf"),
-    [picked, pick] = useState<Rom>(),
+  const [phase, enter] = useState<Phase>("load"),
+    picked = gamesOf(system).find((r) => r.file === file),
     [running, run] = useState(false),
     [done, progress] = useState<number>(),
     [notice, tell] = useState(""),
     [saving, busy] = useState(false),
-    [over, hover] = useState(false),
     [spots, place] = useState<Spot[]>([]),
     [ready, prepare] = useState(false),
     [font, typeset] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null),
     frame = useRef<HTMLIFrameElement>(null),
-    input = useRef<HTMLInputElement>(null),
     machine = useRef<Machine>(undefined),
     // Cada arranque tiene su número: lo que llegue tarde de otro no cuenta.
     turn = useRef(0),
@@ -181,7 +171,6 @@ export default function ConsoleGame({
   async function boot(rom: Rom, fresh: boolean) {
     const mine = ++turn.current,
       late = () => mine !== turn.current;
-    pick(rom);
     tell("");
     progress(undefined);
     go("load");
@@ -343,17 +332,16 @@ export default function ConsoleGame({
   async function resume() {
     await writing.current;
     const m = machine.current;
-    if (!m) return go("shelf");
+    if (!m) return leave();
     m.freeze(false, !hushed());
     m.hold(false);
     m.volume(!hushed());
     go("play");
   }
   // El juego sigue abierto en «pausa» hasta que se ha guardado.
-  async function finish(then: () => void) {
+  async function finish() {
     await writing.current;
-    off();
-    then();
+    leave();
   }
   // De vez en cuando se guarda la pila, por si se va la luz.
   useEffect(() => {
@@ -399,137 +387,50 @@ export default function ConsoleGame({
     [],
   );
   useInterruption(() => void halt(), active);
+  // Arranca cuando la cámara ha llegado y se sabe qué juegos hay.
+  const begun = useRef(false);
   useEffect(() => {
-    if (leaving) go("shelf");
-  }, [leaving]);
-
-  // ---------- Agregar juegos ----------
-  async function add(list: Iterable<File>) {
-    const all = [...list];
-    if (!all.length) return;
-    go("shelf");
-    const wrong: string[] = [];
-    let good = 0,
-      other = "";
-    for (const [i, f] of all.entries()) {
-      tell(
-        "Copiando " + (all.length > 1 ? i + 1 + " de " + all.length : f.name),
-      );
-      try {
-        const r = await fetch("/roms/" + encodeURIComponent(f.name), {
-            method: "PUT",
-            headers: raw,
-            body: f,
-          }),
-          d = await r.json();
-        if (!r.ok) throw new Error(d.error);
-        good++;
-        if (d.system !== system) other = systems[d.system as System].name;
-      } catch (e) {
-        wrong.push(
-          e instanceof Error && e.message ? e.message : "No se pudo copiar",
-        );
-      }
+    if (!active || !roms || begun.current) return;
+    begun.current = true;
+    if (!picked) {
+      tell("Ese juego ya no está");
+      return go("fail");
     }
-    await refreshRoms();
-    tell(wrong[0] || (other ? "Guardado en " + other : ""));
-    play(good ? "bonus" : "lose");
-  }
-  async function discard() {
-    if (picked)
-      await fetch(`/roms/${system}/${encodeURIComponent(picked.file)}`, {
-        method: "DELETE",
-      });
-    await refreshRoms();
-    menu.shelf.point(0);
-    go("shelf");
-  }
+    const fresh = begin.fresh === file || !picked.left;
+    begin.fresh = "";
+    void boot(picked, fresh);
+  }, [active, roms]);
 
   // ---------- Menús ----------
-  const open = (p: "shelf" | "pause") => {
-    from(p);
-    menu.options.point(0);
-    go("options");
-  };
-  const rows: Record<"shelf" | "card" | "remove" | "options" | "pause", Row[]> =
-    {
-      shelf: shelfRows(system).map((r) => ({
-        ...r,
+  const rows: Record<"options" | "pause", Row[]> = {
+    options: [
+      ...look.rows,
+      { id: "controls", text: "Controles", act: () => go("controls") },
+      { id: "back", text: "Volver", act: () => go("pause") },
+    ],
+    pause: [
+      { id: "resume", text: "Seguir", act: () => void resume() },
+      {
+        id: "again",
+        text: "Reiniciar",
+        act: () =>
+          void resume().then(() => {
+            machine.current?.reset();
+          }),
+      },
+      {
+        id: "options",
+        text: "Opciones",
         act: () => {
-          if (r.id === "add") input.current?.click();
-          else if (r.id === "options") open("shelf");
-          else if (r.id === "leave") leave();
-          else {
-            tell("");
-            pick(gamesOf(system).find((g) => "rom:" + g.file === r.id));
-            menu.card.point(0);
-            go("card");
-          }
+          menu.options.point(0);
+          go("options");
         },
-      })),
-      card: [
-        ...(picked?.left
-          ? [
-              { id: "go", text: "Seguir", act: () => boot(picked, false) },
-              {
-                id: "fresh",
-                text: "Desde el principio",
-                act: () => boot(picked, true),
-              },
-            ]
-          : [
-              {
-                id: "go",
-                text: "Jugar",
-                act: () => picked && boot(picked, true),
-              },
-            ]),
-        {
-          id: "remove",
-          text: "Quitar juego",
-          act: () => {
-            menu.remove.point(0);
-            go("remove");
-          },
-        },
-        { id: "back", text: "Volver", act: () => go("shelf") },
-      ],
-      remove: [
-        { id: "no", text: "No, dejarlo", act: () => go("card") },
-        { id: "yes", text: "Quitar", act: () => void discard() },
-      ],
-      options: [
-        ...look.rows,
-        { id: "controls", text: "Controles", act: () => go("controls") },
-        { id: "back", text: "Volver", act: () => go(back) },
-      ],
-      pause: [
-        { id: "resume", text: "Seguir", act: () => void resume() },
-        {
-          id: "again",
-          text: "Reiniciar",
-          act: () =>
-            void resume().then(() => {
-              machine.current?.reset();
-            }),
-        },
-        { id: "options", text: "Opciones", act: () => open("pause") },
-        {
-          id: "other",
-          text: "Otro juego",
-          act: () =>
-            void finish(() => {
-              go("shelf");
-            }),
-        },
-        { id: "leave", text: "Al estante", act: () => void finish(leave) },
-      ],
-    };
+      },
+      { id: "leave", text: "Al estante", act: () => void finish() },
+    ],
+  };
   const menu = {
-    shelf: useMenu(rows.shelf, leave),
-    card: useMenu(rows.card, () => go("shelf")),
-    remove: useMenu(rows.remove, () => go("card")),
-    options: useMenu(rows.options, () => go(back)),
+    options: useMenu(rows.options, () => go("pause")),
     pause: useMenu(rows.pause, () => void resume()),
   };
   const list = phase in menu ? (phase as keyof typeof menu) : undefined;
@@ -562,22 +463,13 @@ export default function ConsoleGame({
       return true;
     }
     if (phase === "fail") {
-      if (!e.repeat) go("shelf");
+      if (!e.repeat) leave();
       return true;
     }
     if (phase === "load") {
       if (key !== "Escape" && key !== "z") return true;
       off();
-      go("card");
-      return true;
-    }
-    if (key === "Delete" && phase === "shelf") {
-      const r = rows.shelf[menu.shelf.cursor];
-      if (r?.id.startsWith("rom:")) {
-        pick(gamesOf(system).find((g) => "rom:" + g.file === r.id));
-        menu.remove.point(0);
-        go("remove");
-      }
+      leave();
       return true;
     }
     return list ? menu[list].key(key) : false;
@@ -644,7 +536,7 @@ export default function ConsoleGame({
     };
   }, [phase]);
   useGamepad(
-    { a: "Enter", b: "Escape", start: "Enter", x: "Delete" },
+    { a: "Enter", b: "Escape", start: "Enter" },
     active && phase !== "play",
   );
 
@@ -654,7 +546,7 @@ export default function ConsoleGame({
   }, []);
   const wide = Math.floor(W / 8) - 3;
   const panel: Panel | undefined =
-    phase === "play"
+    phase === "play" || (leaving && running)
       ? undefined
       : phase === "controls"
         ? { title: "Controles", rows: [], cursor: 0, table: it.help }
@@ -680,24 +572,10 @@ export default function ConsoleGame({
                 note: wrap(notice, wide),
               }
             : {
-                title: {
-                  shelf: it.brand,
-                  card: picked ? titleOf(picked).slice(0, wide) : "",
-                  remove: "¿Quitar el juego?",
-                  options: "Opciones",
-                  pause: "Pausa",
-                }[list!],
+                title: list === "options" ? "Opciones" : "Pausa",
                 rows: rows[list!],
                 cursor: menu[list!].cursor,
                 over: phase === "pause",
-                note:
-                  phase === "shelf"
-                    ? notice
-                      ? wrap(notice, wide).slice(0, 2)
-                      : shelfNote(system)
-                    : phase === "remove"
-                      ? ["TU PARTIDA SE CONSERVA"]
-                      : [],
               };
   const seen = JSON.stringify([panel, roms, font]);
   useEffect(() => {
@@ -776,19 +654,9 @@ export default function ConsoleGame({
         className={
           "emu" + (touch ? " touch" : "") + (phase === "play" ? " on" : "")
         }
-        onDragOver={(e) => {
-          e.preventDefault();
-          hover(true);
-        }}
-        onDragLeave={() => hover(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          hover(false);
-          if (!running) void add(e.dataTransfer.files);
-        }}
       >
         <div
-          className={"stage" + (over ? " over" : "")}
+          className={"stage"}
           data-screen
           data-ready={ready || undefined}
           data-phase={phase}
@@ -805,7 +673,7 @@ export default function ConsoleGame({
               title={picked ? titleOf(picked) : it.name}
               tabIndex={-1}
               className={
-                phase === "load" || leaving || (list && list !== "pause")
+                phase === "load" || phase === "options" || phase === "controls"
                   ? "away"
                   : undefined
               }
@@ -821,9 +689,7 @@ export default function ConsoleGame({
                 ? "Jugando a " + (picked ? titleOf(picked) : "")
                 : [
                     panel?.title,
-                    ...(phase === "shelf" || phase === "fail"
-                      ? panel?.note || []
-                      : []),
+                    ...(phase === "fail" ? panel?.note || [] : []),
                   ].join(". ")
             }
           />
@@ -835,7 +701,7 @@ export default function ConsoleGame({
               list && menu[list].point(rows[list].findIndex((r) => r.id === id))
             }
             run={(id) => {
-              if (phase === "fail") go("shelf");
+              if (phase === "fail") leave();
               else if (list)
                 menu[list].run(rows[list].findIndex((r) => r.id === id));
             }}
@@ -893,18 +759,6 @@ export default function ConsoleGame({
           </>
         )}
       </div>
-      <input
-        ref={input}
-        type="file"
-        multiple
-        hidden
-        accept={it.accept}
-        onChange={(e) => {
-          const files = [...(e.target.files || [])];
-          e.target.value = "";
-          void add(files);
-        }}
-      />
     </Room>
   );
 }

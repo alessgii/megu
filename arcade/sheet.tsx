@@ -1,0 +1,197 @@
+// Las opciones de una consola y del juego elegido, sobre el estante.
+import React, { useEffect, useRef, useState } from "react";
+import { navigate } from "../route";
+import {
+  addRoms,
+  begin,
+  gamesOf,
+  hasBios,
+  putCover,
+  refreshRoms,
+  systems,
+  titleOf,
+  useRoms,
+  type System,
+} from "./consolas";
+import { play, useKeys } from "./kit";
+import { useGamepad, useLook, useMenu, type Row } from "./room";
+
+// Un mando no puede abrir la ventana de archivos: el navegador solo lo permite con teclado o ratón.
+export const pointless =
+  "Con el mando no se pueden elegir archivos: usa el teclado o el ratón";
+export const allowed = () => navigator.userActivation?.isActive !== false;
+
+type Page = "main" | "remove" | "controls";
+export default function Sheet({
+  system,
+  file,
+  close,
+  tell,
+  browse,
+}: {
+  system: System;
+  file?: string;
+  close: () => void;
+  tell: (text: string) => void;
+  browse: () => void;
+}) {
+  useRoms();
+  const it = systems[system],
+    rom = gamesOf(system).find((r) => r.file === file),
+    look = useLook(system),
+    [page, turn] = useState<Page>("main"),
+    image = useRef<HTMLInputElement>(null);
+  const go = (p: Page) => {
+    turn(p);
+    menu.point(0);
+  };
+  const about: Row[] = rom
+      ? [
+          ...(rom.left
+            ? [
+                {
+                  id: "fresh",
+                  text: "Jugar desde el principio",
+                  act: () => {
+                    close();
+                    begin.fresh = rom.file;
+                    navigate({ page: "Arcade", game: system, rom: rom.file });
+                  },
+                },
+              ]
+            : []),
+          {
+            id: "cover",
+            text: "Cambiar portada",
+            act: () => (allowed() ? image.current?.click() : tell(pointless)),
+          },
+          ...(rom.cover?.own
+            ? [
+                {
+                  id: "uncover",
+                  text: "Quitar mi portada",
+                  act: () => void putCover(rom).then(tell),
+                },
+              ]
+            : []),
+          { id: "remove", text: "Quitar juego", act: () => go("remove") },
+        ]
+      : [],
+    general: Row[] = [
+      { id: "add", text: "Agregar juego", act: browse },
+      ...look.rows.map((r) =>
+        r.id === "full" ? { ...r, text: "Pantalla completa" } : r,
+      ),
+      { id: "controls", text: "Controles", act: () => go("controls") },
+    ],
+    rows: Row[] =
+      page === "main"
+        ? [...about, ...general]
+        : page === "remove"
+          ? [
+              { id: "no", text: "No, dejarlo", act: () => go("main") },
+              {
+                id: "yes",
+                text: "Quitar",
+                act: () => {
+                  close();
+                  void fetch(
+                    `/roms/${system}/${encodeURIComponent(rom!.file)}`,
+                    { method: "DELETE" },
+                  ).then(refreshRoms);
+                },
+              },
+            ]
+          : [{ id: "back", text: "Volver", act: () => go("main") }];
+  const menu = useMenu(rows, () => (page === "main" ? close() : go("main")));
+  useKeys((key, e) => {
+    if (e.repeat && !key.startsWith("Arrow")) return true;
+    if (key === "x" && page === "main") return (close(), true);
+    return menu.key(key) || key === "Tab";
+  }, true);
+  useGamepad({ a: "Enter", b: "Escape", x: "Escape", start: "Enter" }, true);
+  useEffect(() => play("turn"), []);
+  const here = useRef<HTMLButtonElement>(null);
+  useEffect(() => void here.current?.scrollIntoView({ block: "nearest" }));
+  const line = (r: Row) => {
+    const i = rows.indexOf(r),
+      on = i === menu.cursor;
+    return (
+      <button
+        key={r.id}
+        ref={on ? here : undefined}
+        type="button"
+        tabIndex={-1}
+        className={on ? "on" : undefined}
+        aria-current={on || undefined}
+        onPointerMove={(e) => e.pointerType === "mouse" && menu.point(i)}
+        onClick={() => menu.run(i)}
+      >
+        <span>{r.text}</span>
+        {r.value && <b>{r.value}</b>}
+      </button>
+    );
+  };
+  return (
+    <div className="ma-veil" data-scene={system} onClick={close}>
+      <section
+        className="ma-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Opciones"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {page === "controls" ? (
+          <>
+            <h2>Controles</h2>
+            <dl>
+              {it.help.map(([a, b]) => (
+                <React.Fragment key={a}>
+                  <dt>{a.toLowerCase()}</dt>
+                  <dd>{b.toLowerCase()}</dd>
+                </React.Fragment>
+              ))}
+            </dl>
+            {rows.map(line)}
+          </>
+        ) : page === "remove" ? (
+          <>
+            <h2>¿Quitar {titleOf(rom!)}?</h2>
+            <p>Se borra el juego. Tu partida se conserva.</p>
+            {rows.map(line)}
+          </>
+        ) : (
+          <>
+            {rom && <h2>{titleOf(rom)}</h2>}
+            {rows.filter((r) => about.includes(r)).map(line)}
+            <h2>{it.name}</h2>
+            {system === "neo" && !hasBios() && (
+              <p>
+                Falta neogeo.zip, la BIOS de Neo Geo. Agrégala como un juego.
+              </p>
+            )}
+            {rows.filter((r) => general.includes(r)).map(line)}
+          </>
+        )}
+        <input
+          ref={image}
+          type="file"
+          hidden
+          accept="image/png,image/jpeg,image/webp"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            if (f && rom) void putCover(rom, f).then(tell);
+          }}
+        />
+      </section>
+    </div>
+  );
+}
+export async function add(list: Iterable<File>, tell: (text: string) => void) {
+  const all = [...list];
+  if (!all.length) return;
+  const { good, said } = await addRoms(all, tell);
+  tell(said);
+  play(good ? "bonus" : "lose");
+}

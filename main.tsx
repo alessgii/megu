@@ -65,7 +65,7 @@ type Playing = {
 function App() {
   useArrows();
   const [d, set] = useState<State>(),
-    { page, id, query, filter, game, entry } = useRoute(),
+    { page, id, query, filter, game, rom, entry } = useRoute(),
     [extra, meet] = useState<Record<number, Anime>>({}),
     [error, msg] = useState(""),
     [down, fell] = useState(false),
@@ -456,7 +456,7 @@ function App() {
               </main>
             }
           >
-            <Arcade game={game} active={!busy} />
+            <Arcade game={game} rom={rom} active={!busy} />
           </Suspense>
         ) : page === "Buscar" ? (
           <SearchPage query={query} reload={load} />

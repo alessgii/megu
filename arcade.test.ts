@@ -790,28 +790,61 @@ test("consolas en el navegador: agregar, elegir, quitar y partidas", async (t) =
   assert.match(await policy(""), /frame-ancestors 'none'/);
 
   await p.goto(base + "#/arcade/advance");
-  const at2 = (name: string) => p.getByRole("button", { name, exact: true });
-  await at2("Prueba").waitFor();
-  const [chooser] = await Promise.all([
-    p.waitForEvent("filechooser"),
-    at2("Agregar juego").click(),
-  ]);
+  const at2 = (name: string) => p.getByRole("button", { name, exact: true }),
+    now = p.locator(".ma.vis .here .now");
+  const is = (name: string) =>
+    wait(async () => (await now.getAttribute("aria-label")) === name);
+  await is("Prueba");
+  // Con alguien siempre a la escucha, Playwright no deja de interceptar la ventana de archivos.
+  p.on("filechooser", () => {});
+  const files = async (key: string) => {
+    const [chooser] = await Promise.all([
+      p.waitForEvent("filechooser"),
+      p.keyboard.press(key),
+    ]);
+    return chooser;
+  };
+  const chooser = await files("y");
   await chooser.setFiles({
     name: "Otro juego.gba",
     mimeType: "application/octet-stream",
     buffer: Buffer.from("rom"),
   });
-  await at2("Otro juego").click();
-  await phase(p, "card");
-  await at2("Quitar juego").click();
-  await at2("Quitar").click();
-  await phase(p, "shelf");
-  await at2("Otro juego").waitFor({ state: "detached" });
+  // Izquierda y derecha cambian de juego; al volver a la consola sigue el último.
+  await at2("Otro juego").waitFor();
+  await is("Prueba");
+  await p.keyboard.press("ArrowLeft");
+  await is("Otro juego");
+  await p.keyboard.press("ArrowUp");
+  await p.locator(".ma[data-scene=super]").waitFor();
+  await p.keyboard.press("ArrowDown");
+  await is("Otro juego");
+  await p.reload();
+  await is("Otro juego");
+  // Las opciones se recorren con teclado y se queda con lo que hay debajo quieto.
+  await p.keyboard.press("x");
+  const sheet = p.getByRole("dialog", { name: "Opciones" });
+  await sheet.waitFor();
+  await (await files("Enter")).setFiles("tests/portada.png");
+  await sheet.getByRole("button", { name: "Quitar mi portada" }).waitFor();
+  await p.locator(".here .now img").waitFor({ state: "attached" });
+  await sheet.getByRole("button", { name: "Quitar juego" }).click();
+  await sheet.getByRole("button", { name: "Quitar", exact: true }).click();
+  await sheet.waitFor({ state: "detached" });
+  await is("Prueba");
   assert.deepEqual(await list(), ["kof98.zip", "Prueba (USA).gb"]);
   await p.goto(base + "#/arcade/neo");
-  await p.getByRole("button", { name: "The King of Fighters '98" }).waitFor();
-  await p.getByRole("img", { name: /NEOGEO\.ZIP/ }).waitFor();
+  await p.locator(".ma[data-scene=neo]").waitFor();
+  await is("The King of Fighters '98");
+  await p.keyboard.press("x");
+  await sheet.getByText("Falta neogeo.zip").waitFor();
   await p.keyboard.press("Escape");
-  await p.locator(".ma.vis .here h1", { hasText: "Megu Neo" }).waitFor();
+  await sheet.waitFor({ state: "detached" });
+  // Una dirección a un juego que ya no está lo dice y vuelve al estante.
+  await p.goto(base + "#/arcade/neo/no-existe.zip");
+  await phase(p, "fail");
+  await sleep(1200);
+  await p.keyboard.press("Enter");
+  await p.locator(".ma.vis[data-scene=neo]").waitFor();
   assert.deepEqual(errors, []);
 });

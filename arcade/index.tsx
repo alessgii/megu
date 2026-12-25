@@ -1,6 +1,6 @@
 import "./arcade.css";
 import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { type System } from "./consolas";
+import { isSystem, type System } from "./consolas";
 import ConsoleGame from "./play-console";
 import MinesGame from "./play-mines";
 import SnakeGame from "./play-snake";
@@ -11,12 +11,13 @@ export { greet } from "./boot";
 const chess = () => import("./play-chess");
 const ChessGame = lazy(chess);
 const consola =
-  (system: System) => (p: { active: boolean; leaving: boolean }) => (
-    <ConsoleGame system={system} {...p} />
+  (system: System) =>
+  (p: { active: boolean; leaving: boolean; rom?: string }) => (
+    <ConsoleGame system={system} {...p} rom={p.rom || ""} />
   );
 const games: Record<
   string,
-  React.ComponentType<{ active: boolean; leaving: boolean }>
+  React.ComponentType<{ active: boolean; leaving: boolean; rom?: string }>
 > = {
   tetris: TetrisGame,
   snake: SnakeGame,
@@ -29,19 +30,24 @@ const games: Record<
 
 export default function Arcade({
   game,
+  rom,
   active,
 }: {
   game: string;
+  rom: string;
   active: boolean;
 }) {
-  game = games[game] ? game : "";
+  // Una consola sin juego puesto es el estante, abierto por ella. Con uno, «neo/kof98.zip».
+  const at = games[game] ? game : "";
+  game = !isSystem(at) ? at : rom ? at + "/" + rom : "";
   // El juego sigue montado mientras la cámara sale de él.
   const [{ shown, flight }, show] = useState<{
       shown: string;
       flight: "" | "in" | "out";
     }>({ shown: game, flight: "" }),
     room = useRef<HTMLDivElement>(null),
-    Game = games[shown];
+    [name, ...file] = shown.split("/"),
+    Game = games[name];
   // El ajedrez pesa más: se trae mientras se mira el estante.
   useEffect(() => {
     const t = setTimeout(() => void chess().catch(() => {}), 1200);
@@ -50,7 +56,7 @@ export default function Arcade({
   return (
     <>
       <ShelfPage
-        {...{ game, active, room }}
+        {...{ game, at, active, room }}
         change={(shown, flight) => show({ shown, flight })}
       />
       <div ref={room} className={flight === "in" ? "arriving" : undefined}>
@@ -58,6 +64,7 @@ export default function Arcade({
           <Suspense fallback={<main className="room" />}>
             <Game
               key={shown}
+              rom={file.join("/")}
               active={active && !flight}
               leaving={flight === "out"}
             />

@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { navigate } from "../route";
 import { boot } from "./boot";
 import { fade, fly } from "./camera";
@@ -7,7 +8,6 @@ import {
   gamesOf,
   shell,
   systems,
-  titleOf,
   useRoms,
   type System,
 } from "./consolas";
@@ -17,6 +17,7 @@ import { levels } from "./mines";
 import { note, place, trace } from "./position";
 import { coverSnake } from "./play-snake";
 import { coverTetris } from "./play-tetris";
+import Sheet, { add, allowed, pointless } from "./sheet";
 import { mountStand, type Shelf, type Some } from "./stand";
 
 // Al volver de un juego, el estante se abre por él.
@@ -109,9 +110,7 @@ function useScenes(): Some[] {
       action: saved ? "Seguir" : "Jugar",
     },
     ...(Object.keys(systems) as System[]).map((id) => {
-      const it = systems[id],
-        mine = gamesOf(id),
-        paused = mine.filter((r) => r.left).sort((a, b) => b.left - a.left)[0];
+      const it = systems[id];
       return {
         id,
         name: it.name,
@@ -120,12 +119,8 @@ function useScenes(): Some[] {
         size: it.size,
         screen: it.hole,
         device: () => shell(id),
-        info: !mine.length
-          ? "Pon tus juegos " + it.kinds.toLowerCase().replaceAll(" ", ", ")
-          : paused
-            ? "A medias: " + titleOf(paused)
-            : mine.length + (mine.length > 1 ? " juegos" : " juego"),
-        action: mine.length ? "Elegir" : "Abrir",
+        games: gamesOf(id),
+        info: "Pon tus juegos " + it.kinds.toLowerCase().replaceAll(" ", ", "),
       };
     }),
   ];
@@ -133,11 +128,14 @@ function useScenes(): Some[] {
 
 export default function ShelfPage({
   game,
+  at,
   active,
   room,
   change,
 }: {
+  // El juego abierto y la consola en la que está la dirección.
   game: string;
+  at: string;
   active: boolean;
   room: React.RefObject<HTMLDivElement | null>;
   // El juego que hay montado, y si la cámara está entrando o saliendo de él.
@@ -154,6 +152,10 @@ export default function ShelfPage({
       shown: game,
       flying: false,
     }),
+    [sheet, open] = useState<{ system: System; file?: string }>(),
+    [notice, tell] = useState(""),
+    [over, hover] = useState(false),
+    input = useRef<HTMLInputElement>(null),
     intro = useRef<{ skip: () => void }>(undefined),
     now = useRef({ game, best, change });
   state.current.active = active;
@@ -192,7 +194,13 @@ export default function ShelfPage({
         if (!to && e && s.active && !s.idle && !calm()) {
           now.current.change(s.shown, "out");
           refresh();
-          made.place(s.shown);
+          made.place(...split(s.shown));
+          // Lo que se estuviera guardando termina antes de soltar el juego.
+          for (const until = performance.now() + 6000; ;) {
+            await new Promise(requestAnimationFrame);
+            if (!e.querySelector("[data-saving]")) break;
+            if (performance.now() > until) break;
+          }
           // Un cuadro para que el juego enseñe su menú, que es lo que hay en la portada.
           await new Promise(requestAnimationFrame);
           await new Promise(requestAnimationFrame);
@@ -203,7 +211,7 @@ export default function ShelfPage({
           if (s.active && !s.idle) return made.settle();
         } else {
           refresh();
-          last = s.shown;
+          last = split(s.shown)[0];
           s.shown = to;
           now.current.change(to, "");
         }
@@ -219,12 +227,14 @@ export default function ShelfPage({
       leaving = false;
     const made = mountStand({
       scenes,
-      start: game || last,
-      onPlay(id) {
+      start: at || last,
+      onPlay(id, rom) {
         if (gone) return;
         last = id;
-        navigate({ page: "Arcade", game: id });
+        navigate({ page: "Arcade", game: id, rom });
       },
+      onMore: (id, file) => open({ system: id as System, file }),
+      onAdd: browse,
       onExit() {
         if (gone) return;
         leaving = true;
@@ -266,6 +276,38 @@ export default function ShelfPage({
     if (state.current.open) settle();
   }, [active]);
   useEffect(() => void travel(), [game]);
+  useEffect(() => {
+    if (at && !game) shelf.current?.go(at);
+  }, [at]);
+  useEffect(() => shelf.current?.hush(!!sheet), [sheet]);
+  useEffect(() => {
+    if (!active || game) open(undefined);
+  }, [active, game]);
+  // El aviso se va solo, salvo mientras se copia algo.
+  useEffect(() => {
+    if (!notice || notice.startsWith("Copiando")) return;
+    const t = setTimeout(() => tell(""), 5000);
+    return () => clearTimeout(t);
+  }, [notice]);
+  function browse() {
+    if (allowed()) input.current?.click();
+    else tell(pointless);
+  }
+  // Los archivos se pueden soltar en cualquier parte: van a la carpeta de su consola.
+  useEffect(() => {
+    if (game) return;
+    const on = (e: DragEvent) => {
+        if (!e.dataTransfer?.types.includes("Files")) return;
+        e.preventDefault();
+        hover(e.type === "dragover");
+        if (e.type === "drop") void add(e.dataTransfer.files, tell);
+      },
+      names = ["dragover", "dragleave", "drop"] as const;
+    for (const n of names) window.addEventListener(n, on);
+    return () => {
+      for (const n of names) window.removeEventListener(n, on);
+    };
+  }, [game]);
   const data = JSON.stringify(scenes),
     drawn = useRef(data);
   useEffect(() => {
@@ -277,8 +319,42 @@ export default function ShelfPage({
         g.id in systems ? { ...g, glass: coverConsole(g.id as System) } : g,
       );
   }, [data]);
-  return null;
+  return createPortal(
+    <>
+      {sheet && (
+        <Sheet
+          {...sheet}
+          close={() => open(undefined)}
+          tell={tell}
+          browse={browse}
+        />
+      )}
+      {(notice || over) && (
+        <p className="ma-notice" role="status">
+          {over ? "Suelta aquí tus juegos" : notice}
+        </p>
+      )}
+      <input
+        ref={input}
+        type="file"
+        multiple
+        hidden
+        aria-label="Archivos de juego"
+        onChange={(e) => {
+          const files = [...(e.target.files || [])];
+          e.target.value = "";
+          open(undefined);
+          void add(files, tell);
+        }}
+      />
+    </>,
+    document.body,
+  );
 }
+const split = (shown: string): [string, string?] => {
+  const [id, ...file] = shown.split("/");
+  return [id, file.join("/") || undefined];
+};
 async function waitFor(
   room: React.RefObject<HTMLElement | null>,
   what: string,

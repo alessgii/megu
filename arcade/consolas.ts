@@ -160,6 +160,54 @@ export function useRoms() {
     () => roms,
   );
 }
+// El juego que se abre desde el principio aunque tenga partida.
+export const begin = { fresh: "" };
+const raw = { "content-type": "application/octet-stream" };
+// Copia archivos en la carpeta de su consola y cuenta cómo ha ido.
+export async function addRoms(all: File[], tell: (text: string) => void) {
+  let good = 0,
+    wrong = "",
+    last = "";
+  for (const [i, f] of all.entries()) {
+    tell("Copiando " + (all.length > 1 ? i + 1 + " de " + all.length : f.name));
+    try {
+      const r = await fetch("/roms/" + encodeURIComponent(f.name), {
+          method: "PUT",
+          headers: raw,
+          body: f,
+        }),
+        d = await r.json();
+      if (!r.ok) throw new Error(d.error);
+      good++;
+      last = systems[d.system as System].name;
+    } catch (e) {
+      wrong ||= (e instanceof Error && e.message) || "No se pudo copiar";
+    }
+  }
+  await refreshRoms();
+  return {
+    good,
+    said:
+      wrong ||
+      (good > 1 ? good + " juegos guardados" : "Guardado") + " en " + last,
+  };
+}
+// Pone una portada a mano o, sin imagen, vuelve a la de antes.
+export async function putCover(rom: Rom, image?: File) {
+  try {
+    const r = await fetch(
+      `/caratulas/${rom.system}/${encodeURIComponent(rom.file)}`,
+      image
+        ? { method: "PUT", headers: raw, body: image }
+        : { method: "DELETE" },
+    );
+    if (!r.ok) throw new Error((await r.json()).error);
+    await refreshRoms();
+    return image ? "Portada cambiada" : "Portada de siempre";
+  } catch (e) {
+    return (e instanceof Error && e.message) || "No se pudo cambiar la portada";
+  }
+}
 export const BIOS = "neogeo.zip";
 export const gamesOf = (system: System) =>
   (roms || []).filter((r) => r.system === system && r.as !== BIOS);
@@ -356,27 +404,6 @@ function list(
 }
 
 // ---------- Portada ----------
-export const shelfRows = (system: System): Line[] => [
-  ...gamesOf(system).map((r) => ({
-    id: "rom:" + r.file,
-    text: titleOf(r),
-    value: r.left ? "II" : undefined,
-  })),
-  { id: "add", text: "Agregar juego" },
-  { id: "options", text: "Opciones" },
-  { id: "leave", text: "Al estante" },
-];
-export const shelfNote = (system: System) =>
-  gamesOf(system).length
-    ? system === "neo" && !hasBios()
-      ? ["FALTA NEOGEO.ZIP"]
-      : []
-    : [
-        "ELIGE AGREGAR JUEGO",
-        "O ARRASTRA AQUI TUS " +
-          (system === "advance" ? ".GBA" : systems[system].kinds),
-        ...(system === "neo" && !hasBios() ? ["(TAMBIEN NEOGEO.ZIP)"] : []),
-      ];
 export function coverConsole(system: System) {
   const canvas = document.createElement("canvas"),
     [w, h] = systems[system].screen;
@@ -386,9 +413,11 @@ export function coverConsole(system: System) {
   const draw = () =>
     drawPanel(canvas.getContext("2d")!, system, {
       title: systems[system].brand,
-      rows: shelfRows(system),
+      rows: [],
       cursor: 0,
-      note: shelfNote(system),
+      note: gamesOf(system).length
+        ? []
+        : ["PON AQUI TUS JUEGOS", systems[system].kinds],
     });
   draw();
   void document.fonts.load('8px "Press Start 2P"').then(draw);

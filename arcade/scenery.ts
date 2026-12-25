@@ -253,7 +253,7 @@ const hall = () => {
         const y = horizon + 24 + (i / 70) * (H - horizon),
           k = 0.35 + ((y - horizon) / (H - horizon)) * 1.1,
           [c, d] = bits[i % 4];
-        return `<path transform="translate(${(random() * W).toFixed()} ${y.toFixed()}) scale(${k.toFixed(2)} ${(k * 0.55).toFixed(2)}) rotate(${(random() * 360).toFixed()})" d="${d}" ${i % 4 === 1 ? `fill="none" stroke="${c}" stroke-width="7"` : `fill="${c}"`} opacity="${(0.25 + k * 0.32).toFixed(2)}"/>`;
+        return `<path transform="translate(${(random() * W).toFixed()} ${y.toFixed()}) scale(${k.toFixed(2)} ${(k * 0.55).toFixed(2)}) rotate(${(random() * 360).toFixed()})" d="${d}" ${i % 4 === 1 ? `fill="none" stroke="${c}" stroke-width="7"` : `fill="${c}"`} opacity="${(0.12 + k * 0.17).toFixed(2)}"/>`;
       }) +
       `<ellipse cx="960" cy="${horizon + 60}" rx="1000" ry="260" fill="url(#haC)"/>`,
   );
