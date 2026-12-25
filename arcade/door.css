@@ -3,7 +3,8 @@
   position: fixed;
   z-index: 70;
   left: 50%;
-  bottom: clamp(24px, 6vh, 64px);
+  /* Siempre arriba: abajo están los botones de la guía, y no cambia de sitio al abrirla. */
+  top: 28px;
   display: flex;
   align-items: center;
   gap: 16px;
@@ -23,11 +24,6 @@
   translate: -50% 0;
   animation: pad-life 4.2s both;
   pointer-events: none;
-}
-/* Con el menú guía abierto, abajo están sus botones. */
-body:has(.mg) .pad-news {
-  top: 28px;
-  bottom: auto;
 }
 /* Nace como un círculo en el centro, se abre hacia los dos lados y se recoge igual. */
 @keyframes pad-life {
@@ -205,11 +201,9 @@ aside article:has(.door) {
   font-weight: 800;
 }
 @media (max-width: 760px) {
-  /* Abajo están los menús. */
   .pad-news {
     --tall: 68px;
     top: 14px;
-    bottom: auto;
     gap: 12px;
     padding-right: 28px;
     font-size: 19px;

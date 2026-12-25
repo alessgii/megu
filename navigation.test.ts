@@ -340,7 +340,7 @@ test("mando: se ve al enchufarlo y recorre el anime", async (t) => {
   await p.locator(".pad-news", { hasText: "Mando conectado" }).waitFor();
   await sleep(900);
   const said = (await p.locator(".pad-news").boundingBox())!;
-  assert.ok(said.y > 350 && said.y + said.height < 700, "aviso a la vista");
+  assert.ok(said.y >= 0 && said.y + said.height < 200, "aviso arriba");
   if (process.env.MEGU_FOTO) {
     await p.screenshot({ path: process.env.MEGU_FOTO + "/aviso.png" });
   }
