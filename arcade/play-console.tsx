@@ -351,8 +351,16 @@ export default function ConsoleGame({
       }
     })();
   }
+  // Mientras acaba de guardarse la partida, el menú de pausa ya no se ve ni responde.
+  const [returning, wait] = useState(false),
+    call = useRef(0);
   async function resume() {
+    const mine = ++call.current;
+    wait(true);
     await writing.current;
+    // Entretanto se ha abierto la guía o se ha cambiado de ventana.
+    if (mine !== call.current) return;
+    wait(false);
     const m = machine.current;
     if (!m) return leave();
     m.freeze(false, !hushed());
@@ -366,7 +374,7 @@ export default function ConsoleGame({
     leave();
   }
   useSession({
-    playing: phase === "play" || phase === "load",
+    playing: phase === "play" || phase === "load" || returning,
     live: running && phase !== "load" && phase !== "fail",
     resume: () => void (phase !== "load" && phase !== "fail" && resume()),
     restart: () =>
@@ -430,7 +438,11 @@ export default function ConsoleGame({
     },
     [],
   );
-  useInterruption(() => void halt(), active);
+  useInterruption(() => {
+    call.current++;
+    wait(false);
+    halt();
+  }, active);
   // Arranca cuando la cámara ha llegado y se sabe qué juegos hay.
   const begun = useRef(false);
   useEffect(() => {
@@ -493,6 +505,7 @@ export default function ConsoleGame({
       press(Number(id[0]), id.slice(1) as Button, false);
   };
   useKeys((key, e) => {
+    if (returning) return true;
     if (phase === "play") {
       if (key === "Escape" || key === "p") {
         if (!e.repeat) halt();
@@ -582,7 +595,7 @@ export default function ConsoleGame({
   }, [phase]);
   useGamepad(
     { a: "Enter", b: "Escape", start: "Enter" },
-    active && phase !== "play",
+    active && phase !== "play" && !returning,
   );
 
   // ---------- Pantalla ----------
@@ -592,6 +605,7 @@ export default function ConsoleGame({
   const wide = Math.floor(W / 8) - 3;
   const panel: Panel | undefined =
     phase === "play" ||
+    returning ||
     (running && phase !== "load" && phase !== "fail" && (leaving || !active))
       ? undefined
       : phase === "controls"
