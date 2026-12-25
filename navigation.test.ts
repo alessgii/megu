@@ -412,6 +412,72 @@ test("mando: se ve al enchufarlo y recorre el anime", async (t) => {
   assert.equal(await slide(), at);
   await drag(20, -160);
   assert.equal(await slide(), at);
+  // El arrastre deja la página bajando sola: se espera a que pare.
+  for (let y = -1; y !== (y = await p.evaluate(() => scrollY));)
+    await sleep(250);
+  await p.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  // Dos dedos en el touchpad: uno por gesto, aunque la inercia siga, y sin mover la página.
+  await p.mouse.move(700, 300);
+  const glide = async (way: 1 | -1) => {
+    for (const x of [6, 18, 34, 40, 34, 26, 20, 15, 11, 8, 6, 4, 3, 2, 1, 1]) {
+      await p.mouse.wheel(x * way, 1);
+      await sleep(28);
+    }
+  };
+  await glide(1);
+  assert.equal(await slide(), (at + 1) % many);
+  // Otro gesto antes de que se apague la inercia del primero también cuenta.
+  await glide(1);
+  assert.equal(await slide(), (at + 2) % many);
+  await sleep(250);
+  await glide(-1);
+  await sleep(250);
+  await glide(-1);
+  assert.equal(await slide(), at);
+  await p.mouse.wheel(4, 120);
+  await p.waitForFunction(() => scrollY > 50);
+  assert.equal(await slide(), at);
+  // Los botones quedan donde mismo en todos, sea cual sea el texto, y nada tapa la cabecera.
+  for (const [width, height] of [
+    [1000, 700],
+    [1366, 768],
+    [1920, 1080],
+    [390, 844],
+    [360, 740],
+  ]) {
+    await p.setViewportSize({ width, height });
+    // Los botones cambian de tamaño con una transición corta.
+    await sleep(350);
+    await p.evaluate(() => scrollTo(0, 0));
+    const spots = new Set<number>();
+    for (let i = 0; i < many; i++) {
+      for (const [name, text] of [
+        ["Uno", ""],
+        ["Shingeki no Kyojin Season 3", "Una frase larga. ".repeat(30)],
+      ]) {
+        const at = await p.evaluate(
+          ([name, text]) => {
+            const one = (s: string) => document.querySelector(s)!;
+            one(".hero h1").textContent = name;
+            one(".hero .copy p").textContent = text;
+            const top = (s: string) =>
+              Math.round(one(s).getBoundingClientRect().top + scrollY);
+            return [
+              top(".hero .actions"),
+              top(".hero .eyebrow"),
+              Math.round(one("header nav").getBoundingClientRect().bottom),
+            ];
+          },
+          [name, text],
+        );
+        spots.add(at[0]);
+        assert.ok(at[1] >= at[2] - 4, `${width}: ${at}`);
+      }
+      await p.getByRole("button", { name: "Anime siguiente" }).click();
+    }
+    assert.equal(spots.size, 1, `${width}: ${[...spots]}`);
+  }
+  await p.setViewportSize({ width: 1366, height: 768 });
   await p.evaluate(() => scrollTo(0, 0));
   // RB y LB cambian de sección sin entrar al arcade.
   const page = () =>

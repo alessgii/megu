@@ -143,7 +143,6 @@ export function Home({ running }: { running: boolean }) {
     <>
       <div
         className="hero slides"
-        key={a.id}
         ref={box}
         {...swipe}
         style={{ backgroundImage: "url(" + picture(a, true) + ")" }}

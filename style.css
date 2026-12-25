@@ -219,6 +219,13 @@ p {
 .hero.slides {
   touch-action: pan-y;
 }
+/* Los botones no se mueven de un anime a otro, a la altura de los puntos: el texto crece hacia arriba. */
+@media (min-width: 761px) {
+  .hero.slides {
+    align-items: end;
+    padding-bottom: calc(clamp(530px, 43vw, 760px) * 0.14 - 1.5px);
+  }
+}
 .dots .dot {
   position: relative;
   padding: 0;
@@ -591,6 +598,25 @@ nav button {
 }
 .actions {
   flex-wrap: wrap;
+}
+/* En el carrusel, siempre una sola fila: si se partiera, los botones cambiarían de sitio. */
+@media (max-width: 760px) {
+  .slides .actions {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .slides .actions button {
+    flex: none;
+    padding-inline: 10px;
+    white-space: nowrap;
+  }
+  .slides .actions .primary {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .slides .primary svg {
+    min-width: 0;
+  }
 }
 .track {
   display: flex;

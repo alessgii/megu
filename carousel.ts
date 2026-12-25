@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Anime } from "./catalog";
 import type { Index } from "./series";
 import { picture, shuffle, type State } from "./shared";
@@ -45,21 +45,16 @@ export function useCarousel(d: State, items: Index, running: boolean) {
     [d.season?.at, d.active, d.online, !Object.keys(items).length],
   );
   const at = slides.length ? slide % slides.length : 0;
-  // Al pasar, lo elegido con teclado o mando sigue elegido en el siguiente.
+  // El bloque es siempre el mismo: conserva lo elegido y el gesto a medias.
   const box = useRef<HTMLDivElement>(null),
-    kept = useRef(-1),
+    seen = useRef(at),
     drag = useRef<{ id: number; x: number; y: number }>(undefined);
-  const inside = () => [
-    ...(box.current?.querySelectorAll<HTMLElement>("button") || []),
-  ];
-  const go = (to: number) => {
-    kept.current = inside().indexOf(document.activeElement as HTMLElement);
-    show((to + slides.length) % slides.length);
-  };
-  useLayoutEffect(() => {
-    if (kept.current >= 0)
-      inside()[kept.current]?.focus({ preventScroll: true });
-    kept.current = -1;
+  const go = (to: number) => show((to + slides.length) % slides.length);
+  useEffect(() => {
+    if (seen.current === at) return;
+    seen.current = at;
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+      box.current?.animate([{ opacity: 0.5 }, { opacity: 1 }], 450);
   }, [at]);
   // Con el dedo se arrastra a los lados; arriba y abajo sigue moviendo la página.
   const swipe = {
@@ -82,6 +77,36 @@ export function useCarousel(d: State, items: Index, running: boolean) {
       drag.current = undefined;
     },
   };
+  // Dos dedos en el touchpad llegan como una rueda horizontal.
+  const roll = useRef({ sum: 0, at: 0, last: 0, low: 0, fired: false });
+  useEffect(() => {
+    const e = box.current;
+    if (!e || slides.length < 2) return;
+    const wheel = (w: WheelEvent) => {
+      if (w.ctrlKey || Math.abs(w.deltaX) <= Math.abs(w.deltaY)) return;
+      // Sin esto, el navegador lo toma como «atrás».
+      w.preventDefault();
+      const r = roll.current,
+        now = performance.now(),
+        x = w.deltaX * (w.deltaMode ? 16 : 1),
+        size = Math.abs(x);
+      // Un gesto pasa uno solo, aunque siga con la inercia. El siguiente empieza
+      // tras una pausa, o si la inercia ya bajaba y vuelve a tomar fuerza.
+      if (
+        now - r.last > 160 ||
+        (r.fired && now - r.at > 220 && size > r.low * 3 + 8)
+      )
+        Object.assign(r, { sum: 0, fired: false });
+      r.last = now;
+      if (r.fired) return void (r.low = Math.min(r.low, size));
+      r.sum += x;
+      if (Math.abs(r.sum) < 50) return;
+      Object.assign(r, { fired: true, at: now, low: size });
+      go(at + (r.sum > 0 ? 1 : -1));
+    };
+    e.addEventListener("wheel", wheel, { passive: false });
+    return () => e.removeEventListener("wheel", wheel);
+  }, [at, slides]);
   useEffect(() => {
     if (!running || slides.length < 2) return;
     const next = (at + 1) % slides.length;
