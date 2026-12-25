@@ -1,5 +1,6 @@
 // El estante de Megu Arcade: una consola por pantalla, una encima de otra.
-// Arriba y abajo cambian de consola; izquierda y derecha, de juego.
+// Arriba y abajo cambian de consola; izquierda y derecha, de juego. Los juegos propios, que no llevan
+// cartuchos, comparten la última parada: ahí los lados cambian de aparato, sin principio ni fin.
 //
 // Al jugar no se amplía el aparato entero: quien lo monta lleva la cámara a la pantalla. onPlay avisa
 // al momento, screen() da el rectángulo y el elemento que hay que mover, place(id) prepara la vuelta
@@ -65,12 +66,15 @@ export type Shelf = {
   destroy: () => void;
 };
 
+const CLASSICS = "Clásicos de Megu";
 const chevron = (d: string) =>
   `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 
 export function mountStand(opt: {
   scenes: Some[];
   start?: string;
+  // El clásico que se enseña al bajar a su parada.
+  classic?: string;
   onPlay: (id: string, file?: string) => void;
   onMore: (id: string, file?: string) => void;
   onAdd: (id: string) => void;
@@ -85,10 +89,15 @@ export function mountStand(opt: {
   root.inert = true;
   root.innerHTML = `<div class="ma-in">
 <div class="ma-skies" aria-hidden="true">${scenes.map((s) => `<div class="ma-sky">${backdrops[s.id]()}</div>`).join("")}</div>
-<div class="ma-scenes">${scenes.map((s) => `<div class="ma-scene" data-id="${s.id}"><div class="ma-stage"><button class="ma-dev" tabindex="-1" aria-label="${esc(s.name)}" style="--r:${s.w}/${s.h}"><span></span></button></div><div class="ma-info"><small></small><h1>${esc(s.name)}</h1><p></p></div></div>`).join("")}</div>
+<div class="ma-scenes">${scenes.map((s) => `<div class="ma-scene${s.games ? "" : " own"}" data-id="${s.id}"><div class="ma-stage"><button class="ma-dev" tabindex="-1" aria-label="${esc(s.name)}" style="--r:${s.w}/${s.h}"><span></span></button></div><div class="ma-info"><small></small><h1>${esc(s.name)}</h1><p></p></div></div>`).join("")}</div>
 <header><div class="ma-logo" role="img" aria-label="megu">${logo}</div><span class="ma-clock"></span><button class="ma-off"><i></i><span>Apagar</span><kbd>Esc</kbd></button></header>
-<nav class="ma-rail" aria-label="Consolas"><button class="ma-prev">${chevron("M5 15l7-7 7 7")}<b></b></button><div class="ma-minis" aria-hidden="true"><div>${scenes.map((s) => `<i style="--r:${s.w}/${s.h}">${s.device(s)}</i>`).join("")}</div></div><button class="ma-next"><b></b>${chevron("M5 9l7 7 7-7")}</button></nav>
-<footer><button class="ma-add" aria-label="Agregar juego"><b aria-hidden="true">Y</b><span>Agregar juego</span></button><button class="ma-more" aria-label="Opciones"><b aria-hidden="true">X</b><span>Opciones</span></button><button class="ma-go"><b aria-hidden="true">A</b><span></span></button></footer></div>`;
+<nav class="ma-rail" aria-label="Consolas"><button class="ma-prev">${chevron("M5 15l7-7 7 7")}<b></b></button><div class="ma-minis" aria-hidden="true"><div>${scenes
+    .filter((s) => s.games)
+    .map((s) => `<i style="--r:${s.w}/${s.h}">${s.device(s)}</i>`)
+    .join(
+      "",
+    )}<i></i></div></div><button class="ma-next"><b></b>${chevron("M5 9l7 7 7-7")}</button></nav>
+<footer><button class="ma-side ma-left">${chevron("M15 5l-7 7 7 7")}<span></span></button><button class="ma-side ma-right"><span></span>${chevron("M9 5l7 7-7 7")}</button><button class="ma-add" aria-label="Agregar juego"><b aria-hidden="true">Y</b><span>Agregar juego</span></button><button class="ma-more" aria-label="Opciones"><b aria-hidden="true">X</b><span>Opciones</span></button><button class="ma-go"><b aria-hidden="true">A</b><span></span></button></footer></div>`;
   document.body.append(root);
   const q = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!,
     all = (s: string) => [...root.querySelectorAll<HTMLElement>(s)];
@@ -99,6 +108,8 @@ export function mountStand(opt: {
     minis = q(".ma-minis > div"),
     prev = q<HTMLButtonElement>(".ma-prev"),
     next = q<HTMLButtonElement>(".ma-next"),
+    left = q(".ma-left"),
+    right = q(".ma-right"),
     off = q(".ma-off"),
     go = q(".ma-go"),
     more = q(".ma-more"),
@@ -126,6 +137,13 @@ export function mountStand(opt: {
       0,
       scenes.findIndex((s) => s.id === opt.start),
     ),
+    // El primero de los clásicos, y el que se enseña de ellos.
+    home = scenes.findIndex((s) => !s.games),
+    classic = Math.max(
+      home,
+      scenes.findIndex((s) => s.id === opt.classic),
+    ),
+    drawn = -1,
     on = false,
     // Con un juego delante, o entrando en él, no atiende.
     playing = false,
@@ -135,6 +153,14 @@ export function mountStand(opt: {
     timer = 0,
     hold = 0;
 
+  // Al lado de este clásico, dando la vuelta.
+  const beside = (i: number, by: number) => {
+      const n = scenes.length - home;
+      return home + ((i - home + by + n) % n);
+    },
+    // Las paradas: cada consola y los clásicos, todos en una.
+    stop = (i: number) => Math.min(i, home),
+    called = (i: number) => (i < home ? scenes[i].name : CLASSICS);
   const paint = (i: number) => {
     const s = scenes[i],
       box = devs[i].firstElementChild!;
@@ -200,6 +226,7 @@ export function mountStand(opt: {
   function layout() {
     const s = scenes[cur];
     root.dataset.scene = s.id;
+    if (cur >= home) classic = cur;
     views.forEach((v, i) => {
       const { w, h, size } = scenes[i],
         stage = v.firstElementChild as HTMLElement,
@@ -222,7 +249,13 @@ export function mountStand(opt: {
             titleOf(rom),
             [rom.year, rom.left && "A medias"].filter(Boolean).join(" · "),
           ]
-        : ["", scenes[i].name, scenes[i].info];
+        : [
+            i < home
+              ? ""
+              : `${CLASSICS} · ${i - home + 1} de ${scenes.length - home}`,
+            scenes[i].name,
+            scenes[i].info,
+          ];
       for (const [e, text] of [
         [".ma-info small", over],
         ["h1", title],
@@ -232,7 +265,15 @@ export function mountStand(opt: {
       v.classList.toggle("long", title.length > 26);
       for (const e of [v, skies[i]]) {
         e.classList.toggle("here", i === cur);
-        e.classList.toggle("above", i < cur);
+        e.classList.toggle("above", i < stop(cur));
+        e.classList.toggle(
+          "west",
+          cur >= home && i !== cur && i === beside(cur, -1),
+        );
+        e.classList.toggle(
+          "east",
+          cur >= home && i >= home && i !== cur && i !== beside(cur, -1),
+        );
       }
     });
     const rom = here()?.now();
@@ -247,19 +288,36 @@ export function mountStand(opt: {
         : rom.left
           ? "Seguir"
           : "Jugar";
+    for (const [e, by] of [
+      [left, -1],
+      [right, 1],
+    ] as const) {
+      const { name } = scenes[beside(classic, by)];
+      e.hidden = cur < home;
+      e.querySelector("span")!.textContent = name;
+      e.setAttribute("aria-label", "Cambiar a " + name);
+    }
+    // En el indicador, los clásicos son una sola entrada: el aparato que se enseña de ellos.
+    if (drawn !== classic) {
+      const s = scenes[(drawn = classic)],
+        e = minis.lastElementChild as HTMLElement;
+      e.style.setProperty("--r", s.w + "/" + s.h);
+      e.innerHTML = s.device(s);
+    }
     // La de antes, esta y la siguiente; en los extremos, solo dos.
-    const first = Math.max(0, cur - 1),
-      end = Math.min(scenes.length, cur + 2);
+    const at = stop(cur),
+      first = Math.max(0, at - 1),
+      end = Math.min(home + 1, at + 2);
     minis.parentElement!.style.setProperty("--some", String(end - first));
     minis.style.setProperty("--from", String(first));
     for (const [e, i, word] of [
-      [prev, cur - 1, "Subir a "],
-      [next, cur + 1, "Bajar a "],
+      [prev, at - 1, "Subir a "],
+      [next, at + 1, "Bajar a "],
     ] as const) {
-      const other = scenes[i];
+      const other = i >= 0 && i <= home ? called(i) : "";
       e.disabled = !other;
-      e.querySelector("b")!.textContent = other?.name || "";
-      e.setAttribute("aria-label", other ? word + other.name : "No hay más");
+      e.querySelector("b")!.textContent = other;
+      e.setAttribute("aria-label", other ? word + other : "No hay más");
     }
   }
   // Donde no hay más, el aparato lo dice con un empujón.
@@ -282,12 +340,25 @@ export function mountStand(opt: {
       sing("step");
       return;
     }
-    const i = cur + y;
-    if (!y || !scenes[i]) return nudge([x, y]);
-    cur = i;
+    if (x && cur >= home) {
+      cur = beside(cur, x);
+      layout();
+      sing("arrive");
+      return;
+    }
+    const to = stop(cur) + y;
+    if (!y || to < 0 || to > home) return nudge([x, y]);
+    cur = to < home ? to : classic;
     layout();
     sweep(y);
     sing("arrive", 0.12);
+  }
+  // LT y RT, o Re Pág y Av Pág: de cinco en cinco.
+  function leap(by: -1 | 1) {
+    if (deaf() || !on || !here()) return;
+    if (!here()!.leap(by)) return nudge([by, 0]);
+    chosen();
+    sing("step");
   }
   function play() {
     if (deaf() || !on) return;
@@ -415,7 +486,15 @@ export function mountStand(opt: {
   }
 
   // ---------- Mando, teclado, reloj y mantener para apagar ----------
-  type Held = { way: Way; a: boolean; b: boolean; x: boolean; y: boolean };
+  type Held = {
+    way: Way;
+    a: boolean;
+    b: boolean;
+    x: boolean;
+    y: boolean;
+    lt: boolean;
+    rt: boolean;
+  };
   let held = 0,
     before: Held | undefined,
     escape = false,
@@ -434,6 +513,8 @@ export function mountStand(opt: {
       b: false,
       x: false,
       y: false,
+      lt: false,
+      rt: false,
     };
     for (const p of pads()) {
       const far = before && (before.way[0] || before.way[1]) ? 0.35 : 0.6,
@@ -455,6 +536,8 @@ export function mountStand(opt: {
       r.b ||= p.pressed(1);
       r.x ||= p.pressed(2);
       r.y ||= p.pressed(3);
+      r.lt ||= p.pressed(6);
+      r.rt ||= p.pressed(7);
     }
     return r;
   }
@@ -463,7 +546,14 @@ export function mountStand(opt: {
       some = pads().length > 0,
       now = read(),
       // Lo que ya estaba pulsado al llegar no cuenta hasta soltarlo.
-      old = before || { way: now.way, a: true, x: true, y: true };
+      old = before || {
+        way: now.way,
+        a: true,
+        x: true,
+        y: true,
+        lt: true,
+        rt: true,
+      };
     last = t;
     if (!deaf()) {
       const [x, y] = now.way;
@@ -478,6 +568,8 @@ export function mountStand(opt: {
       if (now.a && !old.a) play();
       else if (now.x && !old.x) options();
       else if (now.y && !old.y && here()) opt.onAdd(scenes[cur].id);
+      else if (now.lt && !old.lt) leap(-1);
+      else if (now.rt && !old.rt) leap(1);
     }
     before = now;
     kept &&= now.b;
@@ -531,6 +623,9 @@ export function mountStand(opt: {
         if (here()!.step(way[0])) (chosen(), sing("step"));
       }
       e.preventDefault();
+    } else if (e.key === "PageUp" || e.key === "PageDown") {
+      if (!e.repeat) leap(e.key === "PageUp" ? -1 : 1);
+      e.preventDefault();
     } else if (
       e.key === "Enter" &&
       !e.repeat &&
@@ -552,6 +647,15 @@ export function mountStand(opt: {
   watch.observe(inner);
   prev.onclick = () => move([0, -1]);
   next.onclick = () => move([0, 1]);
+  for (const [e, by] of [
+    [left, -1],
+    [right, 1],
+  ] as const)
+    e.onclick = (click) => {
+      move([by, 0]);
+      // Con ratón o dedo, Enter y A siguen siendo jugar.
+      if (click.detail) ready();
+    };
   go.onclick = play;
   more.onclick = options;
   add.onclick = () => deaf() || opt.onAdd(scenes[cur].id);

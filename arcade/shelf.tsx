@@ -19,11 +19,12 @@ import { doubtful, first } from "./pads";
 import { note, place, trace } from "./position";
 import { coverSnake } from "./play-snake";
 import { coverTetris } from "./play-tetris";
+import { recent } from "./session";
 import Sheet, { add, allowed, pointless } from "./sheet";
 import { mountStand, type Shelf, type Some } from "./stand";
 
-// Al volver de un juego, el estante se abre por él.
-let last = "";
+// De arriba abajo: las consolas y, al final, los clásicos.
+const order: System[] = ["neo", "advance", "super"];
 
 function useScenes(): Some[] {
   const { book, best } = useRecords();
@@ -60,7 +61,7 @@ function useScenes(): Some[] {
     const [x, y] = place(m.at, flipped);
     return { x, y, src: `/chess/${m.color}${m.type}.svg` };
   });
-  return [
+  const own: Some[] = [
     {
       id: "tetris",
       record: old ? classic : blocks,
@@ -111,7 +112,9 @@ function useScenes(): Some[] {
           : "Ningún nivel vencido aún",
       action: saved ? "Seguir" : "Jugar",
     },
-    ...(Object.keys(systems) as System[]).map((id) => {
+  ];
+  return [
+    ...order.map((id) => {
       const it = systems[id];
       return {
         id,
@@ -125,6 +128,7 @@ function useScenes(): Some[] {
         info: "Pon tus juegos " + it.kinds.toLowerCase().replaceAll(" ", ", "),
       };
     }),
+    ...own,
   ];
 }
 
@@ -226,7 +230,6 @@ export default function ShelfPage({
             await saved(e);
           }
           refresh();
-          last = split(s.shown)[0];
           s.shown = to;
           now.current.change(to, "");
         }
@@ -241,22 +244,24 @@ export default function ShelfPage({
   useEffect(() => {
     let gone = false,
       leaving = false;
-    const made = mountStand({
-      scenes,
-      start: at || last,
-      onPlay(id, rom) {
-        if (gone) return;
-        last = id;
-        navigate({ page: "Arcade", game: id, rom });
-      },
-      onMore: (id, file) => open({ system: id as System, file }),
-      onAdd: browse,
-      onExit() {
-        if (gone) return;
-        leaving = true;
-        navigate({});
-      },
-    });
+    // Se abre por lo último a lo que se jugó, y los clásicos por el último de ellos.
+    const before = recent().map((r) => split(r.id)[0]),
+      made = mountStand({
+        scenes,
+        start: at || before[0],
+        classic: before.find((id) => !(id in systems)),
+        onPlay(id, rom) {
+          if (gone) return;
+          navigate({ page: "Arcade", game: id, rom });
+        },
+        onMore: (id, file) => open({ system: id as System, file }),
+        onAdd: browse,
+        onExit() {
+          if (gone) return;
+          leaving = true;
+          navigate({});
+        },
+      });
     shelf.current = made;
     refresh();
     if (!game)

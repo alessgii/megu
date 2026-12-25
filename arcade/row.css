@@ -50,16 +50,21 @@
   z-index: 1;
   left: 50%;
   bottom: 0;
-  padding: 6px 12px;
-  border-radius: 4px;
-  font-size: 14px;
+  padding: 0.36em 0.7em 0.42em;
+  border-radius: 0.3em;
+  font-size: clamp(19px, 2.9vh, 32px);
   font-style: normal;
   font-weight: 800;
   line-height: 1;
   white-space: nowrap;
   color: var(--go-ink);
   background: var(--go);
-  transform: translate(-50%, 50%);
+  box-shadow: 0 0 0 3px var(--go-ink);
+  transform-origin: 50% 100%;
+  /* Las de los lados están reducidas: su cartel crece para leerse igual, y no asoma por debajo. */
+  transform: translate(-50%, calc(50% - min(var(--a), 1) * 62%))
+    scale(calc(1 + min(var(--a), 1) * 0.4));
+  transition: transform 0.32s;
 }
 .ma.still .ma-tile > span {
   transform-origin: 0 0;
@@ -103,7 +108,7 @@
 .ma-info small {
   display: none;
 }
-.many .ma-info small {
+:is(.many, .own) .ma-info small {
   display: block;
   margin-bottom: 8px;
   font-size: clamp(15px, 1.9vh, 19px);
@@ -137,19 +142,32 @@
 .ma-scene.many.long h1 {
   font-size: clamp(26px, 4.4vh, 46px);
 }
+/* En dos líneas, parecidas de largo: que no quede una palabra suelta. */
+.ma-scene.many h1 {
+  text-wrap: balance;
+}
+.ma-scene[data-id="super"].many h1 {
+  margin-bottom: 7px;
+  font-size: clamp(38px, 7.4vh, 82px);
+}
+.ma-scene[data-id="super"].many.long h1 {
+  font-size: clamp(30px, 5.4vh, 60px);
+  line-height: 1;
+}
 .ma-scene.many p:empty {
   visibility: hidden;
 }
-/* Sobre las franjas de la alfombra, el texto pequeño necesita su propio fondo. */
+/* Sobre la alfombra, el texto pequeño lleva su propio fondo. */
 .ma-scene[data-id="super"].many .ma-info small {
   width: fit-content;
-  padding: 5px 13px 6px;
+  margin-bottom: 5px;
+  padding: 3px 13px 4px;
   border-radius: 16px;
-  background: #ffffffd9;
+  background: #eeebf8;
 }
 .ma[data-scene="super"].many .ma-rail {
   padding: 0 14px;
-  background: #ffffffd9;
+  background: #eeebf8;
 }
 .ma-scene.many p {
   min-height: 1.4em;
@@ -287,11 +305,26 @@
   content: "";
   position: absolute;
   left: 50%;
-  bottom: calc(var(--high) * 0.4);
-  width: calc(var(--high) * 1.04);
-  height: calc(var(--high) * 0.66);
-  background: linear-gradient(#ffffffd9, #fff6);
-  clip-path: polygon(0 0, 100% 0, 72% 100%, 28% 100%);
+  bottom: calc(var(--high) * 0.24);
+  width: calc(var(--high) * 1.3);
+  height: calc(var(--high) * 0.6);
+  /* Nace en la pantalla y se abre hacia la portada, sin bordes: el foco y sus rayos. */
+  background:
+    radial-gradient(9% 3.4% at 50% 90%, #fff 35%, #b4fff400),
+    radial-gradient(28% 10% at 50% 90%, #6ffbe9d9, #36e6d780 45%, #36e6d700),
+    conic-gradient(
+      from -46deg at 50% 90%,
+      #5ff5e600,
+      #5ff5e659 16deg,
+      #8dfff0a6 26deg,
+      #5ff5e673 34deg,
+      #b8fff5d9 46deg,
+      #5ff5e673 57deg,
+      #8dfff0a6 66deg,
+      #5ff5e659 76deg,
+      #5ff5e600 92deg,
+      #5ff5e600
+    );
   transform: translateX(-50%);
 }
 .ma-scene[data-id="advance"] .ma-tile {
@@ -321,7 +354,8 @@
 .ma-scene[data-id="advance"] .now > span {
   box-shadow:
     0 0 0 10px #fff,
-    0 0 0 14px #ff9d7a;
+    0 0 0 14px #ff9d7a,
+    0 0 calc(var(--high) * 0.16) 14px #d8fff9;
 }
 
 @media (max-width: 700px) {

@@ -303,6 +303,21 @@ test("mandos: los que llegan en bruto se traducen al orden estándar", () => {
     held(pad("", 11, [6, 7], [0, 0, -1, 0, 0, -1, -1, 1])),
     [8, 9, 13, 14],
   );
+  // Sus gatillos llegan como ejes: sueltos en -1, y en 0 hasta que se tocan.
+  assert.deepEqual(held(pad("", 11, [], [0, 0, 1, 0, 0, 0.8, 0, 0])), [6, 7]);
+  // GameSir en Firefox: dice ser estándar, con C y Z de más, pero trae X e Y cruzados.
+  const fox = (id: string, n: number, on: number) =>
+    held(
+      translate({
+        id,
+        mapping: "standard",
+        axes: [0, 0, 0, 0],
+        buttons: Array.from({ length: n }, (_, i) => ({ pressed: i === on })),
+      }),
+    );
+  assert.deepEqual(fox("3537-1022-GameSir-G7 Pro", 19, 3), [2]);
+  assert.deepEqual(fox("3537-1022-GameSir-G7 Pro", 19, 2), [3]);
+  assert.deepEqual(fox("054c-09cc-Wireless Controller", 17, 2), [2]);
   // Lo que ya viene en orden no se toca.
   assert.deepEqual(
     held(pad("standard", 17, [8, 9, 12], [0, 0, 0, 0])),
@@ -524,10 +539,11 @@ test("arcade en el navegador: snake, tetris y buscaminas", async (t) => {
     pick = async (name: string) => {
       await p.locator(".room").waitFor({ state: "detached" });
       await shelf.waitFor();
-      for (let i = 0; i < 4; i++) await p.keyboard.press("ArrowUp");
+      // Los clásicos están abajo del todo, uno al lado del otro.
+      for (let i = 0; i < 3; i++) await p.keyboard.press("ArrowDown");
       for (let i = 0; i < 4; i++) {
         if ((await shelf.locator(".here h1").innerText()) === name) break;
-        await p.keyboard.press("ArrowDown");
+        await p.keyboard.press("ArrowRight");
       }
       await p.keyboard.press("Enter");
       // La cámara entra en el aparato y el estante se aparta.
@@ -535,6 +551,9 @@ test("arcade en el navegador: snake, tetris y buscaminas", async (t) => {
       await p.locator(".room [data-ready]").waitFor();
     };
   await shelf.waitFor();
+  // La primera vez se abre por la primera consola.
+  assert.equal(await p.locator(".ma").getAttribute("data-scene"), "neo");
+  for (let i = 0; i < 3; i++) await p.keyboard.press("ArrowDown");
   assert.equal(await shelf.locator(".here h1").innerText(), "Tetris");
   await p.keyboard.press("Enter");
   await p.goBack();
@@ -883,6 +902,82 @@ test("mando: P1, botón guía y entrada desde el anime", async (t) => {
   );
   assert.deepEqual(errors, []);
 });
+test("estante: consolas arriba y los clásicos en una sola parada", async (t) => {
+  const { p, base, errors } = await open(t, 4392);
+  await p.addInitScript(fakePads);
+  await p.addInitScript(() => (localStorage["arcade-boot"] = "none"));
+  const at = async (id: string) => {
+      await p.locator(`.ma.vis:not(.play)[data-scene=${id}]`).waitFor();
+      assert.equal(await p.locator(".ma-scene.here").count(), 1);
+    },
+    rail = (side: string) => p.locator(`.ma-${side} b`).textContent(),
+    // Mantenido hasta que se note: sin mando, el estante mira más despacio.
+    tap = async (button: number, id: string) => {
+      const hold = (on: boolean) =>
+        p.evaluate(([b, on]) => (window as any).hold(0, [b], on), [
+          button,
+          on,
+        ] as const);
+      await hold(true);
+      await at(id);
+      await hold(false);
+      await sleep(90);
+    };
+  for (const [width, height] of [
+    [1920, 1200],
+    [1366, 768],
+    [390, 844],
+  ]) {
+    await p.setViewportSize({ width, height });
+    await p.goto(base);
+    await p.evaluate(() => localStorage.removeItem("arcade-recent"));
+    await p.goto(base + "#/arcade");
+    await at("neo");
+    for (const id of ["advance", "super", "tetris"]) {
+      await p.keyboard.press("ArrowDown");
+      await at(id);
+    }
+    // Una sola entrada para los cuatro, y debajo no hay nada.
+    assert.equal(await p.locator(".ma-minis i").count(), 4);
+    assert.ok(await p.locator(".ma-next").isDisabled());
+    await p.keyboard.press("ArrowDown");
+    await at("tetris");
+    for (const id of ["snake", "buscaminas", "ajedrez", "tetris"]) {
+      await p.keyboard.press("ArrowRight");
+      await at(id);
+    }
+    await p.keyboard.press("ArrowLeft");
+    await at("ajedrez");
+    await p.locator(".ma-left").click();
+    await at("buscaminas");
+    // Al subir y volver a bajar sigue el mismo, también con el mando.
+    await p.evaluate(() => (window as any).plug(0));
+    await tap(12, "super");
+    assert.equal(await rail("next"), "Clásicos de Megu");
+    await tap(13, "buscaminas");
+    await tap(14, "snake");
+    // Se abre, y al salir la cámara vuelve a su aparato.
+    await p.evaluate(() => (window as any).hold(0, [0], true));
+    await p.waitForURL(/#\/arcade\/snake$/);
+    await p.evaluate(() => (window as any).hold(0, [0], false));
+    await phase(p, "title");
+    await p.goBack();
+    await at("snake");
+    await p.locator(".room").waitFor({ state: "detached" });
+    await p.evaluate(() => (window as any).unplug(0));
+    // Al entrar otra vez, por lo último que se usó.
+    await p.reload();
+    await at("snake");
+    // Las direcciones de siempre siguen abriendo su juego.
+    await p.goto(base + "#/arcade/tetris");
+    await phase(p, "title");
+    await p.goto(base + "#/arcade");
+    await at("tetris");
+    await p.keyboard.press("ArrowUp");
+    await at("super");
+  }
+  assert.deepEqual(errors, []);
+});
 test("menú guía: guardar, cerrar y retomar una partida", async (t) => {
   const { p, base, errors } = await open(t, 4375);
   const menu = p.getByRole("dialog", { name: "Menú guía" }),
@@ -1168,6 +1263,7 @@ test("volumen del equipo: valores válidos y solo desde Megu", async (t) => {
 });
 test("consolas en el navegador: agregar, elegir, quitar y partidas", async (t) => {
   const { p, base, tmp, errors } = await open(t, 4378);
+  await p.addInitScript(fakePads);
   const put = (path: string, body: Buffer, headers = {}) =>
     fetch(base + path, {
       method: "PUT",
@@ -1266,9 +1362,41 @@ test("consolas en el navegador: agregar, elegir, quitar y partidas", async (t) =
   await p.keyboard.press("ArrowLeft");
   await is("Otro juego");
   assert.ok((await p.locator(".here .ma-tile").count()) >= 3);
-  await p.keyboard.press("ArrowUp");
-  await p.locator(".ma[data-scene=super]").waitFor();
+  // LT y RT, o Re Pág y Av Pág, avanzan de cinco en cinco y también dan la vuelta.
+  for (const n of [1, 2, 3, 4, 5])
+    await put(`roms/a${n}.gba`, Buffer.from("rom"));
+  await p.reload();
+  await is("Otro juego");
+  const hold = (button: number, on: boolean) =>
+    p.evaluate(([b, on]) => (window as any).hold(0, [b], on), [
+      button,
+      on,
+    ] as const);
+  // Mantenido, avanza una sola vez.
+  const trigger = async (button: number, name: string) => {
+    await hold(button, true);
+    await is(name);
+    await sleep(80);
+    await hold(button, false);
+    await sleep(80);
+    await is(name);
+  };
+  await p.evaluate(() => (window as any).plug(0));
+  await trigger(7, "a4");
+  await trigger(6, "Otro juego");
+  await trigger(6, "a1");
+  await p.keyboard.press("PageDown");
+  await is("Otro juego");
+  await p.keyboard.press("PageUp");
+  await is("a1");
+  await p.keyboard.press("PageDown");
+  await p.evaluate(() => (window as any).unplug(0));
+  for (const n of [1, 2, 3, 4, 5]) rmSync(mine + `gba/a${n}.gba`);
+  await p.reload();
+  await is("Otro juego");
   await p.keyboard.press("ArrowDown");
+  await p.locator(".ma[data-scene=super]").waitFor();
+  await p.keyboard.press("ArrowUp");
   await is("Otro juego");
   await p.reload();
   await is("Otro juego");

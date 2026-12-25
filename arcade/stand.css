@@ -2,6 +2,7 @@
 .ma {
   --ink: #fff;
   --chip: #0000005c;
+  --rail: var(--chip);
   --chip-on: #000000a3;
   --go: #e92f4a;
   --go-ink: #fff;
@@ -64,6 +65,10 @@
 .ma-sky.above {
   transform: translateY(-4%);
 }
+/* Entre clásicos no hay ascensor: un fondo se funde en el otro. */
+.ma-sky:is(.west, .east) {
+  transform: none;
+}
 .ma-sky.here {
   z-index: 1;
   opacity: 1;
@@ -79,6 +84,16 @@
   top: -4%;
   width: 100%;
   height: 108%;
+}
+/* Con la pantalla menos ancha no queda hueco entre el logo y la hora: lo del techo baja. */
+@media (max-aspect-ratio: 5/3) {
+  .ma-sky .ma-top {
+    transform: translateY(112px);
+  }
+  /* Y los iconos del borde quedarían cortados. */
+  .ma-sky :is(.ma-low, .ma-edge) {
+    display: none;
+  }
 }
 .ma-scene {
   visibility: hidden;
@@ -113,6 +128,12 @@
 }
 .above .ma-dev {
   transform: translate(-50%, -50%) translateY(-96vh) scale(0.8);
+}
+.west .ma-dev {
+  transform: translate(-50%, -50%) translateX(-96vw) scale(0.8);
+}
+.east .ma-dev {
+  transform: translate(-50%, -50%) translateX(96vw) scale(0.8);
 }
 .here .ma-dev {
   opacity: 1;
@@ -189,6 +210,12 @@
 }
 .above .ma-info {
   transform: translateY(-40px);
+}
+.west .ma-info {
+  transform: translateX(-60px);
+}
+.east .ma-info {
+  transform: translateX(60px);
 }
 .here .ma-info {
   opacity: 1;
@@ -335,6 +362,22 @@
   background: var(--badge);
 }
 
+/* Los clásicos de al lado, donde las consolas tienen sus opciones. */
+.ma .ma-side {
+  min-height: 60px;
+  padding: 0 20px 0 14px;
+  border-radius: var(--round);
+  font-size: 18px;
+  background: var(--rail);
+}
+.ma .ma-right {
+  padding: 0 14px 0 20px;
+}
+.ma .ma-side:hover {
+  background: var(--rail);
+  filter: brightness(1.15);
+}
+
 .ma [hidden] {
   display: none;
 }
@@ -370,7 +413,7 @@
   gap: 2px;
   padding: 8px 14px;
   border-radius: 26px;
-  background: var(--chip);
+  background: var(--rail);
   transform: translateY(-50%);
   transition:
     opacity 0.25s,
@@ -441,6 +484,19 @@
 }
 
 /* ---------- Una por una ---------- */
+/* El indicador es opaco: nada del decorado se ve a través. */
+.ma[data-scene="tetris"] {
+  --rail: #1b1545;
+}
+.ma[data-scene="snake"] {
+  --rail: #cbe08f;
+}
+.ma[data-scene="buscaminas"] {
+  --rail: #0a5455;
+}
+.ma[data-scene="ajedrez"] {
+  --rail: #21140c;
+}
 .ma[data-scene="tetris"] {
   --go: #c8d0a0;
   --go-ink: #23281b;
@@ -529,6 +585,14 @@
     400 27px/1 VT323,
     monospace;
 }
+/* Fuera de su ventana, que no es parte de ella. */
+.ma-scene[data-id="buscaminas"] .ma-info small {
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  margin-bottom: 12px;
+  color: #fff;
+}
 .ma[data-scene="ajedrez"] {
   --ink: #f6e4bd;
   --go: #c9973f;
@@ -561,13 +625,13 @@
     sans-serif;
   letter-spacing: -0.02em;
   color: #fff;
-  -webkit-text-stroke: 0.14em #2a2150;
+  -webkit-text-stroke: 0.11em #2a2150;
   paint-order: stroke fill;
 }
 .ma-scene[data-id="super"] p {
   display: inline-block;
-  padding: 7px 16px 8px;
-  border-radius: 20px;
+  padding: 4px 16px 5px;
+  border-radius: 24px;
   color: #fff;
   background: #2a2150;
   font-weight: 700;
@@ -626,6 +690,29 @@
   }
   .ma footer .ma-go {
     flex: 1;
+  }
+  /* Uno a cada lado del botón grande, solo con su flecha. */
+  .ma .ma-side {
+    width: 60px;
+    padding: 0;
+  }
+  .ma .ma-side span {
+    display: none;
+  }
+  .ma .ma-right {
+    order: 1;
+  }
+  .own .ma-stage {
+    bottom: 262px;
+  }
+  .ma-scene[data-id="snake"] .ma-stage {
+    bottom: 288px;
+  }
+  .ma-maze {
+    display: none;
+  }
+  .ma:not(.many) .ma-rail {
+    bottom: 258px;
   }
   .ma footer {
     gap: 10px;

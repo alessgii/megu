@@ -10,6 +10,7 @@ const hid = [0, 1, 3, 4, 6, 7, 8, 9, 10, 11, 13, 14, -1, -1, -1, -1, 12],
 
 export const translate = (
   p: Pick<Gamepad, "mapping" | "axes"> & {
+    id?: string;
     buttons: readonly { pressed: boolean }[];
   },
 ): Pad => {
@@ -22,12 +23,26 @@ export const translate = (
         : p.buttons.length === 11
           ? xpad
           : undefined;
-  if (!order) return { pressed: (i) => !!p.buttons[i]?.pressed, x, y };
+  if (!order) {
+    // Firefox en Linux cruza X e Y en los mandos genéricos, que numeran sus botones seguidos
+    // (A, B, C, X, Y, Z). Se conocen por C y Z, que añade detrás de los 17 estándar.
+    const crossed =
+      /^[\da-f]{4}-[\da-f]{4}-/.test(p.id || "") && p.buttons.length >= 19;
+    return {
+      pressed: (i) =>
+        !!p.buttons[crossed && (i === 2 || i === 3) ? 5 - i : i]?.pressed,
+      x,
+      y,
+    };
+  }
   // La cruceta llega como dos ejes.
   const [across, along] = p.axes.slice(6),
-    cross = [along < -0.5, along > 0.5, across < -0.5, across > 0.5];
+    cross = [along < -0.5, along > 0.5, across < -0.5, across > 0.5],
+    // Con once botones, los gatillos también son ejes: de -1, sueltos, a 1.
+    pull = order === xpad ? [p.axes[2] > 0, p.axes[5] > 0] : [];
   return {
-    pressed: (i) => cross[i - 12] ?? !!p.buttons[order[i]]?.pressed,
+    pressed: (i) =>
+      cross[i - 12] ?? pull[i - 6] ?? !!p.buttons[order[i]]?.pressed,
     x,
     y,
   };

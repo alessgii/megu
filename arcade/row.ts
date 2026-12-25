@@ -6,6 +6,7 @@ import "./row.css";
 import "./covers.css";
 import { boxes, face } from "./covers";
 import { titleOf, type Rom, type System } from "./consolas";
+import { calm } from "./kit";
 
 export type Row = {
   el: HTMLElement;
@@ -13,6 +14,8 @@ export type Row = {
   set: (roms: Rom[]) => void;
   pick: (file: string) => boolean;
   step: (by: number) => boolean;
+  // Avanza o retrocede cinco de golpe; con cinco o menos, de uno en uno.
+  leap: (by: -1 | 1) => boolean;
   now: () => Rom | undefined;
   at: () => number;
   size: () => number;
@@ -156,6 +159,17 @@ export function mountRow(
       if (roms.length < 2) return false;
       cur += by;
       layout();
+      return true;
+    },
+    leap(by) {
+      if (!row.step(by * (roms.length > 5 ? 5 : 1))) return false;
+      // Se mueven las portadas, no la fila: el foco de Megu Advance no sale de su pantalla.
+      if (!calm())
+        for (const t of tiles.values())
+          t.el.animate(
+            [{ translate: `${by * 12}vw`, opacity: 0.2 }, { translate: "0" }],
+            { duration: 240, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+          );
       return true;
     },
     now: () => roms[wrap(cur)],
