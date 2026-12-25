@@ -1,0 +1,117 @@
+#!/bin/bash
+# Convierte un Fedora mínimo en la consola de Megu. Se puede repetir: actualiza el programa y
+# nunca toca los datos que ya haya. Se deshace con quitar.
+#   sudo bash instalar
+set -euo pipefail
+here=$(dirname "$(realpath "$0")")
+state=/var/lib/megu-kiosko; opt=/opt/megu; user=megu
+say(){ printf '\n\e[1;31m▲\e[0m \e[1m%s\e[0m\n' "$*"; }
+fail(){ echo "No se instaló: $*" >&2; exit 1; }
+
+[[ $EUID == 0 ]] || fail "hace falta sudo"
+. /etc/os-release
+[[ $ID == fedora ]] || fail "esto es para Fedora"
+# Tu computadora de siempre no se convierte en consola por error.
+for p in gnome-shell plasma-workspace gdm sddm lightdm; do
+  rpm -q "$p" >/dev/null 2>&1 && fail "este equipo tiene escritorio ($p). Es solo para el mini PC o una máquina virtual con Fedora mínimo"
+done
+[[ -f $here/programa/megu.tar.gz ]] || fail "ejecútalo desde la carpeta que hace kiosko/empacar"
+
+say "Paquetes"
+# RPM Fusion trae los códecs completos, por si algún vídeo no lo decodifica la gráfica.
+rpm -q rpmfusion-free-release >/dev/null || dnf -y install \
+  "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$VERSION_ID.noarch.rpm"
+# kernel-modules-extra lleva xpad, el controlador de los mandos.
+dnf -y install \
+  labwc chromium xorg-x11-server-Xwayland wlr-randr \
+  nodejs24 nodejs24-bin ffmpeg-free libavcodec-freeworld \
+  pipewire pipewire-pulseaudio pipewire-alsa wireplumber pulseaudio-utils \
+  alsa-ucm alsa-sof-firmware intel-audio-firmware intel-gpu-firmware \
+  libva-intel-media-driver libva-utils mesa-dri-drivers mesa-vulkan-drivers \
+  kernel kernel-modules-extra bluez polkit dbus-tools \
+  plymouth plymouth-scripts plymouth-plugin-script grubby \
+  google-noto-color-emoji-fonts google-noto-sans-cjk-vf-fonts dejavu-sans-fonts \
+  openssh-server curl tar lm_sensors
+node=$(command -v node || command -v node-24) || fail "no se encontró Node"
+"$node" -e 'process.exit(+process.versions.node.split(".")[0] >= 24 ? 0 : 1)' || fail "Megu necesita Node 24"
+
+say "Usuario $user"
+id "$user" >/dev/null 2>&1 || useradd --create-home --comment "Megu" "$user"
+home=$(getent passwd "$user" | cut -d: -f6)
+mkdir -p "$state"
+if [[ ! -f $state/antes ]]; then
+  { echo "destino=$(systemctl get-default)"
+    echo "tema=$(plymouth-set-default-theme 2>/dev/null || true)"
+    echo "argumentos='$(for a in rhgb quiet; do grep -qw "$a" /proc/cmdline || printf '%s ' "$a"; done)'"
+  } > "$state/antes"
+fi
+. "$state/antes"
+
+say "Megu"
+rm -rf "$opt.nuevo"; mkdir -p "$opt.nuevo"
+tar -xzf "$here/programa/megu.tar.gz" -C "$opt.nuevo" --no-same-owner
+tar -xzf "$here/programa/dist.tar.gz" -C "$opt.nuevo" --no-same-owner
+chmod -R u=rwX,go=rX "$opt.nuevo"
+touch "$opt.nuevo/.megu-kiosko"
+if [[ -d $opt ]]; then
+  [[ -f $opt/.megu-kiosko ]] || fail "$opt ya existe y no es de Megu"
+  rm -rf "$opt.viejo"; mv "$opt" "$opt.viejo"
+fi
+mv "$opt.nuevo" "$opt"; rm -rf "$opt.viejo"
+command -v restorecon >/dev/null && restorecon -R "$opt"
+
+anime=$home/Vídeos/Megu
+as(){ runuser -u "$user" -- "$@"; }
+as mkdir -p "$anime"
+if [[ -f $home/datos/megu.sqlite ]]; then
+  echo "Ya hay datos en $home/datos: se quedan como están."
+elif [[ -f $here/datos.tar.gz ]]; then
+  # Se prepara aparte y se pone al final: si se corta, la próxima vez empieza limpio.
+  rm -rf "$home/.datos-nuevos"; as mkdir "$home/.datos-nuevos"
+  tar -xzf "$here/datos.tar.gz" -C "$home/.datos-nuevos" --no-same-owner
+  chown -R "$user:$user" "$home/.datos-nuevos"
+  as "$node" "$opt/kiosko/datos.ts" mudar "$home/.datos-nuevos/datos" "$anime" \
+    "$(cat "$home/.datos-nuevos/datos/anime-de-origen")"
+  if [[ -d $home/datos ]]; then mv "$home/datos" "$home/datos.$(date +%s)"; fi
+  mv "$home/.datos-nuevos/datos" "$home/datos"; rmdir "$home/.datos-nuevos"
+fi
+as mkdir -p "$home/datos"
+if [[ -d $here/anime ]]; then
+  say "Anime"
+  # No sobrescribe lo que ya esté.
+  cp -r --update=none "$here/anime/." "$anime/"; chown -R "$user:$user" "$anime"
+fi
+
+say "Servicios"
+s=$opt/kiosko/sistema
+install -Dm644 "$s/megu-consola.service" /etc/systemd/system/megu-consola.service
+install -Dm644 "$s/megu-consola.pam" /etc/pam.d/megu-consola
+for u in servidor navegador sonido; do install -Dm644 "$s/megu-$u.service" "/etc/systemd/user/megu-$u.service"; done
+install -Dm644 "$s/49-megu.rules" /etc/polkit-1/rules.d/49-megu.rules
+install -Dm644 "$s/51-megu.conf" /etc/wireplumber/wireplumber.conf.d/51-megu.conf
+command -v restorecon >/dev/null && restorecon -R /etc/systemd /etc/pam.d /etc/polkit-1 /etc/wireplumber
+# Solo para el usuario megu, no para todos los del equipo.
+wants=$home/.config/systemd/user
+as mkdir -p "$wants/default.target.wants" "$wants/labwc-session.target.wants"
+for u in servidor sonido; do as ln -sfn "/etc/systemd/user/megu-$u.service" "$wants/default.target.wants/megu-$u.service"; done
+as ln -sfn /etc/systemd/user/megu-navegador.service "$wants/labwc-session.target.wants/megu-navegador.service"
+systemctl daemon-reload
+systemctl enable sshd.service bluetooth.service megu-consola.service
+systemctl set-default graphical.target
+# El control remoto, para toda la red de casa.
+if systemctl is-active --quiet firewalld; then
+  firewall-cmd --quiet --permanent --add-port=8080/tcp && firewall-cmd --quiet --reload
+  touch "$state/puerto"
+fi
+
+say "Arranque con la M"
+install -Dm644 -t /usr/share/plymouth/themes/megu "$opt"/kiosko/plymouth/*
+[[ -n $argumentos ]] && grubby --update-kernel=ALL --args="$argumentos"
+plymouth-set-default-theme megu
+# Para todos los kernels: el que se acaba de instalar es el que arrancará.
+dracut --regenerate-all --force
+
+say "Listo"
+echo "Reinicia con: sudo systemctl reboot"
+echo "Después, para revisarlo por SSH: sudo $opt/kiosko/estado"
+echo "Emergencias: Ctrl+Alt+F2, o SSH a $(ip -4 -o addr show scope global | awk '{split($4,a,"/"); print a[1]; exit}')"

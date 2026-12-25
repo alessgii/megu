@@ -1,0 +1,36 @@
+#!/bin/bash
+# En tu computadora: junta Megu y una copia de todos sus datos para llevarlos al mini PC.
+#   kiosko/empacar CARPETA              programa y datos
+#   kiosko/empacar CARPETA --con-anime  también los episodios descargados
+set -eu
+here=$(dirname "$(realpath "$0")"); repo=$(dirname "$here")
+fail(){ echo "$*" >&2; exit 1; }
+[[ -n ${1:-} ]] || fail "Di dónde: kiosko/empacar /run/media/$USER/USB"
+[[ -d $1 ]] || fail "No existe $1"
+[[ -f $repo/dist/index.html ]] || fail "Falta compilar: npm run build"
+out=$(realpath "$1")/megu-consola
+[[ -e $out ]] && fail "$out ya existe. Muévelo o bórralo tú antes."
+mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}"; work=$(mktemp -d -p "${XDG_CACHE_HOME:-$HOME/.cache}" megu-empacar.XXXX); trap 'rm -rf -- "$work"' EXIT
+mkdir -p "$out/programa"
+[[ -z $(git -C "$repo" status --porcelain --untracked-files=no) ]] || echo "Aviso: hay cambios sin commit; viaja el último commit."
+
+echo "Programa…"
+git -C "$repo" archive HEAD | tar -x -C "$work"
+(cd "$work" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund --prefer-offline --silent)
+# Sin permisos ni enlaces, para que quepa también en un USB con FAT o exFAT.
+tar -C "$work" -czf "$out/programa/megu.tar.gz" .
+tar -C "$repo" -czf "$out/programa/dist.tar.gz" dist
+
+echo "Datos…"
+node "$here/datos.ts" copiar "$repo/data" "$work/datos"
+[[ -d $work/datos/navegador ]] || echo "Aviso: aún no están los ajustes del arcade ni las partidas a medias de los clásicos. Reinicia Megu, ábrelo un minuto y repite."
+anime=$(node "$here/datos.ts" anime "$work/datos" "$HOME")
+echo "$anime" > "$work/datos/anime-de-origen"
+tar -C "$work" -czf "$out/datos.tar.gz" datos
+cp "$here/instalar" "$out/instalar"
+if [[ ${2:-} == --con-anime && -d $anime ]]; then
+  echo "Anime, $(du -sh "$anime" | cut -f1)…"
+  mkdir "$out/anime"; cp -r --reflink=auto "$anime/." "$out/anime/"
+fi
+sync
+echo "Listo en $out. En el mini PC: sudo bash instalar"

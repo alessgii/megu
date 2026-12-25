@@ -1,0 +1,33 @@
+# La pantalla de la consola: labwc en tty1 con la sesión del usuario megu.
+[Unit]
+Description=Megu en la TV
+After=systemd-user-sessions.service plymouth-quit-wait.service getty@tty1.service
+Before=graphical.target
+ConditionPathExists=/dev/tty0
+Wants=dbus.socket systemd-logind.service
+After=dbus.socket systemd-logind.service
+Conflicts=getty@tty1.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=megu
+PAMName=megu-consola
+WorkingDirectory=~
+Environment=XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=labwc
+ExecStart=/usr/bin/labwc -C /opt/megu/kiosko/labwc -s "systemctl --user --no-block start labwc-session.target"
+ExecStartPost=+-/usr/bin/chvt 1
+Restart=always
+RestartSec=2
+UtmpIdentifier=tty1
+UtmpMode=user
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=graphical.target

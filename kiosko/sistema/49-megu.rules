@@ -1,0 +1,11 @@
+// El usuario de la consola puede apagar y reiniciar. Dormir o cambiar el arranque, no.
+polkit.addRule(function (action, subject) {
+  if (subject.user !== "megu") return polkit.Result.NOT_HANDLED;
+  if (action.id.indexOf("org.freedesktop.login1.") !== 0)
+    return polkit.Result.NOT_HANDLED;
+  var yes = ["power-off", "power-off-multiple-sessions", "reboot", "reboot-multiple-sessions"];
+  for (var i = 0; i < yes.length; i++)
+    if (action.id === "org.freedesktop.login1." + yes[i]) return polkit.Result.YES;
+  if (/\.(suspend|hibernate|halt|set-)/.test(action.id)) return polkit.Result.NO;
+  return polkit.Result.NOT_HANDLED;
+});

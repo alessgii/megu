@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Megu
+Description=La M de Megu al encender
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/megu
+ScriptFile=/usr/share/plymouth/themes/megu/megu.script

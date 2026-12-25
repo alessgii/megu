@@ -1,0 +1,14 @@
+[Unit]
+Description=Megu en pantalla
+PartOf=graphical-session.target
+After=labwc-session.target megu-servidor.service
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/bin/bash /opt/megu/kiosko/sesion/navegador
+Restart=always
+RestartSec=1
+TimeoutStopSec=5
+
+[Install]
+WantedBy=labwc-session.target

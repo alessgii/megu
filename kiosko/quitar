@@ -1,0 +1,26 @@
+#!/bin/bash
+# Deja el equipo como un Fedora normal. No borra los datos, el usuario ni los paquetes.
+set -euo pipefail
+state=/var/lib/megu-kiosko; user=megu
+[[ $EUID == 0 ]] || { echo "Hace falta sudo" >&2; exit 1; }
+[[ -f $state/antes ]] || { echo "Aquí no está instalada la consola de Megu."; exit 0; }
+. "$state/antes"
+home=$(getent passwd "$user" | cut -d: -f6 || true)
+
+systemctl disable --now megu-consola.service 2>/dev/null || true
+systemctl stop "user@$(id -u "$user" 2>/dev/null || echo 0).service" 2>/dev/null || true
+rm -f /etc/systemd/system/megu-consola.service /etc/pam.d/megu-consola \
+  /etc/systemd/user/megu-{servidor,navegador,sonido}.service \
+  /etc/polkit-1/rules.d/49-megu.rules /etc/wireplumber/wireplumber.conf.d/51-megu.conf
+[[ -n $home ]] && rm -f "$home"/.config/systemd/user/{default,labwc-session}.target.wants/megu-*.service
+systemctl daemon-reload
+systemctl set-default "${destino:-multi-user.target}"
+[[ -f $state/puerto ]] && firewall-cmd --quiet --permanent --remove-port=8080/tcp && firewall-cmd --quiet --reload || true
+[[ -n ${argumentos// /} ]] && grubby --update-kernel=ALL --remove-args="$argumentos"
+plymouth-set-default-theme "${tema:-bgrt}" || plymouth-set-default-theme --reset || true
+rm -rf /usr/share/plymouth/themes/megu
+dracut --regenerate-all --force
+[[ -f /opt/megu/.megu-kiosko ]] && rm -rf /opt/megu
+rm -rf "$state"
+systemctl start getty@tty1.service || true
+echo "Quitado. Tus datos siguen en ${home:-/home/megu}/datos y ${home:-/home/megu}/Vídeos/Megu."

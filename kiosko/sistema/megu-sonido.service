@@ -1,0 +1,13 @@
+[Unit]
+Description=Sonido de Megu por HDMI
+After=pipewire-pulse.service wireplumber.service
+Wants=pipewire-pulse.service wireplumber.service
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/bin/env node /opt/megu/kiosko/sesion/sonido.ts
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target

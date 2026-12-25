@@ -1,0 +1,14 @@
+[Unit]
+Description=Servidor de Megu
+StartLimitIntervalSec=0
+
+[Service]
+Environment=MEGU_KIOSKO=1 MEGU_DATA=%h/datos MEGU_REMOTE_HOST=0.0.0.0
+ExecStart=/bin/bash /opt/megu/kiosko/sesion/servidor
+Restart=always
+RestartSec=1
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

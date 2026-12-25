@@ -1,0 +1,48 @@
+#!/bin/bash
+# Qué funciona y qué no, sin cambiar nada:  sudo /opt/megu/kiosko/estado
+set -u
+user=megu; bad=0
+ip=$(ip -4 -o addr show scope global 2>/dev/null | awk '{split($4,a,"/"); print a[1]; exit}')
+[[ $EUID == 0 ]] || { echo "Hace falta sudo" >&2; exit 1; }
+id "$user" >/dev/null 2>&1 || { echo "No existe el usuario $user: falta instalar."; exit 1; }
+uid=$(id -u "$user")
+as(){ runuser -u "$user" -- env XDG_RUNTIME_DIR="/run/user/$uid" LC_ALL=C.UTF-8 "$@" 2>/dev/null; }
+ok(){ printf ' \e[32m✓\e[0m %-12s %s\n' "$1" "$2"; }
+no(){ printf ' \e[31m✗\e[0m %-12s %s\n' "$1" "$2"; ((++bad)); }
+hm(){ printf ' \e[33m·\e[0m %-12s %s\n' "$1" "$2"; }
+
+n=$(systemctl show -P NRestarts megu-consola.service)
+systemctl is-active --quiet megu-consola.service && ok Pantalla "labwc en tty1, $n reinicios" || no Pantalla "journalctl -b -u megu-consola"
+for u in servidor navegador sonido; do
+  as systemctl --user is-active --quiet "megu-$u.service" \
+    && ok "${u^}" "$(as systemctl --user show -P NRestarts "megu-$u.service") reinicios" \
+    || no "${u^}" "journalctl -b _UID=$uid --user-unit megu-$u"
+done
+if age=$(curl -fsS -m 3 http://127.0.0.1:4317/pulso); then
+  ((age < 15000)) && ok Megu "la página responde" || no Megu "la página calla desde hace $((age / 1000)) s"
+else no Megu "el servidor no contesta"; fi
+
+sink=$(as pactl get-default-sink)
+case $sink in
+  *[Hh][Dd][Mm][Ii]*) ok Audio "$sink, $(as wpctl get-volume @DEFAULT_AUDIO_SINK@)";;
+  bluez_*) ok Audio "Bluetooth: $sink";;
+  *) no Audio "no sale por HDMI: ${sink:-sin salida}";;
+esac
+video=$(as vainfo --display drm)
+for p in H264High HEVCMain10; do
+  grep -qE "VAProfile$p +:.*VLD" <<<"$video" && ok Vídeo "$p por hardware" || no Vídeo "$p sin hardware"
+done
+modinfo xpad >/dev/null 2>&1 && ok Xpad "$(lsmod | grep -q '^xpad' && echo cargado || echo "disponible; se carga al conectar un mando")" || no Xpad "falta kernel-modules-extra de $(uname -r)"
+pads=0
+for d in /dev/input/event*; do
+  udevadm info -q property "$d" 2>/dev/null | grep -q '^ID_INPUT_JOYSTICK=1' || continue
+  ((++pads)); name=$(cat "/sys/class/input/${d##*/}/device/name")
+  as test -r "$d" && ok Mando "$name" || no Mando "$name: Megu no tiene permiso"
+done
+((pads)) || hm Mando "ninguno conectado"
+systemctl is-active --quiet bluetooth.service && ok Bluetooth activo || hm Bluetooth "sin adaptador o apagado"
+systemctl is-active --quiet sshd.service && ok SSH "$ip" || no SSH apagado
+ss -Hltn 'sport = :8080' | grep -q . && ok Remoto "http://$ip:8080" || no Remoto "no escucha"
+[[ $(plymouth-set-default-theme) == megu ]] && ok Arranque "con la M" || no Arranque "otro tema"
+echo; ((bad)) && echo "$bad cosas por revisar." || echo "Todo en orden."
+exit $((bad > 0))

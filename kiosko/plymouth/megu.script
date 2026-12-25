@@ -1,0 +1,36 @@
+// La M en el centro, que respira hasta que aparece Megu.
+Window.SetBackgroundTopColor(0, 0, 0);
+Window.SetBackgroundBottomColor(0, 0, 0);
+
+logo.image = Image("m.png");
+size = Window.GetHeight() * 0.2;
+logo.image = logo.image.Scale(size * logo.image.GetWidth() / logo.image.GetHeight(), size);
+logo.sprite = Sprite(logo.image);
+logo.sprite.SetX(Window.GetX() + Window.GetWidth() / 2 - logo.image.GetWidth() / 2);
+logo.sprite.SetY(Window.GetY() + Window.GetHeight() / 2 - logo.image.GetHeight() / 2);
+
+time = 0;
+fun refresh() {
+  global.time++;
+  start = Math.Min(1, global.time / 25);
+  logo.sprite.SetOpacity(start * (0.8 + 0.2 * Math.Cos(global.time / 18)));
+}
+Plymouth.SetRefreshFunction(refresh);
+
+// Si el disco pide clave o hay un aviso, se ve debajo.
+note = Sprite();
+fun message(text) {
+  image = Image.Text(text, 1, 1, 1);
+  note.SetImage(image);
+  note.SetX(Window.GetX() + Window.GetWidth() / 2 - image.GetWidth() / 2);
+  note.SetY(Window.GetY() + Window.GetHeight() * 0.75);
+}
+Plymouth.SetDisplayMessageFunction(message);
+fun password(prompt, bullets) {
+  dots = "";
+  for (i = 0; i < bullets; i++) dots += "•";
+  message(prompt + "  " + dots);
+}
+Plymouth.SetDisplayPasswordFunction(password);
+fun normal() { message(""); }
+Plymouth.SetDisplayNormalFunction(normal);
