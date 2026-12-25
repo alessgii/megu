@@ -1049,6 +1049,13 @@ test("menú guía: los cuatro diseños se recorren y se cambian", async (t) => {
     await p.mouse.move(x, y);
     await press(forth);
     const second = await row();
+    // La marca cambia en el acto, sin que la fila anterior siga encendida.
+    assert.equal(
+      await menu
+        .locator(".mg-rows")
+        .evaluate((e) => e.getAnimations({ subtree: true }).length),
+      0,
+    );
     assert.notEqual(second, first);
     await p.mouse.move(x + 1, y);
     await p.mouse.move(x + 2, y + 1);

@@ -53,6 +53,8 @@
   }
 }
 .mg button {
+  /* La marca pasa de una fila a otra en el acto: con la transición general se veían dos. */
+  transition: none;
   display: flex;
   align-items: center;
   width: 100%;
