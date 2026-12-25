@@ -36,16 +36,25 @@ export const RED = "#ff4059",
   INK = "#17141c";
 const path =
   "M48 336 112 68H182L238 188 304 68H374L430 336H332L304 216 238 344 170 214 144 336Z";
-let shape: Path2D | undefined;
+// Deja el contorno de la M como trazo actual, para recortar con él.
+export function traceM(c: C, x: number, y: number, h: number) {
+  const k = h / 276,
+    points: [number, number][] = [];
+  // Todos los tramos son rectos; «H» solo trae la x.
+  for (const [, op, rest] of path.matchAll(/([MHL ])?([\d. ]+)/g)) {
+    const v = rest.trim().split(/\s+/).map(Number);
+    if (op === "H") points.push([v[0], points.at(-1)![1]]);
+    else
+      for (let i = 0; i + 1 < v.length; i += 2) points.push([v[i], v[i + 1]]);
+  }
+  c.beginPath();
+  for (const [a, b] of points) c.lineTo(x + (a - 239) * k, y + (b - 206) * k);
+  c.closePath();
+}
 export function drawM(c: C, x: number, y: number, h: number, color = RED) {
-  const k = h / 276;
-  c.save();
-  c.translate(x, y);
-  c.scale(k, k);
-  c.translate(-239, -206);
+  traceM(c, x, y, h);
   c.fillStyle = color;
-  c.fill((shape ??= new Path2D(path)));
-  c.restore();
+  c.fill();
 }
 export function pill(
   c: C,

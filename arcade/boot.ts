@@ -9,6 +9,7 @@ export const boots = {
   megu: "Generaciones",
   canal: "Canal 3",
   cartucho: "Cartucho",
+  autoprueba: "Autoprueba",
   random: "Aleatorio",
   none: "Ninguno",
 };
