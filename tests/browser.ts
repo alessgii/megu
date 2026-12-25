@@ -1,0 +1,22 @@
+import { chromium, type Browser } from "playwright";
+
+// Un mando enchufado de verdad al equipo no debe jugar las pruebas: aquí solo existen los simulados.
+const unplugged = () => {
+  navigator.getGamepads = () => [];
+  for (const name of ["gamepadconnected", "gamepaddisconnected"])
+    window.addEventListener(
+      name,
+      (e) => e.isTrusted && e.stopImmediatePropagation(),
+      true,
+    );
+};
+export async function launch(): Promise<Browser> {
+  const b = await chromium.launch(),
+    open = b.newPage.bind(b);
+  b.newPage = async (options) => {
+    const p = await open(options);
+    await p.addInitScript(unplugged);
+    return p;
+  };
+  return b;
+}

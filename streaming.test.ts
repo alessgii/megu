@@ -5,7 +5,7 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 import assert from "node:assert/strict";
-import { chromium } from "playwright";
+import { launch } from "./tests/browser.ts";
 import { temporary } from "./tests/temp.ts";
 test(
   "JKAnime · MP4, HLS, MPV, progreso y descargas",
@@ -138,7 +138,7 @@ test(
       return v;
     }
     await api("config", { root: tmp + "/library", limit: 2 });
-    const b = await chromium.launch();
+    const b = await launch();
     t.after(() => b.close());
     const p = await b.newPage();
     p.setDefaultTimeout(11000);

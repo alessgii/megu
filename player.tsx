@@ -421,6 +421,8 @@ export function Player({
     function key(e: KeyboardEvent) {
       const target = e.target as Element,
         a = actions.current;
+      // Lo que un mando traduce a teclas es para el menú que tenga delante.
+      if (e.target === window) return;
       if (e.defaultPrevented || target.closest("[role=menu]")) return;
       if (target.matches("select") || e.ctrlKey || e.altKey || e.metaKey)
         return;

@@ -4,7 +4,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
-import { chromium } from "playwright";
+import { launch } from "./tests/browser.ts";
 import { fresh, merge, today, upgrade } from "./model.ts";
 import { playlist } from "./queue.ts";
 import { slugFor } from "./jkanime.ts";
@@ -72,7 +72,7 @@ async function server(t: TestContext, port: number, env: object = {}) {
     () => call("state"),
     (s) => !s.scanning,
   );
-  const b = await chromium.launch();
+  const b = await launch();
   t.after(() => b.close());
   const p = await b.newPage({ viewport: { width: 1200, height: 700 } });
   p.setDefaultTimeout(9000);

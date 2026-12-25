@@ -11,7 +11,24 @@ import {
   useRoms,
   type System,
 } from "./consolas";
-import { hushed, play, setVolume, silence, useKeys, volume } from "./kit";
+import {
+  bootNames,
+  boots,
+  preview,
+  spanNames,
+  spans,
+  type Boot,
+  type Span,
+} from "./boot";
+import {
+  hushed,
+  play,
+  setVolume,
+  silence,
+  useKeys,
+  useSetting,
+  volume,
+} from "./kit";
 import { pads } from "./pads";
 import { leave, useGamepad, useLook, useMenu, type Row } from "./room";
 import { ago, Face, Moment, useHalf } from "./recents";
@@ -134,7 +151,9 @@ function useSystem() {
     },
   };
 }
-type Ask = "restart" | "close" | "controls" | undefined;
+const next = <T,>(all: T[], one: T, by: 1 | -1) =>
+  all[(all.indexOf(one) + by + all.length) % all.length];
+type Ask = "restart" | "close" | "controls" | "boot" | undefined;
 
 export default function Guide({
   shown,
@@ -160,6 +179,15 @@ export default function Guide({
     [said, say] = useState(""),
     [padded, plug] = useState(() => pads().length > 0),
     [, redraw] = useState(0);
+  const [boot, setBoot] = useSetting<Boot>("boot", "megu", bootNames),
+    [span, setSpan] = useSetting<Span>("boot-span", "daily", spanNames),
+    // Con la vista previa en marcha, el menú se aparta.
+    [watching, watch] = useState(false);
+  useEffect(() => {
+    if (!watching) return;
+    const show = preview(boot, span === "short", () => watch(false));
+    return () => show?.skip();
+  }, [watching]);
   const it = shown ? about(shown) : undefined,
     name = (shown || at || "snake").split("/")[0],
     machine = isSystem(name) ? systems[name as System] : undefined,
@@ -306,6 +334,12 @@ export default function Guide({
       },
     ],
     settings: [
+      {
+        id: "boot",
+        text: "Arranque",
+        value: boots[boot],
+        act: () => enter("boot"),
+      },
       byId("frame"),
       { ...byId("glass"), text: "Efectos de pantalla" },
       byId("light"),
@@ -350,23 +384,48 @@ export default function Guide({
             },
             back,
           ]
-        : ask === "controls"
+        : ask === "boot"
           ? [
-              ...(shown
+              {
+                id: "which",
+                text: "Animación",
+                value: boots[boot],
+                turn: (by) => setBoot(next(bootNames, boot, by)),
+              },
+              ...(boot === "none"
                 ? []
                 : [
                     {
-                      id: "learn",
-                      text: "Asignar el botón guía",
-                      act: () => {
-                        close(false);
-                        window.dispatchEvent(new Event("megu-learn"));
-                      },
+                      id: "span",
+                      text: "Duración",
+                      value: spans[span],
+                      turn: (by: 1 | -1) => setSpan(next(spanNames, span, by)),
+                    },
+                    {
+                      id: "watch",
+                      text: "Ver ahora",
+                      act: () => watch(true),
                     },
                   ]),
               { ...back, text: "Volver" },
             ]
-          : lists[part];
+          : ask === "controls"
+            ? [
+                ...(shown
+                  ? []
+                  : [
+                      {
+                        id: "learn",
+                        text: "Asignar el botón guía",
+                        act: () => {
+                          close(false);
+                          window.dispatchEvent(new Event("megu-learn"));
+                        },
+                      },
+                    ]),
+                { ...back, text: "Volver" },
+              ]
+            : lists[part];
   const here = useRef<HTMLButtonElement>(null);
   useEffect(() => void here.current?.scrollIntoView({ block: "nearest" }));
   const menu = useMenu(rows, () => {
@@ -391,10 +450,10 @@ export default function Guide({
       play("turn");
     } else menu.key(key);
     return true;
-  }, active);
+  }, active && !watching);
   useGamepad(
     { a: "Enter", b: "Escape", start: "Enter", l: "[", r: "]" },
-    active,
+    active && !watching,
   );
   useEffect(() => {
     play("open");
@@ -417,23 +476,30 @@ export default function Guide({
             "¿Cerrar " + it?.title + "?",
             "Sin guardar, la próxima vez empieza desde el principio.",
           ]
-        : ask === "controls"
-          ? ["Controles", machine?.name || own[name].name]
-          : part === "game"
-            ? label
-              ? [label, it ? it.on : "Lo último que jugaste"]
-              : ["Elige un juego", ""]
-            : part === "recent" && !others.length
-              ? ["Recientes", "Aquí saldrán los juegos que abras."]
-              : part === "settings"
-                ? ["Ajustes", machine?.name || own[name].name]
-                : [parts[part], ""];
+        : ask === "boot"
+          ? [
+              "Arranque",
+              boot !== "none" && span === "daily"
+                ? "La primera del día sale completa; las demás, cortas."
+                : "",
+            ]
+          : ask === "controls"
+            ? ["Controles", machine?.name || own[name].name]
+            : part === "game"
+              ? label
+                ? [label, it ? it.on : "Lo último que jugaste"]
+                : ["Elige un juego", ""]
+              : part === "recent" && !others.length
+                ? ["Recientes", "Aquí saldrán los juegos que abras."]
+                : part === "settings"
+                  ? ["Ajustes", machine?.name || own[name].name]
+                  : [parts[part], ""];
   const help = [
     ...(machine?.help || own[name].help),
     padded ? ["Select + Start", "Guía"] : ["G", "Guía"],
   ];
   return createPortal(
-    <div className="mg" onClick={() => close()}>
+    <div className={watching ? "mg away" : "mg"} onClick={() => close()}>
       {part === "recent" && rows[menu.cursor]?.game && (
         <Moment of={rows[menu.cursor].game!} />
       )}

@@ -15,7 +15,7 @@ import {
 import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
 import { File, encrypt } from "megajs";
-import { chromium } from "playwright";
+import { launch } from "./tests/browser.ts";
 import { transfer, verify } from "./download.ts";
 import { parseList } from "./list.ts";
 import { explain } from "./net.ts";
@@ -314,7 +314,7 @@ test("control remoto · informa si no escucha, se recupera y sigue conectado", a
 
   const lan = "http://127.0.0.1:4388/";
   const status = async () => (await fetch(lan + "status")).json() as any;
-  const b = await chromium.launch();
+  const b = await launch();
   t.after(() => b.close());
   const p = await b.newPage();
   await p.route("**/stream", async (route) => {
@@ -402,7 +402,7 @@ test("inicio · temporada actual, episodios de hoy y carrusel que avanza", async
       rating: 0,
     },
   });
-  const b = await chromium.launch();
+  const b = await launch();
   t.after(() => b.close());
   const page = await b.newPage({ viewport: { width: 1200, height: 700 } });
   page.setDefaultTimeout(12000);

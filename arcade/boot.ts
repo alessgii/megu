@@ -1,33 +1,95 @@
-import { light, speaker } from "./kit";
-import type { Shelf } from "./stand";
+// El arranque del arcade: cuál toca, entero o corto, y dónde deja el logo.
+import { roll } from "./intro";
+import { calm, light, remember, speaker } from "./kit";
 import { bootMegu } from "./megu-boot.js";
+import { drawn } from "./scenes";
+import type { Shelf } from "./stand";
 
-// Entera la primera vez que se entra desde que se abrió Megu; luego, solo el final.
-let seen = false,
-  towers: number[] | undefined;
+export const boots = {
+  megu: "Generaciones",
+  canal: "Canal 3",
+  random: "Aleatorio",
+  none: "Ninguno",
+};
+export const spans = {
+  daily: "Una vez al día",
+  full: "Completa",
+  short: "Corta",
+};
+export type Boot = keyof typeof boots;
+export type Span = keyof typeof spans;
+export const bootNames = Object.keys(boots) as Boot[],
+  spanNames = Object.keys(spans) as Span[];
+
+let towers: number[] | undefined;
 // Se pide al pulsar Arcade en el menú y sale en cuanto el estante está montado.
 export function greet(memory: number[]) {
   towers = memory;
 }
-export function boot(shelf: Shelf, onReveal: () => void) {
-  const memory = towers;
-  towers = undefined;
-  if (!memory || light()) {
-    onReveal();
-    return;
-  }
-  const audioContext = speaker(),
-    short = seen;
-  seen = true;
+// Al azar, pero nunca dos veces seguidas el mismo.
+function pick(which: Boot) {
+  if (which !== "random") return which;
+  const all = bootNames.filter(
+      (b) => !["random", "none"].includes(b) && b !== remember("boot-last"),
+    ),
+    one = all[Math.floor(Math.random() * all.length)];
+  remember("boot-last", one);
+  return one;
+}
+function run(
+  which: Boot,
+  short: boolean,
+  memory: number[],
+  place: { logo?: HTMLElement; mark?: SVGElement },
+  onReveal?: () => void,
+  onDone?: () => void,
+) {
+  // Respeta el silencio de los juegos.
+  const audio = speaker(),
+    scene = drawn[which];
+  if (scene) return roll(scene, { ...place, short, audio, onReveal, onDone });
   return bootMegu({
-    logo: shelf.logo,
-    mark: shelf.mark,
+    ...place,
     font: '"Manrope Variable", system-ui, sans-serif',
     memory,
     short,
-    // Respeta el silencio de los juegos.
-    sound: !!audioContext,
-    audioContext,
+    sound: !!audio,
+    audioContext: audio,
     onReveal,
+    onDone,
   });
+}
+export function boot(shelf: Shelf, onReveal: () => void) {
+  const memory = towers,
+    chosen = remember("boot") as Boot | null,
+    span = (remember("boot-span") as Span | null) ?? "daily",
+    which = chosen && boots[chosen] ? chosen : "megu";
+  towers = undefined;
+  // En modo ligero solo sale si se ha elegido uno a propósito.
+  if (!memory || which === "none" || (light() && !chosen)) {
+    onReveal();
+    return;
+  }
+  const today = new Date().toDateString(),
+    short =
+      span === "short" || (span === "daily" && remember("boot-day") === today);
+  if (!short) remember("boot-day", today);
+  return run(pick(which), short, memory, shelf, onReveal);
+}
+// Vista previa desde Ajustes. Sin estante a la vista, el logo no viaja: se funde.
+export function preview(which: Boot, short: boolean, done: () => void) {
+  if (which === "none") return void done();
+  const shelf = document.querySelector(".ma.vis"),
+    logo = shelf?.querySelector<HTMLElement>(".ma-logo") ?? undefined,
+    mark = logo?.querySelector("svg") ?? undefined;
+  // El primero, con el movimiento reducido, no tiene nada que enseñar.
+  if (which === "megu" && calm()) return void done();
+  return run(
+    pick(which),
+    short,
+    [0.3, 0.7, 1, 0.5, 0.2, 0.8, 0.6],
+    { logo, mark },
+    undefined,
+    done,
+  );
 }

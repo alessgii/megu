@@ -4,7 +4,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, mkdirSync } from "node:fs";
 import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
-import { chromium } from "playwright";
+import { launch } from "./tests/browser.ts";
 import { temporary } from "./tests/temp.ts";
 
 test("navegación, ventanas y capítulos vistos", async (t) => {
@@ -49,7 +49,7 @@ test("navegación, ventanas y capítulos vistos", async (t) => {
   await call("scan", {});
   while ((await call("state")).scanning) await sleep(100);
 
-  const b = await chromium.launch();
+  const b = await launch();
   t.after(() => b.close());
   const p = await b.newPage({ viewport: { width: 1200, height: 700 } });
   p.setDefaultTimeout(8000);

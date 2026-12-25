@@ -7,7 +7,7 @@ import { copyFileSync, readFileSync, mkdirSync } from "node:fs";
 import { spawn, execFileSync } from "node:child_process";
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { chromium } from "playwright";
+import { launch } from "./tests/browser.ts";
 import { setTimeout as sleep } from "node:timers/promises";
 import { temporary } from "./tests/temp.ts";
 test("temporadas", () => {
@@ -117,7 +117,7 @@ test("HTTP, SQLite, FFmpeg y Chromium", async (t) => {
   };
   await assert.rejects(call("config", { limit: 1, root: "/etc" }));
   await call("config", { root, limit: 1 });
-  const browser = await chromium.launch();
+  const browser = await launch();
   t.after(() => browser.close());
   const p = await browser.newPage();
   p.setDefaultTimeout(12500);

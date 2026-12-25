@@ -110,7 +110,9 @@ aside article:has(.door) {
   .pad-news {
     top: 16px;
     bottom: auto;
-    white-space: nowrap;
+    width: max-content;
+    max-width: calc(100vw - 24px);
+    font-size: 17px;
   }
 }
 @media (max-width: 520px) {

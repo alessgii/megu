@@ -13,7 +13,8 @@ import {
 import { once } from "node:events";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { chromium, type Page } from "playwright";
+import type { Page } from "playwright";
+import { launch } from "./tests/browser.ts";
 import { fresh, merge, upgrade } from "./model.ts";
 import * as snake from "./arcade/snake.ts";
 import * as mines from "./arcade/mines.ts";
@@ -23,6 +24,7 @@ import { trace } from "./arcade/position.ts";
 import { blunder, parse } from "./arcade/engine.ts";
 import { wheeling } from "./arcade/gestures.ts";
 import { translate } from "./arcade/pads.ts";
+import { drawn as scenes } from "./arcade/scenes.ts";
 import { match, shape } from "./boxart.ts";
 import { arcade } from "./arcade/neogeo.ts";
 import { entries, proper, systemOf } from "./consoles.ts";
@@ -457,7 +459,7 @@ async function open(t: TestContext, port: number) {
       stdio: ["ignore", "pipe", "inherit"],
     },
   );
-  const b = await chromium.launch();
+  const b = await launch();
   t.after(async () => {
     await b.close();
     child.kill();
@@ -828,6 +830,7 @@ test("mando: P1, botón guía y entrada desde el anime", async (t) => {
   await tap(1, [14]);
   assert.equal(await p.evaluate(() => localStorage["arcade-volume"]), "95");
   await tap(1, [5]);
+  await tap(1, [13]);
   await tap(1, [15]);
   // El ajuste cambia en el juego que hay detrás.
   await p.locator("main.room.snake.console").waitFor();
@@ -966,6 +969,65 @@ test("menú guía: cambio en caliente, ida y vuelta", async (t) => {
   await menu.getByRole("button", { name: /^Snake/ }).click();
   await menu.getByText("No se pudo guardar").waitFor();
   await p.locator("main.tetris").waitFor();
+  assert.deepEqual(errors, []);
+});
+test("arranques: se eligen, se saltan y dejan el logo en su sitio", async (t) => {
+  const { p, base, errors } = await open(t, 4378),
+    intro = p.locator(".ma-intro"),
+    set = (boot: string, span: string) =>
+      p.evaluate(
+        ([boot, span]) => {
+          localStorage["arcade-boot"] = boot;
+          localStorage["arcade-boot-span"] = span;
+        },
+        [boot, span],
+      ),
+    enter = async () => {
+      await p.goto(base + "#/");
+      await p.locator("header").waitFor();
+      await p.getByRole("button", { name: "Arcade" }).first().click();
+    };
+  await p.goto(base);
+  for (const which of Object.keys(scenes)) {
+    // Entera dura ocho segundos o menos, y la corta unos tres.
+    const { short, end } = scenes[which].times;
+    assert.ok(end <= 8 && end - short >= 2.5 && end - short <= 3.6, which);
+    await set(which, "full");
+    await enter();
+    await intro.waitFor();
+    await sleep(500);
+    await p.keyboard.press("Enter");
+    await intro.waitFor({ state: "detached", timeout: 2500 });
+    await p.locator(".ma.vis .ma-logo").waitFor();
+    // La tecla que la salta no abre el juego que hay detrás.
+    assert.match(p.url(), /#\/arcade$/);
+  }
+  await set("canal", "short");
+  await enter();
+  await intro.waitFor();
+  await intro.waitFor({ state: "detached", timeout: 5000 });
+  // «Ninguno» va directo al estante.
+  await set("none", "daily");
+  await enter();
+  await p.locator(".ma.vis").waitFor();
+  assert.equal(
+    await p.locator("body > div[aria-hidden=true] > canvas").count(),
+    0,
+  );
+  // Desde Ajustes se cambia y se ve antes de elegir.
+  const menu = p.getByRole("dialog", { name: "Menú guía" });
+  await p.keyboard.press("g");
+  await menu.getByRole("button", { name: "Ajustes" }).click();
+  await menu.getByRole("button", { name: /^Arranque/ }).click();
+  await p.keyboard.press("ArrowRight");
+  await p.keyboard.press("ArrowRight");
+  assert.equal(await p.evaluate(() => localStorage["arcade-boot"]), "canal");
+  await menu.getByRole("button", { name: "Ver ahora" }).click();
+  await intro.waitFor();
+  await sleep(400);
+  await p.keyboard.press(" ");
+  await intro.waitFor({ state: "detached", timeout: 2500 });
+  await menu.waitFor();
   assert.deepEqual(errors, []);
 });
 test("volumen del equipo: valores válidos y solo desde Megu", async (t) => {
