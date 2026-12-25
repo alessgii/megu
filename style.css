@@ -216,16 +216,44 @@ p {
   right: var(--pad);
   gap: 7px;
 }
-.dots button {
+.hero.slides {
+  touch-action: pan-y;
+}
+.dots .dot {
+  position: relative;
   padding: 0;
   width: 8px;
   height: 8px;
   background: #fff7;
   border-radius: 8px;
 }
+/* El punto es pequeño; lo que se pulsa, no. */
+.dots .dot:before {
+  content: "";
+  position: absolute;
+  inset: -18px -3.5px;
+}
 .dots .lit {
   width: 30px;
   background: var(--accent);
+}
+.dots :is(.back, .on) {
+  justify-content: center;
+  padding: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: #fff;
+}
+/* Que se vean también sobre un fondo claro. */
+.dots svg {
+  filter: drop-shadow(0 0 3px #000) drop-shadow(0 1px 2px #000c);
+}
+.dots :is(.back, .on):hover {
+  background: #ffffff1f;
+}
+.dots .on {
+  margin-right: -10px;
 }
 .shelves,
 main {
@@ -464,6 +492,9 @@ main h2 {
     bottom: 40px;
     right: 50%;
     transform: translateX(50%);
+  }
+  .dots .on {
+    margin-right: 0;
   }
   .poster {
     flex-basis: 36vw;

@@ -2,6 +2,8 @@ import React from "react";
 import {
   CalendarDays,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Heart,
   Info,
   Play,
@@ -41,7 +43,7 @@ export function Home({ running }: { running: boolean }) {
   const app = useApp(),
     { d, items, online, open, play, finished, started, local, flag } = app,
     { p } = d;
-  const { slides, at, show } = useCarousel(d, items, running);
+  const { slides, at, go, box, swipe } = useCarousel(d, items, running);
   const a = slides[at];
   const next = resume(items, p, d.files, d.durations, online);
   const mine = Object.values(items).filter((x) =>
@@ -140,8 +142,10 @@ export function Home({ running }: { running: boolean }) {
   return (
     <>
       <div
-        className="hero"
+        className="hero slides"
         key={a.id}
+        ref={box}
+        {...swipe}
         style={{ backgroundImage: "url(" + picture(a, true) + ")" }}
       >
         <div className="copy">
@@ -200,16 +204,32 @@ export function Home({ running }: { running: boolean }) {
             </button>
           </div>
         </div>
-        <div className="dots">
-          {slides.map((h, i) => (
+        {slides.length > 1 && (
+          <div className="dots">
             <button
-              key={h.id}
-              aria-label={title(h)}
-              className={i === at ? "lit" : ""}
-              onClick={() => show(i)}
-            />
-          ))}
-        </div>
+              className="back"
+              aria-label="Anime anterior"
+              onClick={() => go(at - 1)}
+            >
+              <ChevronLeft />
+            </button>
+            {slides.map((h, i) => (
+              <button
+                key={h.id}
+                aria-label={title(h)}
+                className={i === at ? "dot lit" : "dot"}
+                onClick={() => go(i)}
+              />
+            ))}
+            <button
+              className="on"
+              aria-label="Anime siguiente"
+              onClick={() => go(at + 1)}
+            >
+              <ChevronRight />
+            </button>
+          </div>
+        )}
       </div>
       <div className="shelves">
         {continuing}

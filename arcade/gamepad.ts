@@ -8,6 +8,8 @@ const buttons: Record<number, string> = {
   3: "y",
   4: "l",
   5: "r",
+  6: "lt",
+  7: "rt",
   8: "select",
   9: "start",
   12: "up",

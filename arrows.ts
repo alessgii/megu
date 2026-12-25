@@ -82,6 +82,8 @@ const map = {
   y: "MeguY",
   l: "MeguL",
   r: "MeguR",
+  lt: "MeguLT",
+  rt: "MeguRT",
 };
 // En un episodio, el mando hace lo mismo que el control remoto.
 const playing: Record<string, string> = {
@@ -176,6 +178,15 @@ export function useArrows(pad: boolean, say: (text: string) => void) {
         else if (location.hash.replace(/^#\/?/, "")) back();
       } else if (name === "MeguL" || name === "MeguR") {
         if (!box) section(name === "MeguR" ? 1 : -1);
+      } else if (name === "MeguLT" || name === "MeguRT") {
+        // El carrusel de Inicio, mientras se vea.
+        const hero = document.querySelector(".hero:has(.dots)");
+        if (!box && hero && hero.getBoundingClientRect().bottom > 160)
+          hero
+            .querySelector<HTMLElement>(
+              name === "MeguRT" ? ".dots .on" : ".dots .back",
+            )
+            ?.click();
       } else if (name === "MeguA") {
         if (!focused || !reachable().includes(focused)) {
           // Aún no hay nada elegido: el primer toque lo elige.

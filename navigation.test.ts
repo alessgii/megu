@@ -355,6 +355,64 @@ test("mando: se ve al enchufarlo y recorre el anime", async (t) => {
   assert.ok((await p.evaluate(() => scrollY)) > 50, "ha bajado");
   for (let i = 0; i < 9; i++) await cross(0, -1);
   await p.waitForFunction(() => scrollY === 0);
+  // RT y LT pasan el carrusel sin perder lo elegido, y dan la vuelta.
+  const slide = () =>
+      p.evaluate(() =>
+        [...document.querySelectorAll(".dots .dot")].findIndex((e) =>
+          e.matches(".lit"),
+        ),
+      ),
+    pull = async (left: number, right: number) => {
+      await p.evaluate(
+        ([l, r]) => ((window as any).axes = [0, 0, l, 0, 0, r, 0, 0]),
+        [left, right],
+      );
+      await sleep(90);
+      await p.evaluate(
+        () => ((window as any).axes = [0, 0, -1, 0, 0, -1, 0, 0]),
+      );
+      await sleep(120);
+    },
+    many = await p.locator(".dots .dot").count();
+  assert.ok(many > 1);
+  await p.locator(".hero .actions button").first().focus();
+  const at = await slide();
+  await pull(-1, 1);
+  assert.equal(await slide(), (at + 1) % many);
+  assert.ok(
+    await p.evaluate(() => !!document.activeElement?.closest(".hero .actions")),
+    "lo elegido sigue elegido",
+  );
+  await pull(1, -1);
+  await pull(1, -1);
+  assert.equal(await slide(), (at - 1 + many) % many);
+  // Los botones, y el dedo: a los lados pasa, hacia abajo no.
+  await p.getByRole("button", { name: "Anime siguiente" }).click();
+  assert.equal(await slide(), at);
+  await p.getByRole("button", { name: "Anime anterior" }).click();
+  await p.getByRole("button", { name: "Anime siguiente" }).click();
+  const cdp = await p.context().newCDPSession(p),
+    drag = async (dx: number, dy: number) => {
+      const touch = (type: string, points: object[]) =>
+        cdp.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints: points,
+        } as any);
+      await touch("touchStart", [{ x: 700, y: 300 }]);
+      for (let i = 1; i <= 6; i++)
+        await touch("touchMove", [
+          { x: 700 + (dx * i) / 6, y: 300 + (dy * i) / 6 },
+        ]);
+      await touch("touchEnd", []);
+      await sleep(200);
+    };
+  await drag(-160, 10);
+  assert.equal(await slide(), (at + 1) % many);
+  await drag(160, 10);
+  assert.equal(await slide(), at);
+  await drag(20, -160);
+  assert.equal(await slide(), at);
+  await p.evaluate(() => scrollTo(0, 0));
   // RB y LB cambian de sección sin entrar al arcade.
   const page = () =>
       p.evaluate(() =>

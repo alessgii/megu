@@ -216,7 +216,7 @@ test("sin conexión · avisa, limita y vuelve solo", async (t) => {
   await p.getByText("Sin conexión", { exact: true }).waitFor();
   await p.getByRole("heading", { name: "Descargado en este equipo" }).waitFor();
   // El carrusel solo propone lo que se puede ver.
-  assert.equal(await p.locator(".dots button").count(), 1);
+  assert.equal(await p.locator(".dots").count(), 0, "uno solo no se pasa");
   assert.equal(
     await p.getByRole("heading", { name: "Los más populares" }).count(),
     0,

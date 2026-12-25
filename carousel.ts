@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Anime } from "./catalog";
 import type { Index } from "./series";
 import { picture, shuffle, type State } from "./shared";
@@ -45,6 +45,43 @@ export function useCarousel(d: State, items: Index, running: boolean) {
     [d.season?.at, d.active, d.online, !Object.keys(items).length],
   );
   const at = slides.length ? slide % slides.length : 0;
+  // Al pasar, lo elegido con teclado o mando sigue elegido en el siguiente.
+  const box = useRef<HTMLDivElement>(null),
+    kept = useRef(-1),
+    drag = useRef<{ id: number; x: number; y: number }>(undefined);
+  const inside = () => [
+    ...(box.current?.querySelectorAll<HTMLElement>("button") || []),
+  ];
+  const go = (to: number) => {
+    kept.current = inside().indexOf(document.activeElement as HTMLElement);
+    show((to + slides.length) % slides.length);
+  };
+  useLayoutEffect(() => {
+    if (kept.current >= 0)
+      inside()[kept.current]?.focus({ preventScroll: true });
+    kept.current = -1;
+  }, [at]);
+  // Con el dedo se arrastra a los lados; arriba y abajo sigue moviendo la página.
+  const swipe = {
+    onPointerDown(e: React.PointerEvent) {
+      drag.current =
+        e.pointerType === "mouse" || !e.isPrimary
+          ? undefined
+          : { id: e.pointerId, x: e.clientX, y: e.clientY };
+    },
+    onPointerUp(e: React.PointerEvent) {
+      const from = drag.current;
+      drag.current = undefined;
+      if (from?.id !== e.pointerId || slides.length < 2) return;
+      const x = e.clientX - from.x,
+        y = e.clientY - from.y;
+      if (Math.abs(x) > 45 && Math.abs(x) > Math.abs(y) * 1.5)
+        go(at + (x < 0 ? 1 : -1));
+    },
+    onPointerCancel() {
+      drag.current = undefined;
+    },
+  };
   useEffect(() => {
     if (!running || slides.length < 2) return;
     const next = (at + 1) % slides.length;
@@ -61,5 +98,5 @@ export function useCarousel(d: State, items: Index, running: boolean) {
     }, 8000);
     return () => clearInterval(timer);
   }, [at, slides, running]);
-  return { slides, at, show };
+  return { slides, at, go, box, swipe };
 }
