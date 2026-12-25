@@ -130,10 +130,17 @@
   font-weight: 800;
   text-align: right;
 }
+/* Un volumen ocupa dos líneas: el nombre con su número y, debajo, la barra entera. */
+.mg-body > button.dial {
+  flex-wrap: wrap;
+  row-gap: 10px;
+  padding-block: 14px 18px;
+}
 .mg-body button i {
-  flex: 1;
-  height: 14px;
-  border-radius: 7px;
+  order: 1;
+  width: 100%;
+  height: 20px;
+  border-radius: 4px;
   background: linear-gradient(#e92f4a 0 0) 0 / var(--v) 100% no-repeat #ffffff33;
 }
 .mg-body button.on i {
@@ -141,9 +148,6 @@
 }
 .mg-body button i.off {
   filter: grayscale(1);
-}
-.mg-body button i + b {
-  margin-left: 0;
 }
 .mg-body dl {
   display: grid;

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Un pactl que nunca responde: con el wpctl de mentira roto, no queda nada que cambie el volumen.
+exit 1

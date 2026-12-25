@@ -1,0 +1,9 @@
+#!/bin/sh
+# wpctl de mentira: el nivel y el silencio viven en un archivo.
+f="$MEGU_DATA/altavoz"; [ -f "$f" ] || printf '0.31 0' >"$f"; read -r v m <"$f"
+[ "$v" = roto ] && exit 1
+case $1 in
+get-volume) [ "$m" = 1 ] && echo "Volume: $v [MUTED]" || echo "Volume: $v" ;;
+set-volume) printf '%s %s' "$3" "$m" >"$f" ;;
+set-mute) printf '%s %s' "$v" "$3" >"$f" ;;
+esac

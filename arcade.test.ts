@@ -11,6 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { once } from "node:events";
+import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { chromium, type Page } from "playwright";
 import { fresh, merge, upgrade } from "./model.ts";
@@ -445,7 +446,14 @@ async function open(t: TestContext, port: number) {
     process.execPath,
     ["--import", "./tests/fixture.mjs", "server.ts"],
     {
-      env: { ...process.env, MEGU_TEST: "1", MEGU_DATA: tmp, PORT: "" + port },
+      env: {
+        ...process.env,
+        // Un wpctl de mentira: las pruebas no tocan el volumen del equipo.
+        PATH: path.resolve("tests/altavoz") + path.delimiter + process.env.PATH,
+        MEGU_TEST: "1",
+        MEGU_DATA: tmp,
+        PORT: "" + port,
+      },
       stdio: ["ignore", "pipe", "inherit"],
     },
   );
@@ -813,6 +821,9 @@ test("mando: P1, botón guía y entrada desde el anime", async (t) => {
   await tap(1, [0]);
   await menu.getByText("Guardado", { exact: true }).waitFor();
   await tap(1, [5]);
+  // Detrás del volumen del equipo y su silencio.
+  await tap(1, [13]);
+  await tap(1, [13]);
   await tap(1, [14]);
   assert.equal(await p.evaluate(() => localStorage["arcade-volume"]), "95");
   await tap(1, [5]);
@@ -897,6 +908,76 @@ test("menú guía: guardar, cerrar y retomar una partida", async (t) => {
   await pick("Salir");
   await pick("Volver a Megu anime");
   await p.locator("header").waitFor();
+  assert.deepEqual(errors, []);
+});
+test("volumen del equipo: valores válidos y solo desde Megu", async (t) => {
+  const { p, base, tmp, errors } = await open(t, 4376),
+    url = base + "volumen",
+    json = { "content-type": "application/json" },
+    ask = (body: unknown, headers = {}) =>
+      fetch(url, {
+        method: "POST",
+        headers: { ...json, ...headers },
+        body: JSON.stringify(body),
+      }),
+    speaker = () => readFileSync(tmp + "/altavoz", "utf8");
+  assert.deepEqual(await (await fetch(url)).json(), {
+    level: 31,
+    muted: false,
+  });
+  assert.deepEqual(await (await ask({ level: 45, muted: true })).json(), {
+    level: 45,
+    muted: true,
+  });
+  assert.equal(speaker(), "0.45 1");
+  // Solo un número de 0 a 100 y el silencio.
+  for (const bad of [
+    { level: 101 },
+    { level: -1 },
+    { level: 20.5 },
+    { level: "50; touch /tmp/x" },
+    { level: null },
+    { muted: "1" },
+    { level: 20, sink: "otro" },
+    {},
+  ])
+    assert.equal((await ask(bad)).status, 400, JSON.stringify(bad));
+  assert.equal(
+    (await ask({ level: 20 }, { origin: "http://malo.example" })).status,
+    403,
+  );
+  assert.equal(
+    (await fetch(url, { method: "POST", body: '{"level":20}' })).status,
+    403,
+    "un formulario de otra página no pasa",
+  );
+  assert.equal(
+    (await fetch(url.replace("127.0.0.1", "localhost")).catch(() => undefined))
+      ?.status ?? 403,
+    403,
+  );
+  assert.equal(speaker(), "0.45 1");
+  // El menú guía lee el valor real, y subirlo quita el silencio.
+  const menu = p.getByRole("dialog", { name: "Menú guía" });
+  await p.goto(base + "#/arcade");
+  await p.locator(".ma.vis").waitFor();
+  await p.keyboard.press("g");
+  await menu.waitFor();
+  await p.keyboard.press("e");
+  await menu.getByRole("button", { name: /Volumen del equipo ?45/ }).waitFor();
+  await p.keyboard.press("ArrowRight");
+  for (let i = 0; i < 40 && speaker() !== "0.50 0"; i++) await sleep(50);
+  assert.equal(speaker(), "0.50 0");
+  // Sin nada que sepa cambiarlo, ese control no está.
+  await p.keyboard.press("g");
+  await menu.waitFor({ state: "detached" });
+  writeFileSync(tmp + "/altavoz", "roto");
+  await p.keyboard.press("g");
+  await menu.waitFor();
+  await p.keyboard.press("e");
+  await menu.getByRole("button", { name: "Volumen de Megu" }).waitFor();
+  await sleep(600);
+  assert.equal(await menu.getByText("equipo").count(), 0);
   assert.deepEqual(errors, []);
 });
 test("consolas en el navegador: agregar, elegir, quitar y partidas", async (t) => {

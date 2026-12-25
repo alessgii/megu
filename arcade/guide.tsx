@@ -82,6 +82,51 @@ const parts = {
 type Part = keyof typeof parts;
 const order = Object.keys(parts) as Part[];
 type Item = Row & { level?: number; set?: (n: number) => void; off?: boolean };
+// El volumen del equipo, si el servidor sabe cambiarlo. Al arrastrar solo se manda lo último.
+type Sound = { level: number | null; muted?: boolean };
+function useSystem() {
+  const [sound, hear] = useState<Sound>({ level: null }),
+    next = useRef<Partial<Sound>>(undefined),
+    sending = useRef(false);
+  useEffect(() => {
+    void fetch("/volumen")
+      .then((r) => (r.ok ? r.json() : { level: null }))
+      .then(hear, () => {});
+  }, []);
+  async function send() {
+    if (sending.current) return;
+    sending.current = true;
+    try {
+      while (next.current) {
+        const body = JSON.stringify(next.current);
+        next.current = undefined;
+        const r = await fetch("/volumen", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body,
+        });
+        // Lo que ha quedado de verdad, si no hay otro cambio en camino.
+        if (r.ok && !next.current) hear(await r.json());
+      }
+    } catch {
+    } finally {
+      sending.current = false;
+    }
+  }
+  return {
+    ...sound,
+    change(w: { level?: number; muted?: boolean }) {
+      if (w.level !== undefined) {
+        w.level = Math.min(100, Math.max(0, w.level));
+        // Subir o bajar quita el silencio, como en una tele.
+        w.muted = false;
+      }
+      next.current = { ...next.current, ...w };
+      hear((s) => ({ ...s, ...w }));
+      void send();
+    },
+  };
+}
 type Ask = "restart" | "close" | "controls" | undefined;
 
 export default function Guide({
@@ -188,7 +233,8 @@ export default function Guide({
       : []),
     { id: "shelf", text: "Volver al estante", act: () => close(false) },
   ];
-  const quiet = hushed(),
+  const system = useSystem(),
+    quiet = hushed(),
     set = (n: number) => {
       setVolume(n);
       if (hushed()) silence(false);
@@ -198,6 +244,26 @@ export default function Guide({
   const lists: Record<Part, Item[]> = {
     game: shown ? inGame : onShelf,
     sound: [
+      ...(system.level === null
+        ? []
+        : [
+            {
+              id: "system",
+              text: "Volumen del equipo",
+              value: String(system.level),
+              level: system.level,
+              off: system.muted,
+              set: (level: number) => system.change({ level }),
+              turn: (by: 1 | -1) =>
+                system.change({ level: system.level! + by * 5 }),
+            },
+            {
+              id: "mute",
+              text: "Silenciar el equipo",
+              value: system.muted ? "Sí" : "No",
+              turn: () => system.change({ muted: !system.muted }),
+            },
+          ]),
       {
         id: "volume",
         text: "Volumen de Megu",
@@ -209,7 +275,7 @@ export default function Guide({
       },
       {
         id: "quiet",
-        text: "Silencio",
+        text: "Silenciar Megu",
         value: quiet ? "Sí" : "No",
         turn: () => {
           silence(!quiet);
@@ -393,7 +459,11 @@ export default function Guide({
                 key={r.id}
                 type="button"
                 tabIndex={-1}
-                className={on ? "on" : undefined}
+                className={
+                  [on && "on", r.level !== undefined && "dial"]
+                    .filter(Boolean)
+                    .join(" ") || undefined
+                }
                 aria-current={on || undefined}
                 onPointerMove={(e) => {
                   if (e.pointerType !== "mouse") return;
@@ -407,7 +477,7 @@ export default function Guide({
                   // En una barra cuenta dónde se toca.
                   const b = bar.getBoundingClientRect();
                   menu.point(i);
-                  if (e.clientX >= b.left - 8)
+                  if (e.clientY >= b.top - 14)
                     r.set(
                       Math.round(((e.clientX - b.left) / b.width) * 20) * 5,
                     );

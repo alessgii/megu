@@ -41,6 +41,7 @@ import {
 import type { Source } from "./model.ts";
 import { backup, restored } from "./backup.ts";
 import { consoles } from "./consoles.ts";
+import { volume } from "./volume.ts";
 import { addList, entry } from "./merge-list.ts";
 import Fastify from "fastify";
 import statics from "@fastify/static";
@@ -713,6 +714,7 @@ app.addHook("onRequest", async (req, res) => {
     );
 });
 await consoles(app, data);
+volume(app);
 app.setErrorHandler((e: any, req, res) => {
   if (e instanceof z.ZodError)
     return res.code(400).send({ error: "Formato o valores inválidos" });
