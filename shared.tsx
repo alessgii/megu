@@ -23,6 +23,8 @@ export type State = {
   online: boolean;
   // Megu es la consola de la TV: de verdad o en modo de prueba.
   kiosk?: "real" | "test";
+  // Megu Shell dibuja la guía por encima de todo.
+  shell?: boolean;
   queue: { keys: string[]; marathon: boolean };
   sleep: { at?: number; episode?: boolean } | null;
 };

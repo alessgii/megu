@@ -125,4 +125,4 @@ Abre MEGU en la TV y pulsa **Control remoto** para ver el código QR y la direcc
 
 ## Megu como consola
 
-`kiosko/` convierte un mini PC con Fedora mínimo en una consola que enciende directo en Megu. `kiosko/probar` la abre en una ventana, con una copia de los datos. Está explicado en [CONSOLA.md](CONSOLA.md).
+`kiosko/` convierte un mini PC con Fedora mínimo en una consola que enciende directo en Megu. `kiosko/probar` la abre en una ventana, con una copia de los datos. Ahí el menú guía lo dibuja Megu Shell por encima de todo. Está explicado en [CONSOLA.md](CONSOLA.md).

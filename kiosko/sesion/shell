@@ -1,0 +1,4 @@
+#!/bin/bash
+# La guía por encima de todo. Si se cae, sale con error y se abre otra vez: el mando ya quedó libre.
+set -eu
+exec /usr/bin/python3 "$(dirname "$(realpath "$0")")/../shell/shell.py"

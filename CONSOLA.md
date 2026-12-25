@@ -2,7 +2,7 @@
 
 Mini PC con Fedora mínimo, Intel N5105 y TV por HDMI. Sustituye cualquier plan anterior con Cage, Gamescope o RHEL.
 
-Estado: **fase 1 escrita. Falta probarla en una máquina virtual y en el mini PC.**
+Estado: **fases 1 y 2 escritas. Faltan la máquina virtual y el mini PC; la fase 2, además, con el control real.**
 
 ## Piezas
 
@@ -25,7 +25,7 @@ Sin Shell, como en la laptop, Megu funciona igual que hoy.
 - Motor web para Super, Advance y Neo Geo, con partidas en `data/roms/partidas`.
 - Vuelta al mismo juego del estante al cerrar.
 
-Falta por hacer Shell y los motores nativos.
+Faltan los motores nativos.
 
 ## Decisiones
 
@@ -73,19 +73,20 @@ Falta por hacer Shell y los motores nativos.
 - Si la página calla unos 20 segundos, el navegador se cierra y se abre de nuevo (`/pulso`).
 - Los ajustes del arcade, los recientes y las partidas a medias de los clásicos vivían solo en el navegador. Ahora también van a `data/navegador`. Los récords ya estaban en `data/`.
 - **`xpad` no viene en un Fedora mínimo**: está en `kernel-modules-extra`, y el instalador lo pone.
+- `megu-shell` es otro servicio del usuario, junto al navegador.
 - El volumen de una salida nueva es 0,064 en WirePlumber, el 40 % de la barra. Se sube al 80 %.
 - Las fuentes que solo abre MPV no funcionan en el kiosko.
 
 ## Uso
 
-| Dónde   | Orden                            | Qué hace                                                                                                                           |
-| ------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Laptop  | `kiosko/probar`                  | La consola en una ventana, con una copia de los datos en `~/.cache/megu-prueba`. F11, pantalla completa; `--nueva` rehace la copia |
-| Laptop  | `kiosko/empacar CARPETA`         | Junta programa y datos para llevarlos. `--con-anime` añade los episodios                                                           |
-| Mini PC | `sudo bash instalar`             | Desde la carpeta `megu-consola`. Se puede repetir: actualiza el programa y respeta los datos                                       |
-| Mini PC | `sudo /opt/megu/kiosko/estado`   | Qué funciona y qué no                                                                                                              |
-| Mini PC | `sudo /opt/megu/kiosko/medir 90` | Memoria, temperatura, cuadros y quién decodifica el vídeo                                                                          |
-| Mini PC | `sudo /opt/megu/kiosko/quitar`   | Vuelve a un Fedora normal sin borrar datos                                                                                         |
+| Dónde   | Orden                            | Qué hace                                                                                                                                                                                 |
+| ------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Laptop  | `kiosko/probar`                  | La consola en una ventana, con una copia de los datos en `~/.cache/megu-prueba`. F11, pantalla completa; `--nueva` rehace la copia; `--app` abre una aplicación nativa debajo de la guía |
+| Laptop  | `kiosko/empacar CARPETA`         | Junta programa y datos para llevarlos. `--con-anime` añade los episodios                                                                                                                 |
+| Mini PC | `sudo bash instalar`             | Desde la carpeta `megu-consola`. Se puede repetir: actualiza el programa y respeta los datos                                                                                             |
+| Mini PC | `sudo /opt/megu/kiosko/estado`   | Qué funciona y qué no                                                                                                                                                                    |
+| Mini PC | `sudo /opt/megu/kiosko/medir 90` | Memoria, temperatura, cuadros y quién decodifica el vídeo                                                                                                                                |
+| Mini PC | `sudo /opt/megu/kiosko/quitar`   | Vuelve a un Fedora normal sin borrar datos                                                                                                                                               |
 
 `instalar` se niega a funcionar en un equipo con escritorio.
 
@@ -108,6 +109,24 @@ Sin probar:
 - Los arreglos del control, con el control real: solo se han probado con uno simulado.
 - El arranque completo y SELinux.
 - HDMI, vídeo por hardware, control y Bluetooth reales, memoria, temperatura y cuadros por segundo.
+
+## Fase 2: cómo funciona, probado y pendiente
+
+- `kiosko/shell/shell.py` lee los controles con evdev y tiene una ventana transparente en la capa de encima. Dentro carga `encima.html`: el mismo menú guía, no una copia.
+- El botón guía llega a Shell, que avisa a la página. Ella pausa y contesta con lo que hay abierto. Lo que se elige vuelve por el mismo camino (`shell.ts`), y guardar lo hace siempre la página, que tiene la partida.
+- El control se captura y se suelta solo cuando no hay nada pulsado. Primero se suelta y después sigue el juego.
+- Si no hay guía ni aviso, la ventana está oculta. Un aviso no recibe toques ni teclas.
+- Si Shell se cae, o la guía deja de responder 5 segundos, sale: el control queda libre, la partida sigue y el servicio lo abre otra vez. Entretanto, la página usa su propia guía.
+- Sobre el anime, la guía ofrece seguir o entrar al arcade. Sin Shell, como en la laptop, la pregunta es la de antes.
+
+Probado en la laptop, en una pantalla oculta y con un control simulado que imita la captura del kernel:
+
+- Anime, KOF 2003 y una aplicación nativa. Con la guía abierta, a la aplicación no le llegó nada del control ni del teclado; al cerrarla, volvió a recibirlo.
+- Shell cerrado de golpe con la guía abierta: KOF 2003 siguió a los 0,12 segundos y Shell volvió en unos 3.
+- Guardar desde la guía, cambiar ajustes, y los avisos de volumen, control y siguiente episodio.
+- Unos 200 MB de memoria en la laptop, que no cuenta para decidir.
+
+Sin probar: la captura con un control real, dos controles a la vez, `megu-shell` como servicio, y memoria y fluidez en el N5105.
 
 ## Fases
 

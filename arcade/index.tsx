@@ -2,6 +2,8 @@ import "./arcade.css";
 import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { isSystem, type System } from "./consolas";
 import Guide, { visit } from "./guide";
+import { outside } from "./outside";
+import { Outside } from "./shell";
 import Swap from "./swap";
 import ConsoleGame from "./play-console";
 import MinesGame from "./play-mines";
@@ -87,6 +89,8 @@ export default function Arcade({
     const t = setTimeout(() => void chess().catch(() => {}), 1200);
     return () => clearTimeout(t);
   }, []);
+  // En la consola la dibuja Megu Shell, por encima de todo.
+  const Menu = outside() ? Outside : Guide;
   return (
     <>
       <ShelfPage
@@ -107,7 +111,7 @@ export default function Arcade({
         )}
       </div>
       {guide && (
-        <Guide
+        <Menu
           {...{ shown, at, active, close }}
           swap={(id) => {
             open(false);

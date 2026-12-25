@@ -3,6 +3,7 @@
 # trabaja sobre una copia, con otro puerto y otro perfil de Chromium. Apagar solo se simula.
 #   kiosko/probar            abre la ventana (la primera vez hace la copia)
 #   kiosko/probar --nueva    tira la copia anterior y hace otra
+#   kiosko/probar --app      abre además una aplicación nativa, para probar la guía encima
 set -eu
 here=$(dirname "$(realpath "$0")"); repo=$(dirname "$here")
 source=$(realpath "$repo/data")
@@ -11,10 +12,12 @@ export PORT=${MEGU_PUERTO_PRUEBA:-4327}
 fail(){ echo "$*" >&2; exit 1; }
 
 missing=()
-for p in labwc bwrap curl; do command -v $p >/dev/null || missing+=($p); done
+for p in labwc bwrap curl python3; do command -v $p >/dev/null || missing+=($p); done
 command -v chromium-browser >/dev/null || command -v chromium >/dev/null || missing+=(chromium)
 ((${#missing[@]})) && fail "Falta: ${missing[*]}. Instálalo con: sudo dnf install ${missing[*]/bwrap/bubblewrap}"
-[[ -f $repo/dist/index.html ]] || fail "Falta compilar: npm run build"
+python3 -c "import evdev, cairo, gi; gi.require_version('WebKit', '6.0'); gi.require_version('Gtk4LayerShell', '1.0')" 2>/dev/null ||
+  fail "Falta para Megu Shell: sudo dnf install python3-evdev python3-cairo python3-gobject webkitgtk6.0 gtk4-layer-shell"
+[[ -f $repo/dist/encima.html ]] || fail "Falta compilar: npm run build"
 curl -fsS -m 1 "http://127.0.0.1:$PORT/pulso" >/dev/null 2>&1 && fail "Ya hay una prueba abierta en el puerto $PORT"
 
 if [[ ${1:-} == --nueva && -d $trial ]]; then
@@ -35,6 +38,7 @@ anime=$(<"$trial/anime-real")
 # El sistema impide escribir en los datos y el anime de verdad, aunque Megu lo intentara.
 sealed=(--bind / / --dev-bind /dev /dev --ro-bind "$source" "$source")
 [[ -d $anime ]] && sealed+=(--ro-bind "$anime" "$anime")
+export MEGU_SHELL=$trial/shell.sock
 export MEGU_KIOSKO=prueba MEGU_DATA=$trial/datos MEGU_PERFIL=$trial/chromium
 export MEGU_REMOTE_HOST=127.0.0.1 MEGU_REMOTE_PORT=${MEGU_REMOTO_PRUEBA:-8091}
 bwrap "${sealed[@]}" --die-with-parent -- "$here/sesion/servidor" > "$trial/servidor.log" 2>&1 &
@@ -51,5 +55,10 @@ if cc -shared -fPIC -O2 -o "$full" "$here/ventana.c" -ldl -lwayland-client 2>/de
 else
   full=; echo "Prueba abierta, sin pantalla completa: falta gcc. Se cierra con la ventana o con Ctrl+C."
 fi
+if [[ ${1:-} == --app ]]; then
+  export MEGU_APP_PRUEBA="$here/shell/app-prueba.py $trial/app.log" MEGU_APP_NOMBRE="Prueba"
+fi
+# Shell se reabre solo si se cae, como en el mini PC. Lo que dice queda en shell.log.
+shell_loop(){ echo "(while kill -0 \$LABWC_PID; do \"$here/sesion/shell\"; sleep 1; done) >\"$trial/shell.log\" 2>&1 &"; }
 LD_PRELOAD=$full LABWC_UPDATE_ACTIVATION_ENV=0 labwc -C "$here/labwc" -t "Megu · prueba" \
-  -S "bash -c 'until \"$here/sesion/navegador\"; do sleep 1; kill -0 \$LABWC_PID || break; done'" > "$trial/labwc.log" 2>&1
+  -S "bash -c '$(shell_loop) until \"$here/sesion/navegador\"; do sleep 1; kill -0 \$LABWC_PID || break; done'" > "$trial/labwc.log" 2>&1

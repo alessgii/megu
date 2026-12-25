@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import net from "node:net";
 import {
   copyFileSync,
   existsSync,
@@ -18,7 +19,12 @@ import { output, profile } from "./kiosko/sesion/sonido.ts";
 import { launch } from "./tests/browser.ts";
 import { temporary } from "./tests/temp.ts";
 
-async function megu(t: TestContext, port: number, mode?: string) {
+async function megu(
+  t: TestContext,
+  port: number,
+  mode?: string,
+  extra: Record<string, string> = {},
+) {
   const tmp = temporary("kiosko"),
     base = "http://127.0.0.1:" + port + "/";
   copyFileSync("data/discover.json", tmp + "/discover.json");
@@ -43,6 +49,8 @@ async function megu(t: TestContext, port: number, mode?: string) {
         MEGU_TEST: "1",
         MEGU_DATA: tmp,
         MEGU_KIOSKO: mode || "",
+        MEGU_SHELL: "",
+        ...extra,
         PORT: "" + port,
       },
       stdio: ["ignore", "pipe", "inherit"],
@@ -295,4 +303,65 @@ test("medir: cuadros de la página y memoria", async (t) => {
   assert.equal(then!.game, null);
   assert.ok(memory().megu > 0);
   c.close();
+});
+
+test("Shell: la guía se dibuja fuera, y sin él vuelve a la página", async (t) => {
+  const plain = await megu(t, 4348);
+  assert.equal((await fetch(plain.base + "shell/pagina")).status, 404);
+  // Un Shell de mentira: basta con que su socket esté abierto.
+  const path_ = temporary("shell") + "/shell.sock",
+    clients = new Set<net.Socket>(),
+    fake = net.createServer((c) => {
+      clients.add(c);
+      c.on("error", () => {});
+    });
+  fake.listen(path_);
+  await once(fake, "listening");
+  const { base } = await megu(t, 4349, "prueba", { MEGU_SHELL: path_ }),
+    b = await launch();
+  t.after(() => b.close());
+  const p = await b.newPage({ viewport: { width: 1366, height: 768 } }),
+    over = await b.newPage({ viewport: { width: 1366, height: 768 } });
+  for (const x of [p, over]) x.setDefaultTimeout(8000);
+  const errors: string[] = [];
+  for (const x of [p, over]) x.on("pageerror", (e) => errors.push(e.message));
+  await over.goto(base + "encima.html");
+  await p.addInitScript(() => localStorage.setItem("arcade-boot", "none"));
+  await p.goto(base);
+  await p.locator("header").waitFor();
+  await p.waitForTimeout(400);
+  const inside = p.locator(".mg"),
+    guide = over.getByRole("dialog", { name: "Menú guía" }),
+    ring = () => over.evaluate(() => (window as any).guia());
+  // Sobre el anime: se abre fuera y la página no dibuja nada.
+  await ring();
+  await guide.waitFor();
+  assert.equal(await inside.count(), 0);
+  assert.equal(await p.getByRole("dialog").count(), 0);
+  await guide.getByRole("button", { name: "Entrar al arcade" }).click();
+  await p.waitForFunction(() => location.hash === "#/arcade");
+  await p.locator(".ma.vis").waitFor();
+  await guide.waitFor({ state: "detached" });
+  // En el arcade, un ajuste cambiado fuera llega a la página.
+  await ring();
+  await guide.waitFor();
+  await guide.getByRole("button", { name: "Sonido", exact: true }).click();
+  await guide.getByRole("button", { name: /^Silenciar Megu/ }).click();
+  await p.waitForFunction(() => localStorage["arcade-quiet"] === "1");
+  await ring();
+  await guide.waitFor({ state: "detached" });
+  // Una partida: se pausa al abrir y sigue si Shell se cae.
+  await p.evaluate(() => (location.hash = "#/arcade/snake"));
+  await p.locator(".room.snake").waitFor();
+  await p.waitForTimeout(1200);
+  await ring();
+  await guide.getByRole("button", { name: "Volver al estante" }).waitFor();
+  for (const c of clients) c.destroy();
+  fake.close();
+  // Sin Shell, la guía es la de siempre, dentro de la página.
+  await guide.waitFor({ state: "detached" });
+  await p.waitForTimeout(300);
+  await p.keyboard.press("g");
+  await inside.waitFor();
+  assert.deepEqual(errors, []);
 });

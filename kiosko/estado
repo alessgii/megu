@@ -13,7 +13,7 @@ hm(){ printf ' \e[33m·\e[0m %-12s %s\n' "$1" "$2"; }
 
 n=$(systemctl show -P NRestarts megu-consola.service)
 systemctl is-active --quiet megu-consola.service && ok Pantalla "labwc en tty1, $n reinicios" || no Pantalla "journalctl -b -u megu-consola"
-for u in servidor navegador sonido; do
+for u in servidor navegador shell sonido; do
   as systemctl --user is-active --quiet "megu-$u.service" \
     && ok "${u^}" "$(as systemctl --user show -P NRestarts "megu-$u.service") reinicios" \
     || no "${u^}" "journalctl -b _UID=$uid --user-unit megu-$u"

@@ -28,13 +28,15 @@ import { Calendar, Explore } from "./explore";
 import { Home } from "./home";
 import { Library, MyList, SearchPage } from "./lists";
 import { Door, PadNews } from "./arcade/door";
+import { outside } from "./arcade/outside";
 import { watchPads } from "./arcade/pads";
+import { Outside, say, useShell } from "./arcade/shell";
 import { Modal } from "./modal";
 import { Pairing } from "./pairing";
 import { Player } from "./player";
 import { ProfilePage } from "./profile";
 import { Recap } from "./recap";
-import { navigate, useRoute } from "./route";
+import { navigate, useRoute, type Place } from "./route";
 import { useRemoteScreen } from "./screen";
 import { display, marathon, numbering, viewed } from "./series";
 import { Saver } from "./saver";
@@ -302,6 +304,7 @@ function App() {
   // En el arcade y en la pregunta para entrar, el mando ya tiene quien lo atienda.
   useArrows(!inside && !asking, msg);
   useEffect(watchPads, []);
+  useShell(!!d?.shell);
   useEffect(() => {
     if (inside) return;
     const ring = () => door((on) => !on);
@@ -352,7 +355,7 @@ function App() {
       } catch {}
     go("Arcade");
   }
-  async function cross() {
+  async function cross(place?: Place) {
     halted.current = undefined;
     door(false);
     if (watching || opening) {
@@ -364,7 +367,8 @@ function App() {
       close();
       await gone;
     }
-    void enterArcade();
+    if (place) navigate(place);
+    else void enterArcade();
   }
   const app: Shared = {
     d,
@@ -586,8 +590,16 @@ function App() {
         />
       )}
       {pairing && <Pairing close={() => pair(false)} />}
-      {asking && <Door enter={() => void cross()} close={() => door(false)} />}
-      <PadNews />
+      {asking &&
+        (outside() ? (
+          <Outside
+            enter={(place) => void cross(place)}
+            close={() => door(false)}
+          />
+        ) : (
+          <Door enter={() => void cross()} close={() => door(false)} />
+        ))}
+      {!outside() && <PadNews />}
       {opening && !playing && (
         <Modal label="Abriendo el capítulo" close={close}>
           <div className="opening">
@@ -613,9 +625,17 @@ function App() {
           refresh={load}
           from={playing.from}
           recover={recover}
-          next={(key) =>
-            void start(key, { provider: playing.source?.provider })
-          }
+          next={(key) => {
+            if (outside())
+              void say({
+                type: "aviso",
+                next:
+                  title(items[+key.split(":")[0]]) +
+                  " · " +
+                  display(items, key),
+              });
+            void start(key, { provider: playing.source?.provider });
+          }}
         />
       )}
       {down && (

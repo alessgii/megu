@@ -83,6 +83,7 @@ import {
 } from "./model.ts";
 import { browserData } from "./browser-data.ts";
 import { energy, kiosk } from "./energy.ts";
+import { shell } from "./shell.ts";
 import { gamepads } from "./gamepads.ts";
 import { identify } from "./identify.ts";
 import { forgetQuota, transfer, type Job } from "./download.ts";
@@ -721,6 +722,7 @@ volume(app);
 browserData(app, data);
 energy(app);
 gamepads(app);
+shell(app);
 app.setErrorHandler((e: any, req, res) => {
   if (e instanceof z.ZodError)
     return res.code(400).send({ error: "Formato o valores inválidos" });
@@ -865,6 +867,7 @@ const snapshot = (version?: string) => ({
   report,
   online: online(),
   kiosk,
+  shell: !!process.env.MEGU_SHELL,
   queue: queue.q,
   sleep,
 });

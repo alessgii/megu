@@ -1,4 +1,6 @@
 // Los mandos, siempre con el orden estándar. Chromium entrega en bruto los que no conoce.
+import { outside } from "./outside.ts";
+
 export type Pad = {
   pressed: (button: number) => boolean;
   x: number;
@@ -170,7 +172,9 @@ const typing = (e: KeyboardEvent) =>
 // Mira los mandos siempre, también fuera del arcade, y avisa una vez por pulsación con «megu-guide».
 export function watchPads() {
   let timer = 0;
-  const press = () => {
+  const press = (key = false) => {
+    // Con Megu Shell, el botón guía lo atiende él.
+    if (outside() && !key) return;
     window.dispatchEvent(new Event("megu-wake"));
     window.dispatchEvent(new Event("megu-guide"));
   };
@@ -227,7 +231,7 @@ export function watchPads() {
       if (e.ctrlKey || e.altKey || e.metaKey || busy) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      press();
+      press(true);
     };
   look();
   window.addEventListener("gamepadconnected", joined);

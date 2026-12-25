@@ -10,7 +10,7 @@ home=$(getent passwd "$user" | cut -d: -f6 || true)
 systemctl disable --now megu-consola.service 2>/dev/null || true
 systemctl stop "user@$(id -u "$user" 2>/dev/null || echo 0).service" 2>/dev/null || true
 rm -f /etc/systemd/system/megu-consola.service /etc/pam.d/megu-consola \
-  /etc/systemd/user/megu-{servidor,navegador,sonido}.service \
+  /etc/systemd/user/megu-{servidor,navegador,shell,sonido}.service \
   /etc/polkit-1/rules.d/49-megu.rules /etc/wireplumber/wireplumber.conf.d/51-megu.conf
 [[ -n $home ]] && rm -f "$home"/.config/systemd/user/{default,labwc-session}.target.wants/megu-*.service
 systemctl daemon-reload

@@ -1,0 +1,15 @@
+[Unit]
+Description=Guía de Megu por encima de todo
+PartOf=graphical-session.target
+After=labwc-session.target megu-servidor.service
+StartLimitIntervalSec=0
+
+[Service]
+Environment=MEGU_SHELL=%t/megu/shell.sock
+ExecStart=/bin/bash /opt/megu/kiosko/sesion/shell
+Restart=always
+RestartSec=1
+TimeoutStopSec=5
+
+[Install]
+WantedBy=labwc-session.target

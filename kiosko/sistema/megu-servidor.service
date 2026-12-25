@@ -3,7 +3,7 @@ Description=Servidor de Megu
 StartLimitIntervalSec=0
 
 [Service]
-Environment=MEGU_KIOSKO=1 MEGU_DATA=%h/datos MEGU_REMOTE_HOST=0.0.0.0
+Environment=MEGU_KIOSKO=1 MEGU_DATA=%h/datos MEGU_REMOTE_HOST=0.0.0.0 MEGU_SHELL=%t/megu/shell.sock
 ExecStart=/bin/bash /opt/megu/kiosko/sesion/servidor
 Restart=always
 RestartSec=1

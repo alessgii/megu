@@ -3,6 +3,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { announce } from "./shell.ts";
 
 const exec = promisify(execFile);
 // Sin terminal de por medio: programa y argumentos sueltos, y respuestas siempre en inglés.
@@ -84,6 +85,8 @@ export function volume(app: FastifyInstance) {
     if (!found) return { level: null };
     if (level !== undefined) await found.tool.level(level);
     if (muted !== undefined) await found.tool.mute(muted);
-    return await found.tool.read();
+    const now = await found.tool.read();
+    announce({ sound: now });
+    return now;
   });
 }

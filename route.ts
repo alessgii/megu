@@ -13,7 +13,7 @@ const pages: Record<string, string> = {
   configuracion: "Configuración",
   perfil: "Perfil",
 };
-type Place = {
+export type Place = {
   page?: string;
   id?: number;
   query?: string;

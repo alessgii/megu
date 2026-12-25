@@ -174,6 +174,7 @@ export default function Guide({
   active,
   close,
   swap,
+  place,
 }: {
   shown: string;
   // La consola que se ve en el estante.
@@ -183,6 +184,14 @@ export default function Guide({
   close: (go?: boolean) => void;
   // Cambia el juego abierto por otro.
   swap: (id: string) => void;
+  // Solo en la consola: qué hay debajo si no es el arcade, y cómo entrar en él o cerrarlo.
+  place?: {
+    title?: string;
+    enter?: () => void;
+    quit?: () => void;
+    // Se abrió con el mando: las ayudas hablan de sus botones.
+    padded: boolean;
+  };
 }) {
   useRoms();
   const [part, turn] = useState<Part>("game"),
@@ -190,7 +199,7 @@ export default function Guide({
     [aside, step] = useState(false),
     [ask, wonder] = useState<Ask>(),
     [said, say] = useState(""),
-    [padded, plug] = useState(() => pads().length > 0),
+    [padded, plug] = useState(() => place?.padded ?? pads().length > 0),
     [, redraw] = useState(0);
   const [style, restyle] = useSetting<Style>("menu", "panel", lookNames),
     // La barra que se está ajustando: mientras, las flechas son suyas.
@@ -289,6 +298,13 @@ export default function Guide({
       act: () => void kept(leave),
     },
   ];
+  const elsewhere: Item[] = [
+    { id: "resume", text: "Seguir", act: () => close(true) },
+    ...(place?.enter
+      ? [{ id: "shelf", text: "Entrar al arcade", act: place.enter }]
+      : []),
+    ...(place?.quit ? [{ id: "close", text: "Cerrar", act: place.quit }] : []),
+  ];
   const onShelf: Item[] = [
     ...(last
       ? [
@@ -313,7 +329,7 @@ export default function Guide({
     };
   const byId = (id: string) => look.rows.find((r) => r.id === id)!;
   const lists: Record<Part, Item[]> = {
-    game: shown ? inGame : onShelf,
+    game: shown ? inGame : place?.title ? elsewhere : onShelf,
     recent: others.slice(0, 6).map((r) => ({
       id: r.id,
       text: about(r.id).title!,
@@ -380,25 +396,36 @@ export default function Guide({
       byId("frame"),
       { ...byId("glass"), text: "Efectos de pantalla" },
       byId("light"),
-      { ...byId("full"), text: "Pantalla completa" },
+      // La consola siempre ocupa la pantalla entera.
+      ...(place ? [] : [{ ...byId("full"), text: "Pantalla completa" }]),
       { id: "controls", text: "Controles", act: () => enter("controls") },
     ],
-    exit: [
-      {
-        id: "anime",
-        text: "Volver a Megu anime",
-        act: () => void kept(() => navigate({})),
-      },
-      {
-        id: "off",
-        text: "Apagar el arcade",
-        act: () =>
-          void kept(() => {
-            window.dispatchEvent(new Event("megu-off"));
-            if (shown) leave();
-          }),
-      },
-    ],
+    exit: place?.title
+      ? [
+          {
+            id: "anime",
+            text: place.quit
+              ? "Cerrar " + place.title
+              : "Volver a " + place.title,
+            act: place.quit ?? (() => close(true)),
+          },
+        ]
+      : [
+          {
+            id: "anime",
+            text: "Volver a Megu anime",
+            act: () => void kept(() => navigate({})),
+          },
+          {
+            id: "off",
+            text: "Apagar el arcade",
+            act: () =>
+              void kept(() => {
+                window.dispatchEvent(new Event("megu-off"));
+                if (shown) leave();
+              }),
+          },
+        ],
   };
   const all = order.flatMap((part) => lists[part].map((r) => ({ ...r, part })));
   const rows: Item[] =
@@ -588,7 +615,7 @@ export default function Guide({
         );
     }
   }, [spot, style]);
-  const label = it?.title || (last && about(last.id).title);
+  const label = it?.title || place?.title || (last && about(last.id).title);
   const heading =
     ask === "restart"
       ? ["¿Reiniciar " + it?.title + "?", "Se pierde la partida que llevas."]
@@ -610,7 +637,10 @@ export default function Guide({
               ? [label || "Megu Arcade", it?.on || ""]
               : part === "game"
                 ? label
-                  ? [label, it ? it.on : "Lo último que jugaste"]
+                  ? [
+                      label,
+                      it ? it.on : place?.title ? "" : "Lo último que jugaste",
+                    ]
                   : ["Elige un juego", ""]
                 : part === "recent" && !others.length
                   ? ["Recientes", "Aquí saldrán los juegos que abras."]

@@ -28,6 +28,8 @@ dnf -y install \
   pipewire pipewire-pulseaudio pipewire-alsa wireplumber pulseaudio-utils \
   alsa-ucm alsa-sof-firmware intel-audio-firmware intel-gpu-firmware \
   libva-intel-media-driver libva-utils mesa-dri-drivers mesa-vulkan-drivers \
+  python3 python3-gobject python3-cairo python3-evdev \
+  gtk4 gtk4-layer-shell webkitgtk6.0 \
   kernel kernel-modules-extra bluez polkit dbus-tools \
   plymouth plymouth-scripts plymouth-plugin-script grubby \
   google-noto-color-emoji-fonts google-noto-sans-cjk-vf-fonts dejavu-sans-fonts \
@@ -86,7 +88,7 @@ say "Servicios"
 s=$opt/kiosko/sistema
 install -Dm644 "$s/megu-consola.service" /etc/systemd/system/megu-consola.service
 install -Dm644 "$s/megu-consola.pam" /etc/pam.d/megu-consola
-for u in servidor navegador sonido; do install -Dm644 "$s/megu-$u.service" "/etc/systemd/user/megu-$u.service"; done
+for u in servidor navegador shell sonido; do install -Dm644 "$s/megu-$u.service" "/etc/systemd/user/megu-$u.service"; done
 install -Dm644 "$s/49-megu.rules" /etc/polkit-1/rules.d/49-megu.rules
 install -Dm644 "$s/51-megu.conf" /etc/wireplumber/wireplumber.conf.d/51-megu.conf
 command -v restorecon >/dev/null && restorecon -R /etc/systemd /etc/pam.d /etc/polkit-1 /etc/wireplumber
@@ -94,7 +96,7 @@ command -v restorecon >/dev/null && restorecon -R /etc/systemd /etc/pam.d /etc/p
 wants=$home/.config/systemd/user
 as mkdir -p "$wants/default.target.wants" "$wants/labwc-session.target.wants"
 for u in servidor sonido; do as ln -sfn "/etc/systemd/user/megu-$u.service" "$wants/default.target.wants/megu-$u.service"; done
-as ln -sfn /etc/systemd/user/megu-navegador.service "$wants/labwc-session.target.wants/megu-navegador.service"
+for u in navegador shell; do as ln -sfn "/etc/systemd/user/megu-$u.service" "$wants/labwc-session.target.wants/megu-$u.service"; done
 systemctl daemon-reload
 systemctl enable sshd.service bluetooth.service megu-consola.service
 systemctl set-default graphical.target

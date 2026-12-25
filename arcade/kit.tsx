@@ -130,6 +130,15 @@ const effects: Record<string, { wave: OscillatorType; notes: Note[] }> = {
     ],
   },
 };
+// Los ajustes han cambiado por fuera: se leen otra vez y todos se enteran.
+export function reload() {
+  quiet = remember("quiet") === "1";
+  loud = Math.min(100, Math.max(0, Number(remember("volume") ?? 100) || 0));
+  if (master) master.gain.value = force();
+  if (remember("light") !== null) lean = remember("light") === "on";
+  mark();
+  changed();
+}
 export const hushed = () => quiet;
 export function silence(on: boolean) {
   quiet = on;
