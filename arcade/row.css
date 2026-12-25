@@ -341,4 +341,11 @@
   .ma-scene.many.long h1 {
     font-size: 25px;
   }
+  /* Su letra es ancha: así el título cabe bajo las etiquetas. */
+  .ma-scene[data-id="super"].many h1 {
+    font-size: 26px;
+  }
+  .ma-scene[data-id="super"].many.long h1 {
+    font-size: 20px;
+  }
 }

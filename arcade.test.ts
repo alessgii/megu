@@ -1196,6 +1196,12 @@ test("consolas en el navegador: agregar, elegir, quitar y partidas", async (t) =
   await is("Prueba");
   await p.keyboard.press("ArrowLeft");
   await is("Otro juego");
+  // La fila no se acaba: por el mismo lado se vuelve al primero, y siempre hay vecinos.
+  await p.keyboard.press("ArrowLeft");
+  await is("Prueba");
+  await p.keyboard.press("ArrowLeft");
+  await is("Otro juego");
+  assert.ok((await p.locator(".here .ma-tile").count()) >= 3);
   await p.keyboard.press("ArrowUp");
   await p.locator(".ma[data-scene=super]").waitFor();
   await p.keyboard.press("ArrowDown");
