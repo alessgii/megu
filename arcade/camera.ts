@@ -1,4 +1,4 @@
-import type { Shelf } from "./megu-arcade.js";
+import type { Shelf } from "./stand";
 
 const smooth = (x: number) => x * x * x * (x * (x * 6 - 15) + 10);
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;

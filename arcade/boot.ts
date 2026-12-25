@@ -1,5 +1,5 @@
 import { light, speaker } from "./kit";
-import type { Shelf } from "./megu-arcade.js";
+import type { Shelf } from "./stand";
 import { bootMegu } from "./megu-boot.js";
 
 // Entera la primera vez que se entra desde que se abrió Megu; luego, solo el final.

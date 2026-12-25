@@ -1950,30 +1950,7 @@ main.room {
   }
 }
 
-/* Estante: por debajo de avisos, ventanas y protector. */
-body > .ma {
-  z-index: 3;
-}
-body > .ma,
-body > .ma :is(button, kbd, .ma-logo),
-body > .ma .ma-dev svg {
-  font-family: "Manrope Variable", system-ui, sans-serif;
-}
-body > .ma header {
-  background: none;
-}
-/* En el móvil un nombre largo no ensancha la pantalla. */
-body > .ma .ma-in {
-  grid-template-columns: minmax(0, 1fr);
-}
-@media (max-width: 700px) {
-  body > .ma .ma-info h1 {
-    font-size: min(10vh, 17vw);
-  }
-}
-
 /* Modo ligero: nada se anima sin que cambie algo. */
-.light .ma *,
 .light .arcade * {
   animation: none !important;
   transition: none !important;

@@ -12,25 +12,17 @@ import {
   type System,
 } from "./consolas";
 import { levels as rivals } from "./engine";
-import {
-  amount,
-  calm,
-  light,
-  remember,
-  seconds,
-  speaker,
-  useRecords,
-} from "./kit";
-import { mountArcade, type Game, type Shelf } from "./megu-arcade.js";
+import { amount, calm, light, remember, seconds, useRecords } from "./kit";
 import { levels } from "./mines";
 import { note, place, trace } from "./position";
 import { coverSnake } from "./play-snake";
 import { coverTetris } from "./play-tetris";
+import { mountStand, type Shelf, type Some } from "./stand";
 
 // Al volver de un juego, el estante se abre por él.
 let last = "";
 
-function useGames(): Game[] {
+function useScenes(): Some[] {
   const { book, best } = useRecords();
   useRoms();
   const crawl = Math.max(
@@ -90,7 +82,6 @@ function useGames(): Game[] {
     },
     {
       id: "ajedrez",
-      move,
       men,
       last: last
         ? [last.slice(2, 4), last.slice(0, 2)].map((s) => place(s, flipped))
@@ -127,7 +118,6 @@ function useGames(): Game[] {
         w: it.w,
         h: it.h,
         size: it.size,
-        colors: it.colors,
         screen: it.hole,
         device: () => shell(id),
         info: !mine.length
@@ -153,7 +143,7 @@ export default function ShelfPage({
   // El juego que hay montado, y si la cámara está entrando o saliendo de él.
   change: (shown: string, flight: "" | "in" | "out") => void;
 }) {
-  const games = useGames(),
+  const scenes = useScenes(),
     { best } = useRecords(),
     shelf = useRef<Shelf>(undefined),
     // Con la animación, un episodio o el protector delante no atiende teclas ni mando.
@@ -227,13 +217,9 @@ export default function ShelfPage({
   useEffect(() => {
     let gone = false,
       leaving = false;
-    const made = mountArcade({
-      games,
+    const made = mountStand({
+      scenes,
       start: game || last,
-      sound: () => !!speaker(),
-      get audioContext() {
-        return speaker();
-      },
       onPlay(id) {
         if (gone) return;
         last = id;
@@ -280,12 +266,12 @@ export default function ShelfPage({
     if (state.current.open) settle();
   }, [active]);
   useEffect(() => void travel(), [game]);
-  const data = JSON.stringify(games),
+  const data = JSON.stringify(scenes),
     drawn = useRef(data);
   useEffect(() => {
     if (drawn.current === data) return;
     drawn.current = data;
-    for (const g of games)
+    for (const g of scenes)
       shelf.current?.update(
         g.id,
         g.id in systems ? { ...g, glass: coverConsole(g.id as System) } : g,

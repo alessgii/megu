@@ -18,6 +18,7 @@ import * as classic from "./arcade/classic.ts";
 import * as tetris from "./arcade/tetris.ts";
 import { trace } from "./arcade/position.ts";
 import { blunder, parse } from "./arcade/engine.ts";
+import { wheeling } from "./arcade/gestures.ts";
 import { translate } from "./arcade/pads.ts";
 import { entries, proper, systemOf } from "./consoles.ts";
 import { temporary } from "./tests/temp.ts";
@@ -300,6 +301,29 @@ test("mandos: los que llegan en bruto se traducen al orden estándar", () => {
     [8, 9, 12],
   );
 });
+test("estante: cada gesto de la rueda avanza un solo puesto", () => {
+  let steps: number[][] = [];
+  const wheel = wheeling((way) => steps.push(way)),
+    turn = (deltaY: number, now: number, deltaX = 0) =>
+      wheel({ deltaX, deltaY, deltaMode: 0 }, now);
+  // Un empujón en el panel táctil, con toda su inercia.
+  for (let i = 0, d = 60; d > 1; i++, d *= 0.93) turn(d, 1000 + i * 16);
+  assert.deepEqual(steps, [[0, 1]]);
+  // Otro empujón antes de que se apague el primero.
+  turn(70, 1750);
+  assert.deepEqual(steps.length, 2);
+  steps = [];
+  // Tres golpes de una rueda de ratón son tres pasos.
+  for (let i = 0; i < 3; i++) turn(-120, 5000 + i * 300);
+  assert.deepEqual(steps, [
+    [0, -1],
+    [0, -1],
+    [0, -1],
+  ]);
+  steps = [];
+  turn(3, 9000, -90);
+  assert.deepEqual(steps, [[-1, 0]]);
+});
 test("consolas: nombres y archivos comprimidos", () => {
   assert.equal(systemOf("Juego (USA).SFC"), "super");
   assert.equal(systemOf("kof98.zip"), "neo");
@@ -389,10 +413,10 @@ test("arcade en el navegador: snake, tetris y buscaminas", async (t) => {
     pick = async (name: string) => {
       await p.locator(".room").waitFor({ state: "detached" });
       await shelf.waitFor();
-      for (let i = 0; i < 4; i++) await p.keyboard.press("ArrowLeft");
+      for (let i = 0; i < 4; i++) await p.keyboard.press("ArrowUp");
       for (let i = 0; i < 4; i++) {
-        if ((await shelf.locator("h1").innerText()) === name) break;
-        await p.keyboard.press("ArrowRight");
+        if ((await shelf.locator(".here h1").innerText()) === name) break;
+        await p.keyboard.press("ArrowDown");
       }
       await p.keyboard.press("Enter");
       // La cámara entra en el aparato y el estante se aparta.
@@ -400,7 +424,7 @@ test("arcade en el navegador: snake, tetris y buscaminas", async (t) => {
       await p.locator(".room [data-ready]").waitFor();
     };
   await shelf.waitFor();
-  assert.equal(await shelf.locator("h1").innerText(), "Tetris");
+  assert.equal(await shelf.locator(".here h1").innerText(), "Tetris");
   await p.keyboard.press("Enter");
   await p.goBack();
   await sleep(2300);
@@ -414,7 +438,7 @@ test("arcade en el navegador: snake, tetris y buscaminas", async (t) => {
   await p.keyboard.press("ArrowRight");
   await p.locator(".saver").waitFor({ state: "detached" });
   await shelf.waitFor();
-  assert.equal(await shelf.locator("h1").innerText(), "Tetris");
+  assert.equal(await shelf.locator(".here h1").innerText(), "Tetris");
   // Mantener Esc apaga la consola.
   await p.keyboard.down("Escape");
   await p.waitForURL((u) => !u.hash.includes("arcade"));
@@ -444,7 +468,7 @@ test("arcade en el navegador: snake, tetris y buscaminas", async (t) => {
   await button(p, "salir").click();
   await shelf.waitFor();
   await p.locator(".room").waitFor({ state: "detached" });
-  assert.equal(await shelf.locator("h1").innerText(), "Snake");
+  assert.equal(await shelf.locator(".here h1").innerText(), "Snake");
   await pick("Tetris");
   // Abre en el clásico, con su menú, su pausa y su propio récord.
   await button(p, "Nivel 9").click();
@@ -687,6 +711,6 @@ test("consolas en el navegador: agregar, elegir, quitar y partidas", async (t) =
   await p.getByRole("button", { name: "The King of Fighters '98" }).waitFor();
   await p.getByRole("img", { name: /NEOGEO\.ZIP/ }).waitFor();
   await p.keyboard.press("Escape");
-  await p.locator(".ma.vis h1", { hasText: "Megu Neo" }).waitFor();
+  await p.locator(".ma.vis .here h1", { hasText: "Megu Neo" }).waitFor();
   assert.deepEqual(errors, []);
 });

@@ -44,7 +44,7 @@ Cuatro juegos para el rato entre capítulos, sin conexión y con récords por pe
 
 El ajedrez se juega contra Stockfish, en ocho niveles o a medida (Elo de 1320 a 3190 y tiempo por jugada), o entre dos personas en la misma pantalla. Tiene pista, valoración, repaso de jugadas y copia en PGN. La partida se guarda sola en el perfil. En pausa, **Cambiar rival** deja elegir Stockfish o dos personas; en Opciones, **Tema** cambia la pantalla: Retro, Nogal o Planilla. Los Elo son los que declara el motor; en un equipo lento jugará algo peor.
 
-Los juegos se eligen en un estante a pantalla completa, con flechas y Enter, ratón, dedo o mando. Para salir se mantiene Esc o se pulsa **Apagar**. Al abrir uno, la cámara entra en la pantalla de su aparato y ahí se juega, a pantalla completa, con teclado, ratón, dedo o mando (A elige, B o Start pausa; en Tetris, B gira y pausa Start).
+Cada consola ocupa la pantalla entera con su propio decorado, letra y sonido. Arriba y abajo cambian de consola, con flechas, rueda, dedo, cruceta o palito; Enter o A la abren. A la derecha se ve cuál hay antes y cuál después. Para salir se mantiene Esc o se pulsa **Apagar**. Al abrir uno, la cámara entra en la pantalla de su aparato y ahí se juega, a pantalla completa, con teclado, ratón, dedo o mando (A elige, B o Start pausa; en Tetris, B gira y pausa Start).
 
 Esc abre la pausa: seguir, reiniciar, opciones y volver al estante. En las opciones de cada juego, **Marco** decide qué rodea la pantalla (Nada, Sutil o la Consola entera) y **Efectos** quita la rejilla, las líneas y el reflejo. **Modo ligero** cambia el vuelo de la cámara por un fundido y quita las demás animaciones; viene puesto en equipos de cuatro núcleos o menos.
 

@@ -1,0 +1,640 @@
+/* El estante: una consola por pantalla. Cada una trae su decorado, su letra y sus piezas. */
+.ma {
+  --ink: #fff;
+  --chip: #0000005c;
+  --chip-on: #000000a3;
+  --go: #e92f4a;
+  --go-ink: #fff;
+  --badge: #fff;
+  --badge-ink: #c21f39;
+  --round: 28px;
+  --side: clamp(18px, 4vw, 72px);
+  --low: clamp(20px, 4.5vh, 48px);
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  visibility: hidden;
+  color: var(--ink);
+  background: #000;
+  font:
+    600 16px/1.4 "Manrope Variable",
+    system-ui,
+    sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ma * {
+  box-sizing: border-box;
+}
+.ma.vis,
+.ma.vis .here {
+  visibility: visible;
+}
+.ma :is(button, kbd) {
+  font-family: "Manrope Variable", system-ui, sans-serif;
+}
+.ma-in,
+.ma-skies,
+.ma-scenes,
+.ma-scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.ma-sky {
+  position: absolute;
+  inset: 0;
+}
+
+.ma-skies {
+  isolation: isolate;
+}
+
+/* El decorado que llega se funde sobre el que se va, que se aparta un poco: como un ascensor. */
+.ma-sky {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(4%);
+  transition:
+    opacity 0s 0.6s,
+    visibility 0s 0.6s,
+    transform 0.6s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.ma-sky.above {
+  transform: translateY(-4%);
+}
+.ma-sky.here {
+  z-index: 1;
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.42s ease-out,
+    visibility 0s,
+    transform 0.6s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.ma-sky svg {
+  position: absolute;
+  left: 0;
+  top: -4%;
+  width: 100%;
+  height: 108%;
+}
+.ma-scene {
+  visibility: hidden;
+  touch-action: none;
+  transition: visibility 0s 0.6s;
+}
+.ma-scene.here {
+  transition: visibility 0s;
+}
+.ma-stage {
+  position: absolute;
+  inset: 84px 0 clamp(120px, 17vh, 176px);
+}
+.ma .ma-dev {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: block;
+  width: var(--w);
+  min-height: 0;
+  aspect-ratio: var(--r);
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: none;
+  cursor: pointer;
+  opacity: 0;
+  transform: translate(-50%, -50%) translateY(96vh) scale(0.8);
+  transition:
+    transform 0.6s cubic-bezier(0.25, 0.85, 0.25, 1),
+    opacity 0.45s;
+}
+.above .ma-dev {
+  transform: translate(-50%, -50%) translateY(-96vh) scale(0.8);
+}
+.here .ma-dev {
+  opacity: 1;
+  transform: translate(-50%, -50%);
+}
+.ma-dev > span {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.ma :is(.ma-dev, .ma-minis) svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  font-family: "Manrope Variable", system-ui, sans-serif;
+}
+.ma-dev::after {
+  content: "";
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: -7%;
+  height: 9%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #0009, transparent);
+  z-index: -1;
+}
+.ma-glass {
+  position: absolute;
+  overflow: hidden;
+}
+.ma-glass > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ma-dev .ma-on {
+  opacity: 0;
+}
+.here .ma-dev .ma-on {
+  opacity: 1;
+  animation: ma-on 0.5s 0.34s both steps(5);
+}
+@keyframes ma-on {
+  0% {
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.6;
+  }
+  45% {
+    opacity: 0.15;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+/* Nombre y récord: cada consola los escribe a su manera. */
+.ma-info {
+  position: absolute;
+  left: var(--side);
+  bottom: var(--low);
+  max-width: min(46vw, 760px);
+  opacity: 0;
+  transform: translateY(40px);
+  transition:
+    transform 0.5s cubic-bezier(0.25, 0.85, 0.25, 1),
+    opacity 0.3s;
+  pointer-events: none;
+}
+.above .ma-info {
+  transform: translateY(-40px);
+}
+.here .ma-info {
+  opacity: 1;
+  transform: none;
+  transition-delay: 0.1s;
+}
+.ma-info h1 {
+  margin: 0 0 8px;
+  font:
+    400 clamp(52px, 10vh, 112px) / 1 Anton,
+    Impact,
+    sans-serif;
+  letter-spacing: normal;
+}
+.ma-info p {
+  margin: 0;
+  font-size: clamp(19px, 2.5vh, 25px);
+  color: inherit;
+}
+
+.ma :is(header, footer) {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 22px var(--side);
+  background: none;
+  color: var(--ink);
+  transition:
+    opacity 0.25s,
+    color 0.4s;
+}
+.ma header {
+  top: 0;
+  height: auto;
+}
+.ma footer {
+  bottom: 0;
+  justify-content: flex-end;
+  padding-bottom: var(--low);
+  pointer-events: none;
+}
+.ma footer > * {
+  pointer-events: auto;
+}
+.ma-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-right: auto;
+  padding-right: 3px;
+  font:
+    800 34px/1 "Manrope Variable",
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.065em;
+}
+.ma-logo svg {
+  display: block;
+  width: 36.5px;
+  height: 26.4px;
+  color: var(--mark, #ff4059);
+}
+.ma-logo span {
+  position: relative;
+  top: -2px;
+}
+.ma-clock {
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.ma button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 24px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  color: inherit;
+  background: var(--chip);
+  cursor: pointer;
+  transition:
+    background 0.3s,
+    color 0.4s;
+}
+.ma button:hover {
+  background: var(--chip-on);
+}
+.ma button:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+.ma .ma-off {
+  position: relative;
+  overflow: hidden;
+}
+.ma-off i {
+  position: absolute;
+  inset: 0;
+  background: #e92f4a;
+  transform-origin: 0 0;
+  transform: scaleX(var(--hold, 0));
+}
+.ma-off > :not(i) {
+  position: relative;
+}
+.ma kbd {
+  padding: 4px 6px;
+  border: 1.5px solid;
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+.ma .ma-go {
+  min-height: 60px;
+  padding: 0 30px 0 13px;
+  border-radius: var(--round);
+  font-size: 20px;
+  color: var(--go-ink);
+  background: var(--go);
+}
+.ma .ma-go:hover {
+  background: var(--go);
+  filter: brightness(1.12);
+}
+.ma-go b {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-weight: 800;
+  color: var(--badge-ink);
+  background: var(--badge);
+}
+
+/* El hueco del ascensor: qué hay encima y qué hay debajo. */
+.ma-rail {
+  position: absolute;
+  z-index: 3;
+  right: var(--side);
+  left: auto;
+  top: 50%;
+  display: flex;
+  flex-direction: column;
+  width: auto;
+  overflow: visible;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 14px;
+  border-radius: 26px;
+  background: var(--chip);
+  transform: translateY(-50%);
+  transition:
+    opacity 0.25s,
+    background 0.4s;
+}
+.ma .ma-rail button {
+  min-height: 40px;
+  padding: 0 4px;
+  gap: 4px;
+  flex-direction: column;
+  font-size: 17px;
+  color: var(--ink);
+  background: none;
+}
+.ma .ma-rail button:hover {
+  background: none;
+  color: var(--ink);
+}
+.ma .ma-rail button:disabled {
+  display: none;
+}
+.ma-rail b {
+  font-weight: 700;
+}
+.ma-minis {
+  --step: 82px;
+  width: 92px;
+  height: calc(var(--step) * var(--some));
+  overflow: hidden;
+  -webkit-mask: linear-gradient(#0000, #000 18% 82%, #0000);
+  mask: linear-gradient(#0000, #000 18% 82%, #0000);
+}
+.ma-minis > div {
+  transform: translateY(calc(var(--step) * -1 * var(--from)));
+  transition: transform 0.6s cubic-bezier(0.25, 0.85, 0.25, 1);
+}
+.ma-minis i {
+  display: grid;
+  place-items: center;
+  height: var(--step);
+}
+.ma .ma-minis i svg {
+  width: min(76px, 58px * var(--r));
+  height: auto;
+  aspect-ratio: var(--r);
+}
+
+.ma.enter .ma-in {
+  animation: ma-in 0.7s both cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes ma-in {
+  from {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}
+.ma.play :is(header, footer, .ma-rail, .ma-info) {
+  opacity: 0;
+  pointer-events: none;
+}
+.ma.still *,
+.ma.still {
+  transition: none;
+}
+.ma.still .here .ma-dev > span {
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+/* ---------- Una por una ---------- */
+.ma[data-scene="tetris"] {
+  --go: #c8d0a0;
+  --go-ink: #23281b;
+  --badge: #23281b;
+  --badge-ink: #c8d0a0;
+  --round: 8px;
+}
+.ma-scene[data-id="tetris"] h1 {
+  font:
+    400 clamp(30px, 6.4vh, 64px) / 1.1 "Press Start 2P",
+    monospace;
+  text-shadow: 0.11em 0.11em 0 #1a143f;
+}
+.ma-scene[data-id="tetris"] p {
+  display: inline-block;
+  padding: 10px 14px 8px;
+  font:
+    400 15px/1 "Press Start 2P",
+    monospace;
+  color: #23281b;
+  background: #a3ad85;
+  box-shadow: inset 4px 4px 0 #0002;
+}
+.ma[data-scene="snake"] {
+  --ink: #1b2a0c;
+  --chip: #c9df8ce0;
+  --chip-on: #dcefa6;
+  --go: #1b2a0c;
+  --go-ink: #d9eca0;
+  --badge: #d9eca0;
+  --badge-ink: #1b2a0c;
+  --mark: #c21f39;
+}
+.ma-scene[data-id="snake"] h1 {
+  font:
+    700 clamp(56px, 12vh, 128px) / 0.95 Fredoka,
+    sans-serif;
+  letter-spacing: -0.035em;
+  -webkit-text-stroke: 0.16em #b4cd74;
+  paint-order: stroke fill;
+}
+.ma-scene[data-id="snake"] p {
+  font:
+    600 22px/1.3 Fredoka,
+    sans-serif;
+}
+.ma[data-scene="buscaminas"] {
+  --go: #c4c4c4;
+  --go-ink: #111;
+  --badge: #14207e;
+  --badge-ink: #fff;
+  --round: 0;
+}
+.ma[data-scene="buscaminas"] .ma-go {
+  box-shadow:
+    inset 3px 3px 0 #fff,
+    inset -3px -3px 0 #5c5c5c,
+    0 0 0 2px #111;
+}
+.ma[data-scene="buscaminas"] .ma-go b {
+  border-radius: 0;
+}
+.ma-scene[data-id="buscaminas"] .ma-info {
+  min-width: 330px;
+  padding: 5px;
+  color: #111;
+  background: #c4c4c4;
+  box-shadow:
+    inset 3px 3px 0 #fff,
+    inset -3px -3px 0 #5c5c5c,
+    0 0 0 2px #111,
+    12px 12px 0 2px #0004;
+}
+.ma-scene[data-id="buscaminas"] h1 {
+  margin: 0;
+  padding: 2px 14px 6px;
+  font:
+    400 clamp(46px, 7.6vh, 78px) / 1 VT323,
+    monospace;
+  color: #fff;
+  background: #14207e;
+}
+.ma-scene[data-id="buscaminas"] p {
+  padding: 10px 14px 9px;
+  font:
+    400 27px/1 VT323,
+    monospace;
+}
+.ma[data-scene="ajedrez"] {
+  --ink: #f6e4bd;
+  --go: #c9973f;
+  --go-ink: #22100a;
+  --badge: #22100a;
+  --badge-ink: #f0cf8a;
+  --round: 4px;
+}
+.ma-scene[data-id="ajedrez"] h1 {
+  font:
+    400 clamp(58px, 12vh, 128px) / 0.95 "DM Serif Display",
+    serif;
+  letter-spacing: -0.015em;
+}
+.ma-scene[data-id="ajedrez"] p {
+  font:
+    400 24px/1.3 "DM Serif Display",
+    serif;
+}
+.ma[data-scene="super"] {
+  --ink: #2a2150;
+  --chip: #ffffffb0;
+  --chip-on: #fff;
+  --go: #ea4a5c;
+  --mark: #d92a45;
+}
+.ma-scene[data-id="super"] h1 {
+  font:
+    400 clamp(54px, 10.5vh, 116px) / 1 Righteous,
+    sans-serif;
+  letter-spacing: -0.02em;
+  color: #fff;
+  -webkit-text-stroke: 0.14em #2a2150;
+  paint-order: stroke fill;
+}
+.ma-scene[data-id="super"] p {
+  display: inline-block;
+  padding: 7px 16px 8px;
+  border-radius: 20px;
+  color: #fff;
+  background: #2a2150;
+  font-weight: 700;
+}
+.ma[data-scene="advance"] {
+  --ink: #06414f;
+  --chip: #ffffffb8;
+  --chip-on: #fff;
+  --go: #ff9d7a;
+  --go-ink: #04303c;
+  --badge: #04303c;
+  --badge-ink: #ffb498;
+  --round: 30px;
+  --mark: #d6203c;
+}
+.ma-scene[data-id="advance"] h1 {
+  font:
+    italic 800 clamp(52px, 10.5vh, 116px) / 1 "Exo 2",
+    sans-serif;
+  letter-spacing: -0.045em;
+}
+.ma-scene[data-id="advance"] p {
+  font:
+    italic 600 22px/1.3 "Exo 2",
+    sans-serif;
+}
+.ma[data-scene="neo"] {
+  --go: #f5c542;
+  --go-ink: #1c1005;
+  --badge: #b3202f;
+  --badge-ink: #fff;
+  --round: 6px;
+}
+.ma-scene[data-id="neo"] h1 {
+  text-transform: uppercase;
+  color: #ffdf80;
+  text-shadow:
+    0 0 0.35em #ff2f45b3,
+    0.045em 0.045em 0 #b3202f;
+}
+
+@media (max-width: 700px) {
+  .ma-stage {
+    inset: 84px 0 216px;
+  }
+  .ma-info {
+    right: var(--side);
+    bottom: calc(var(--low) + 76px);
+    max-width: none;
+  }
+  .ma-info h1 {
+    font-size: min(10vh, 16vw);
+  }
+  .ma-scene[data-id="tetris"] h1 {
+    font-size: 9.5vw;
+  }
+  .ma footer .ma-go {
+    flex: 1;
+  }
+  .ma-off kbd {
+    display: none;
+  }
+  .ma-clock {
+    font-size: 17px;
+  }
+  .ma-rail {
+    right: 10px;
+    top: auto;
+    bottom: 200px;
+    padding: 0 6px;
+  }
+  .ma .ma-rail button b {
+    display: none;
+  }
+  .ma-minis {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ma,
+  .ma * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+/* Modo ligero: nada se anima sin que cambie algo. */
+.light .ma * {
+  animation: none !important;
+  transition: none !important;
+}
