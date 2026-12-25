@@ -185,6 +185,10 @@ class Shell(Gtk.Application):
         Layer.set_keyboard_mode(
             self.win, Layer.KeyboardMode.EXCLUSIVE if whole else Layer.KeyboardMode.NONE
         )
+        # Al reaparecer, la ventana trae su último dibujo: no se ve hasta que la página pinta otro.
+        if not self.win.get_visible():
+            self.web.set_opacity(0)
+            self.js("window.pintar?.()")
         self.win.present()
         self.win.get_surface().set_input_region(
             None if whole else cairo.Region(cairo.RectangleInt(0, 0, 0, 0))
@@ -217,6 +221,8 @@ class Shell(Gtk.Application):
             Layer.set_keyboard_mode(self.win, Layer.KeyboardMode.NONE)
             self.win.set_visible(False)
             self.settle()
+        elif kind == "pintada":
+            self.web.set_opacity(1)
         elif kind == "aviso" and not self.open:
             self.show(False)
         elif kind == "cerrar-app" and self.app:

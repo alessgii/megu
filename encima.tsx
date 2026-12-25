@@ -1,7 +1,21 @@
 // Lo que Megu Shell dibuja por encima de todo: el mismo menú guía del arcade y los avisos.
 // Aquí no hay partida ni ajustes propios: se copian de la página al abrir y se le devuelven.
 import "@fontsource-variable/manrope";
+import "@fontsource/anton/latin.css";
+import "@fontsource/dm-serif-display/latin-400.css";
+import "@fontsource/exo-2/latin-600-italic.css";
+import "@fontsource/exo-2/latin-800-italic.css";
+import "@fontsource/fredoka/latin-600.css";
+import "@fontsource/fredoka/latin-700.css";
+import "@fontsource/press-start-2p/latin-400.css";
+import "@fontsource/righteous/latin-400.css";
+import "@fontsource/vt323/latin-400.css";
 import "./style.css";
+// Las portadas de Recientes y la vista previa del arranque usan los estilos del arcade.
+import "./arcade/arcade.css";
+import "./arcade/stand.css";
+import "./arcade/row.css";
+import "./arcade/covers.css";
 import "./encima.css";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -177,6 +191,7 @@ function Over() {
     if (now.current) return;
     if (Object.keys(o.photo.store).length) take(o.photo.store);
     void refreshRoms();
+    if ((window as any).webkit) document.documentElement.dataset.hold = "";
     now.current = {
       ...o,
       padded: performance.now() - rung.current < 2000,
@@ -207,6 +222,15 @@ function Over() {
       );
       void post({ type: app ? "copia" : "guia" }).catch(() => {});
     };
+    // La ventana acaba de salir, aún transparente: guarda el último dibujo de la otra vez.
+    // Se pinta uno nuevo, se enseña, y solo entonces empieza la animación.
+    (window as any).pintar = () =>
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          shell({ type: "pintada" });
+          delete document.documentElement.dataset.hold;
+        }),
+      );
     (window as any).mandos = (all: typeof pads) => (pads = all);
     const line = new EventSource("/shell/encima");
     line.onmessage = (e) => {

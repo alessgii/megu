@@ -5,6 +5,8 @@
 #   kiosko/probar --nueva    tira la copia anterior y hace otra
 #   kiosko/probar --app      abre además una aplicación nativa, para probar la guía encima
 set -eu
+# Entre llaves, bash lo lee entero antes de empezar: cambiarlo con la prueba abierta no la rompe.
+{
 here=$(dirname "$(realpath "$0")"); repo=$(dirname "$here")
 source=$(realpath "$repo/data")
 trial=${XDG_CACHE_HOME:-$HOME/.cache}/megu-prueba
@@ -62,3 +64,5 @@ fi
 shell_loop(){ echo "(while kill -0 \$LABWC_PID; do \"$here/sesion/shell\"; sleep 1; done) >\"$trial/shell.log\" 2>&1 &"; }
 LD_PRELOAD=$full LABWC_UPDATE_ACTIVATION_ENV=0 labwc -C "$here/labwc" -t "Megu · prueba" \
   -S "bash -c '$(shell_loop) until \"$here/sesion/navegador\"; do sleep 1; kill -0 \$LABWC_PID || break; done'" > "$trial/labwc.log" 2>&1
+exit
+}

@@ -63,3 +63,8 @@ body {
 .mg h2 {
   padding-bottom: 0.14em;
 }
+/* Hasta que la ventana se ve, nada se mueve. */
+[data-hold] .mg,
+[data-hold] .mg * {
+  animation-play-state: paused !important;
+}
