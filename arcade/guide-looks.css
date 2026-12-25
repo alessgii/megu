@@ -1,0 +1,723 @@
+/* Los otros diseños del menú guía. El panel de siempre está en guide.css. */
+.mg:not(.panel) .mg-parts > p {
+  display: none;
+}
+.mg h3 {
+  margin: 0;
+}
+.mg:not(.panel) :is(small, dt, dd) {
+  color: inherit;
+}
+.mg-body dl {
+  display: grid;
+}
+
+/* ---------- Lomos: cajas de juego en una balda. La elegida se abre. ---------- */
+.mg.spines {
+  --spine: 64px;
+  background: #0c0a10b8;
+}
+.spines section {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  width: min(1120px, 86vw);
+  height: min(640px, 72vh);
+  margin: auto;
+  color: #211b2b;
+  animation: mg-pop 0.14s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+@keyframes mg-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+.spines .mg-parts {
+  display: contents;
+}
+.spines .mg-parts button {
+  order: calc(var(--i) * 2);
+  position: relative;
+  flex: none;
+  justify-content: center;
+  width: var(--spine);
+  height: 100%;
+  border-radius: 5px;
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  writing-mode: vertical-rl;
+  color: var(--ink);
+  background: var(--tone);
+  box-shadow: inset 0 0 0 2px #0000002e;
+}
+/* La franja clara de arriba y la de abajo, como en el lomo de una caja. */
+.spines .mg-parts button::before,
+.spines .mg-parts button::after {
+  content: "";
+  position: absolute;
+  inset: 22px 0 auto;
+  height: 7px;
+  background: var(--ink);
+  opacity: 0.55;
+}
+.spines .mg-parts button::after {
+  inset: auto 0 22px;
+}
+.spines[data-part="game"],
+.spines [data-part="game"] {
+  --tone: #d4283f;
+  --ink: #fff;
+}
+.spines[data-part="recent"],
+.spines [data-part="recent"] {
+  --tone: #f5b52e;
+  --ink: #211b2b;
+}
+.spines[data-part="sound"],
+.spines [data-part="sound"] {
+  --tone: #14757d;
+  --ink: #fff;
+}
+.spines[data-part="settings"],
+.spines [data-part="settings"] {
+  --tone: #6247c4;
+  --ink: #fff;
+}
+.spines[data-part="exit"],
+.spines [data-part="exit"] {
+  --tone: #453d55;
+  --ink: #fff;
+}
+.spines .mg-body {
+  order: calc(var(--at) * 2 + 1);
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 5px;
+  background: #fff4e2;
+}
+.spines .mg-head {
+  padding: 22px 30px 20px;
+  border-radius: 0 5px 0 0;
+  color: var(--ink);
+  background: var(--tone);
+}
+.spines h2 {
+  margin: 0;
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+}
+.spines h2.long {
+  font-size: 29px;
+}
+.spines .mg-head p {
+  margin: 4px 0 0;
+  font-size: 19px;
+  font-weight: 600;
+}
+.spines .mg-rows {
+  flex: 0 1 auto;
+  min-height: 0;
+  padding: 14px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.spines .mg-rows > button {
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  min-height: 58px;
+  padding: 0 18px;
+  border-radius: 5px;
+}
+.spines .mg-rows > button.on {
+  color: var(--ink);
+  background: var(--tone);
+}
+.spines .mg-rows b {
+  margin-left: auto;
+  font-weight: 800;
+}
+.spines .mg-rows i {
+  order: 1;
+  width: 100%;
+  height: 16px;
+  margin: 2px 0 14px;
+  border-radius: 3px;
+  background: linear-gradient(currentColor 0 0) 0 / var(--v) 100% no-repeat
+    #211b2b26;
+}
+.spines .on i {
+  background-color: #ffffff4d;
+}
+.mg:not(.panel) .mg-rows i.off {
+  opacity: 0.45;
+}
+.spines .held i {
+  outline: 3px solid;
+  outline-offset: 3px;
+}
+.spines .dial {
+  padding-top: 12px !important;
+}
+.spines .game {
+  flex-wrap: nowrap !important;
+  min-height: 74px !important;
+}
+.spines .mg-face {
+  width: 78px;
+  height: 60px;
+}
+.spines small {
+  display: block;
+  margin-top: 3px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.mg:not(.panel) small em {
+  margin-right: 8px;
+  font-style: normal;
+  font-weight: 800;
+}
+.spines dl {
+  grid-template-columns: auto 1fr;
+  gap: 8px 40px;
+  margin: 22px 32px 0;
+  font-size: 20px;
+}
+.mg:not(.panel) dd {
+  margin: 0;
+  font-weight: 600;
+}
+.mg:not(.panel) :is(dt, dd)::first-letter {
+  text-transform: uppercase;
+}
+.spines .mg-said {
+  margin: auto 32px 14px;
+  font-size: 19px;
+  color: #b01c34;
+}
+.spines .mg-keys {
+  position: absolute;
+  top: calc(100% + 14px);
+  left: 0;
+  padding: 9px 18px 9px 12px;
+  border-radius: 5px;
+  color: #fff;
+  background: #17141c;
+}
+.mg:is(.spines, .ribbon) .mg-moment {
+  inset: 0;
+  padding: 0;
+  background: #0c0a10;
+}
+.spines .mg-moment > * {
+  opacity: 0.3;
+}
+
+/* ---------- Cinta: tarjetas al pie, con el juego a la vista encima. ---------- */
+.mg.ribbon {
+  --card: 214px;
+  background: linear-gradient(#0c0a1000 40%, #0c0a10b3);
+}
+.ribbon section {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  padding: 26px 0 74px;
+  background: #17141c;
+  animation: mg-up 0.14s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.ribbon section::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 5px;
+  background: #e92f4a;
+}
+.ribbon .mg-parts {
+  align-self: center;
+}
+.ribbon .mg-parts button {
+  border-radius: 0;
+  min-height: 48px;
+  padding: 0 0 0 48px;
+  font-size: 23px;
+  color: #a49dae;
+}
+.ribbon .mg-parts .here {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #fff;
+  box-shadow: inset 10px 0 #e92f4a;
+}
+.ribbon .asking .mg-parts {
+  visibility: hidden;
+}
+.ribbon .mg-head {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  min-height: 36px;
+  padding: 0 14px;
+}
+.ribbon h2 {
+  margin: 0;
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.ribbon .mg-head p {
+  margin: 0;
+  overflow: hidden;
+  font-size: 19px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #cbc5d3;
+}
+.ribbon .mg-rows {
+  display: flex;
+  gap: 12px;
+  padding: 14px 48px 14px 14px;
+  overflow-x: auto;
+  scroll-padding: 0 120px;
+  scrollbar-width: none;
+}
+.ribbon .mg-rows > button {
+  position: relative;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  width: var(--card);
+  height: 172px;
+  padding: 18px;
+  border-radius: 12px;
+  font-size: 22px;
+  line-height: 1.14;
+  background: #2d2836;
+}
+.ribbon .mg-rows > button.on {
+  color: #17141c;
+  background: #fff;
+  box-shadow: 0 0 0 5px #e92f4a;
+}
+.ribbon .mg-rows > button > svg {
+  width: 38px;
+  height: 38px;
+  margin-bottom: auto;
+}
+.ribbon .mg-rows b {
+  margin-top: 5px;
+  font-size: 19px;
+  font-weight: 700;
+  color: #cbc5d3;
+}
+.ribbon .on b {
+  color: #c21f39;
+}
+.ribbon .dial b {
+  position: absolute;
+  top: 20px;
+  right: 18px;
+  margin: 0;
+  font-size: 32px;
+  font-weight: 800;
+}
+.ribbon .mg-rows i {
+  width: 100%;
+  height: 14px;
+  margin-top: 10px;
+  border-radius: 4px;
+  background: linear-gradient(#e92f4a 0 0) 0 / var(--v) 100% no-repeat #ffffff33;
+}
+.ribbon .on i {
+  background-color: #17141c33;
+}
+.ribbon .held i {
+  outline: 3px solid;
+  outline-offset: 3px;
+}
+.ribbon .game {
+  width: 292px !important;
+  padding: 12px 16px !important;
+  font-size: 19px !important;
+}
+.ribbon .game .mg-face {
+  width: 100%;
+  height: 78px;
+  margin-bottom: auto;
+  place-items: center start;
+}
+.ribbon .mg-rows .mg-face svg {
+  width: auto;
+}
+.ribbon .game > span:last-child {
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ribbon small {
+  display: block;
+  margin-top: 4px;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.ribbon small em {
+  color: #ffd257;
+}
+.ribbon .on small em {
+  color: #c21f39;
+}
+.ribbon dl {
+  justify-content: start;
+  margin: 10px 14px 4px;
+  font-size: 19px;
+  grid-template-columns: repeat(3, auto auto);
+  gap: 8px 16px;
+}
+.ribbon dd {
+  padding-right: 44px;
+  color: #cbc5d3;
+}
+.ribbon .mg-said {
+  position: absolute;
+  right: 48px;
+  bottom: 24px;
+  margin: 0;
+  font-size: 19px;
+}
+.ribbon .mg-keys {
+  position: absolute;
+  left: 264px;
+  bottom: 24px;
+}
+.mg.ribbon .mg-moment {
+  padding: 30px 0 352px;
+}
+
+/* ---------- Servicio: el menú técnico de una recreativa. Una lista y nada más. ---------- */
+.mg.service {
+  background: #0b1112;
+  font:
+    19px/1.35 "Press Start 2P",
+    monospace;
+  color: #fff;
+}
+.service::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(#0000 0 3px, #00000047 3px 5px);
+  pointer-events: none;
+}
+.service section {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  width: min(1060px, 88vw);
+  margin: auto;
+  padding: 7vh 0 5vh;
+}
+.service .mg-parts {
+  display: none;
+}
+.service .mg-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.service .mg-head {
+  padding: 0 16px 26px;
+  border-bottom: 4px solid #5dff9b;
+}
+.service h2 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 400;
+  line-height: 1.3;
+  color: #5dff9b;
+}
+.service h2.long {
+  font-size: 22px;
+}
+.service .mg-head p {
+  margin: 12px 0 0;
+  font-size: 16px;
+}
+.service .mg-rows {
+  min-height: 0;
+  overflow-y: auto;
+  scroll-padding: 90px 0;
+  scrollbar-width: none;
+}
+.service h3 {
+  padding: 30px 16px 12px;
+  font-size: 16px;
+  font-weight: 400;
+  color: #ffbe3c;
+}
+.service .asking .mg-rows {
+  padding-top: 20px;
+}
+.service .mg-rows > button {
+  border-radius: 0;
+  gap: 20px;
+  min-height: 48px;
+  padding: 4px 16px;
+}
+.service .mg-rows > button.on {
+  color: #0b1112;
+  background: #5dff9b;
+}
+.service .mg-rows b {
+  order: 2;
+  min-width: 3.2em;
+  margin-left: auto;
+  font-weight: 400;
+  text-align: right;
+}
+.service .dial b {
+  margin-left: 0;
+}
+/* La barra, en diez bloques. */
+.service .mg-rows i {
+  width: 320px;
+  height: 22px;
+  margin-left: auto;
+  background: linear-gradient(currentColor 0 0) 0 / var(--v) 100% no-repeat
+    #ffffff30;
+  mask: repeating-linear-gradient(90deg, #000 0 27px, #0000 27px 32px);
+}
+.service .on i {
+  background-color: #0b111240;
+}
+.service .held b::before {
+  content: ">";
+}
+.service .game .mg-face {
+  display: none;
+}
+.service .game > span {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 20px;
+}
+.service small em {
+  font-weight: 400 !important;
+}
+.service small {
+  font-size: 14px;
+  line-height: 1.7;
+}
+.service dl {
+  grid-template-columns: auto 1fr;
+  gap: 16px 40px;
+  margin: 26px 16px 0;
+  font-size: 16px;
+}
+.service dd {
+  color: #5dff9b;
+}
+.service .mg-said {
+  margin: 12px 16px 0;
+  font-size: 16px;
+}
+.service .mg-keys {
+  gap: 34px;
+  padding: 24px 16px 0;
+  border-top: 4px solid #5dff9b;
+  font-size: 15px;
+  font-weight: 400;
+}
+.service .mg-keys kbd {
+  border-radius: 0;
+  font-size: 14px;
+}
+
+@media (max-width: 1500px) {
+  .mg.spines {
+    --spine: 54px;
+  }
+  .spines .mg-parts button {
+    font-size: 21px;
+  }
+  .spines h2 {
+    font-size: 30px;
+  }
+  .spines .mg-head {
+    padding: 16px 26px 14px;
+  }
+  .spines .mg-rows > button {
+    min-height: 49px;
+  }
+  .spines .game {
+    min-height: 66px !important;
+  }
+  .spines .mg-face {
+    height: 52px;
+  }
+  .mg.ribbon {
+    --card: 178px;
+  }
+  .ribbon section {
+    grid-template-columns: 206px minmax(0, 1fr);
+    padding: 20px 0 58px;
+  }
+  .ribbon .mg-parts button {
+    min-height: 40px;
+    padding-left: 34px;
+    font-size: 19px;
+  }
+  .ribbon .mg-parts .here {
+    font-size: 26px;
+  }
+  .ribbon .mg-rows > button {
+    height: 146px;
+    padding: 14px;
+    font-size: 19px;
+  }
+  .ribbon .game {
+    width: 252px !important;
+    font-size: 17px !important;
+  }
+  .ribbon .game .mg-face {
+    height: 62px;
+  }
+  .ribbon .mg-keys {
+    left: 220px;
+    bottom: 18px;
+  }
+  .ribbon .mg-said {
+    bottom: 18px;
+  }
+  .mg.ribbon .mg-moment {
+    padding: 20px 0 290px;
+  }
+  .mg.service {
+    font-size: 16px;
+  }
+  .service .mg-rows > button {
+    min-height: 42px;
+  }
+}
+@media (max-width: 760px) {
+  /* Tumbadas y apiladas: la elegida se abre entre las demás. */
+  .spines section {
+    flex-direction: column;
+    inset: auto 0 0;
+    width: 100%;
+    height: auto;
+    max-height: 92dvh;
+    margin: 0;
+    padding: 0 10px max(10px, env(safe-area-inset-bottom));
+  }
+  .spines .mg-parts button {
+    width: 100%;
+    height: 44px;
+    font-size: 19px;
+    writing-mode: horizontal-tb;
+  }
+  .spines .mg-parts button::before,
+  .spines .mg-parts button::after {
+    inset: 0 auto 0 16px;
+    width: 6px;
+    height: auto;
+  }
+  .spines .mg-parts button::after {
+    inset: 0 16px 0 auto;
+  }
+  .spines .mg-parts .here {
+    display: none;
+  }
+  .spines .mg-body {
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+  .spines .mg-said:empty {
+    display: none;
+  }
+  .ribbon section {
+    display: block;
+    padding: 14px 0 max(18px, env(safe-area-inset-bottom));
+  }
+  .ribbon .mg-parts {
+    display: flex;
+    margin-bottom: 14px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ribbon .mg-parts button,
+  .ribbon .mg-parts .here {
+    flex: none;
+    width: auto;
+    min-height: 46px;
+    padding: 0 11px;
+    font-size: 17px;
+    letter-spacing: 0;
+  }
+  .ribbon .mg-parts .here {
+    box-shadow: inset 0 -4px #e92f4a;
+  }
+  .ribbon .asking .mg-parts {
+    display: none;
+  }
+  .ribbon .mg-head {
+    display: block;
+  }
+  .ribbon :is(h2, .mg-head p) {
+    white-space: normal;
+  }
+  .ribbon .mg-rows {
+    padding-right: 14px;
+    scroll-padding: 0 14px;
+  }
+  .ribbon dl {
+    grid-template-columns: auto 1fr;
+  }
+  .ribbon .mg-said {
+    position: static;
+    margin: 0 14px;
+  }
+  .mg.service {
+    font-size: 13px;
+  }
+  .service section {
+    width: 94vw;
+    padding: 24px 0;
+  }
+  .service h2 {
+    font-size: 19px;
+  }
+  .service :is(.mg-head p, h3, dl, small, .mg-said) {
+    font-size: 12px;
+  }
+  .service .dial {
+    flex-wrap: wrap;
+  }
+  .service .dial b {
+    margin-left: auto;
+  }
+  .service .mg-rows i {
+    order: 3;
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mg section {
+    animation: none;
+  }
+}

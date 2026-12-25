@@ -18,7 +18,7 @@
 .mg.away {
   visibility: hidden;
 }
-.mg section {
+.mg.panel section {
   position: absolute;
   inset: 0 auto 0 0;
   display: grid;
@@ -31,7 +31,7 @@
   animation: mg-in 0.12s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 /* La primera pata de la M: las secciones. La elegida se abre hacia el panel. */
-.mg section::before {
+.mg.panel section::before {
   content: "";
   position: absolute;
   inset: 0 auto 0 0;
@@ -39,7 +39,7 @@
   background: #e92f4a;
   clip-path: polygon(0 0, 100% 0, calc(100% - var(--lean)) 100%, 0 100%);
 }
-.mg section > * {
+.mg.panel section > * {
   position: relative;
 }
 @keyframes mg-dim {
@@ -63,24 +63,24 @@
   background: none;
   cursor: pointer;
 }
-.mg-parts button {
+.panel .mg-parts button {
   min-height: 74px;
   padding: 0 0 0 52px;
   font-size: 34px;
   font-weight: 800;
   letter-spacing: -0.03em;
 }
-.mg-parts button {
+.panel .mg-parts button {
   border-radius: 0;
 }
-.mg-parts .here {
+.panel .mg-parts .here {
   background: #17141c;
 }
-.mg-parts .focus {
+.panel .mg-parts .focus {
   color: #17141c;
   background: #fff;
 }
-.mg-parts p {
+.panel .mg-parts p {
   display: flex;
   gap: 8px;
   margin: 24px 52px;
@@ -94,10 +94,10 @@
   font-size: 17px;
   text-align: center;
 }
-.mg-body {
+.panel .mg-body {
   min-height: 0;
 }
-.mg-body h2 {
+.panel .mg-body h2 {
   display: -webkit-box;
   margin: 6px 20px 8px;
   overflow: hidden;
@@ -108,61 +108,61 @@
   line-height: 1.08;
   letter-spacing: -0.035em;
 }
-.mg-body h2.long {
+.panel .mg-body h2.long {
   font-size: 34px;
 }
-.mg-body p {
+.panel .mg-body p {
   margin: 0 20px;
   font-size: 21px;
   font-weight: 600;
   color: #b9b4c2;
 }
-.mg-body > button {
+.panel .mg-rows > button {
   gap: 20px;
   min-height: 62px;
   padding: 0 20px;
   border-radius: 8px;
 }
-.mg-body > :is(h2, p, dl) + button {
+.panel .mg-rows {
   margin-top: 26px;
 }
-.mg-body > button.on {
+.panel .mg-rows > button.on {
   color: #17141c;
   background: #fff;
 }
-.mg-body > button > b {
+.panel .mg-rows > button > b {
   min-width: 44px;
   margin-left: auto;
   font-weight: 800;
   text-align: right;
 }
 /* Un volumen ocupa dos líneas: el nombre con su número y, debajo, la barra entera. */
-.mg-body > button.dial {
+.panel .mg-rows > button.dial {
   flex-wrap: wrap;
   row-gap: 10px;
   padding-block: 14px 18px;
 }
-.mg-body > button > i {
+.panel .mg-rows > button > i {
   order: 1;
   width: 100%;
   height: 20px;
   border-radius: 4px;
   background: linear-gradient(#e92f4a 0 0) 0 / var(--v) 100% no-repeat #ffffff33;
 }
-.mg-body > button.on > i {
+.panel .mg-rows > button.on > i {
   background-color: #17141c33;
 }
-.mg-body > button > i.off {
+.panel .mg-rows > button > i.off {
   filter: grayscale(1);
 }
 /* Recientes */
-.mg-body > button.game {
+.panel .mg-rows > button.game {
   width: calc(100% - 26px);
   min-height: 86px;
   gap: 18px;
   padding: 0 14px;
 }
-.mg-body > button.game span:not(.mg-face) {
+.panel .mg-rows > button.game span:not(.mg-face) {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
@@ -172,7 +172,7 @@
   font-size: 0.92em;
   line-height: 1.12;
 }
-.mg-body small {
+.panel .mg-body small {
   display: block;
   margin-top: 5px;
   font-size: 16px;
@@ -180,16 +180,16 @@
   white-space: nowrap;
   color: #b9b4c2;
 }
-.mg-body .on small {
+.panel .mg-body .on small {
   color: #55505e;
 }
-.mg-body em {
+.panel .mg-body em {
   margin-right: 10px;
   font-style: normal;
   font-weight: 800;
   color: #ffd257;
 }
-.mg-body .on em {
+.panel .mg-body .on em {
   color: #c21f39;
 }
 .mg-face {
@@ -209,6 +209,37 @@
   max-width: 100%;
   max-height: 100%;
   border-radius: 3px;
+}
+.panel .mg-keys {
+  position: absolute;
+  left: calc(var(--band) + 54px);
+  bottom: 26px;
+}
+.mg-keys {
+  display: flex;
+  gap: 22px;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.mg-keys span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mg-keys kbd {
+  min-width: 32px;
+  padding: 3px 7px;
+  border-radius: 16px;
+  font-size: 15px;
+}
+.mg-keys kbd:last-of-type {
+  margin-right: 3px;
+}
+.panel .mg-rows > button.held > i,
+.panel .mg-rows > button.on.held > i {
+  box-shadow: 0 0 0 4px #e92f4a;
 }
 .mg-moment {
   grid-template: 100% / 100%;
@@ -282,17 +313,17 @@
     transform: translateX(-60%);
   }
 }
-.mg-body dl {
+.panel .mg-body dl {
   display: grid;
   grid-template-columns: auto auto;
   gap: 10px 20px;
   margin: 24px 20px 0;
   font-size: 21px;
 }
-.mg-body :is(dt, dd)::first-letter {
+.panel .mg-body :is(dt, dd)::first-letter {
   text-transform: uppercase;
 }
-.mg-body dd {
+.panel .mg-body dd {
   margin: 0;
   font-weight: 600;
   text-align: right;
@@ -309,34 +340,34 @@
     --top: 11vh;
     font-size: 20px;
   }
-  .mg section {
+  .mg.panel section {
     grid-template-columns: var(--band) minmax(0, 374px);
     gap: 22px;
   }
-  .mg-parts button {
+  .panel .mg-parts button {
     min-height: 58px;
     padding-left: 34px;
     font-size: 27px;
   }
-  .mg-parts p {
+  .panel .mg-parts p {
     margin: 18px 34px;
   }
-  .mg-body h2 {
+  .panel .mg-body h2 {
     font-size: 36px;
   }
-  .mg-body h2.long {
+  .panel .mg-body h2.long {
     font-size: 27px;
   }
-  .mg-body > button {
+  .panel .mg-rows > button {
     min-height: 50px;
   }
-  .mg-body p,
-  .mg-body dl {
+  .panel .mg-body p,
+  .panel .mg-body dl {
     font-size: 18px;
   }
 }
 @media (max-width: 760px) {
-  .mg section {
+  .mg.panel section {
     display: block;
     inset: auto 0 0;
     width: 100%;
@@ -344,34 +375,34 @@
     clip-path: none;
     animation-name: mg-up;
   }
-  .mg section::before {
+  .mg.panel section::before {
     display: none;
   }
-  .mg-parts {
+  .panel .mg-parts {
     display: flex;
     margin: 0 -12px 18px;
     overflow-x: auto;
     background: #e92f4a;
   }
-  .mg-parts button {
+  .panel .mg-parts button {
     flex: 1 0 auto;
     width: auto;
     justify-content: center;
-    padding: 0 12px;
-    font-size: 17px;
+    padding: 0 9px;
+    font-size: 16px;
   }
-  .mg-parts p {
+  .panel .mg-parts p {
     display: none;
   }
-  .mg-body h2 {
+  .panel .mg-body h2 {
     margin-inline: 14px;
     font-size: 30px;
   }
-  .mg-body p,
-  .mg-body dl {
+  .panel .mg-body p,
+  .panel .mg-body dl {
     margin-inline: 14px;
   }
-  .mg-body > button {
+  .panel .mg-rows > button {
     padding: 0 14px;
   }
 }
@@ -381,14 +412,14 @@
   }
 }
 @media (max-width: 1500px) {
-  .mg-body > button.game {
+  .panel .mg-rows > button.game {
     min-height: 70px;
     gap: 12px;
   }
-  .mg-body small {
+  .panel .mg-body small {
     font-size: 14px;
   }
-  .mg-body em {
+  .panel .mg-body em {
     margin-right: 6px;
   }
   .mg-face {
@@ -417,7 +448,12 @@
 @media (prefers-reduced-motion: reduce) {
   .mg-swap,
   .mg,
-  .mg section {
+  .mg.panel section {
     animation: none;
+  }
+}
+@media (max-width: 760px) {
+  .mg .mg-keys {
+    display: none;
   }
 }

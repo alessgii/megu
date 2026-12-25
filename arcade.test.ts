@@ -827,11 +827,19 @@ test("mando: P1, botón guía y entrada desde el anime", async (t) => {
   // Detrás del volumen del equipo y su silencio.
   await tap(1, [13]);
   await tap(1, [13]);
+  // Un volumen se agarra con A, se ajusta a los lados y se suelta.
+  await tap(1, [0]);
   await tap(1, [14]);
+  await tap(1, [1]);
+  assert.equal(await p.evaluate(() => localStorage["arcade-volume"]), "95");
+  // Suelto, la izquierda vuelve a llevar a las secciones.
+  await tap(1, [14]);
+  await tap(1, [15]);
   assert.equal(await p.evaluate(() => localStorage["arcade-volume"]), "95");
   await tap(1, [5]);
   await tap(1, [13]);
-  await tap(1, [15]);
+  await tap(1, [13]);
+  await tap(1, [0]);
   // El ajuste cambia en el juego que hay detrás.
   await p.locator("main.room.snake.console").waitFor();
   await tap(1, [5]);
@@ -912,6 +920,61 @@ test("menú guía: guardar, cerrar y retomar una partida", async (t) => {
   await pick("Salir");
   await pick("Volver a Megu anime");
   await p.locator("header").waitFor();
+  assert.deepEqual(errors, []);
+});
+test("menú guía: los cuatro diseños se recorren y se cambian", async (t) => {
+  const { p, base, errors } = await open(t, 4379);
+  const menu = p.getByRole("dialog", { name: "Menú guía" }),
+    row = () => menu.locator(".mg-rows [aria-current]").innerText(),
+    part = () => p.locator(".mg").getAttribute("data-part"),
+    press = async (...keys: string[]) => {
+      for (const k of keys) await p.keyboard.press(k);
+    },
+    wear = (style: string) =>
+      p.evaluate((s) => (localStorage["arcade-menu"] = s), style);
+  // El eje de las filas y el de las secciones en cada uno.
+  for (const [style, forth, over] of [
+    ["spines", "ArrowDown", "ArrowRight"],
+    ["ribbon", "ArrowRight", "ArrowDown"],
+    ["service", "ArrowDown", "ArrowRight"],
+  ]) {
+    await p.goto(base);
+    await wear(style);
+    await p.goto(base + "#/arcade");
+    await p.locator(".ma.vis").waitFor();
+    await press("g");
+    await p.locator(".mg." + style).waitFor();
+    assert.equal(await part(), "game");
+    // Hasta Sonido: sin juegos abiertos, la lista única se salta Recientes.
+    while ((await part()) !== "sound") await press(over);
+    const first = await row();
+    await press(forth);
+    assert.notEqual(await row(), first);
+    await press("e");
+    assert.equal(await part(), "settings");
+    // De una página se vuelve a la fila de la que se salió.
+    while (!/Controles/.test(await row())) await press(forth);
+    await press("Enter");
+    await menu.getByRole("heading", { name: "Controles" }).waitFor();
+    await press("Escape");
+    assert.match(await row(), /Controles/);
+    await press("g");
+    await menu.waitFor({ state: "detached" });
+  }
+  // Se cambia sin cerrar el menú ni perder el sitio.
+  await press("g");
+  await menu.waitFor();
+  while (!/Diseño/.test(await row())) await press("ArrowDown");
+  for (const [style, name] of [
+    ["panel", "Panel"],
+    ["spines", "Lomos"],
+    ["ribbon", "Cinta"],
+    ["service", "Servicio"],
+  ]) {
+    await press("Enter");
+    await p.locator(".mg." + style).waitFor();
+    assert.match(await row(), new RegExp("Diseño del menú\\s*" + name));
+  }
   assert.deepEqual(errors, []);
 });
 test("menú guía: cambio en caliente, ida y vuelta", async (t) => {
@@ -1019,8 +1082,8 @@ test("arranques: se eligen, se saltan y dejan el logo en su sitio", async (t) =>
   await p.keyboard.press("g");
   await menu.getByRole("button", { name: "Ajustes" }).click();
   await menu.getByRole("button", { name: /^Arranque/ }).click();
-  await p.keyboard.press("ArrowRight");
-  await p.keyboard.press("ArrowRight");
+  await p.keyboard.press("Enter");
+  await p.keyboard.press("Enter");
   assert.equal(await p.evaluate(() => localStorage["arcade-boot"]), "canal");
   await menu.getByRole("button", { name: "Ver ahora" }).click();
   await intro.waitFor();
@@ -1086,6 +1149,7 @@ test("volumen del equipo: valores válidos y solo desde Megu", async (t) => {
   await p.keyboard.press("e");
   await p.keyboard.press("e");
   await menu.getByRole("button", { name: /Volumen del equipo ?45/ }).waitFor();
+  await p.keyboard.press("Enter");
   await p.keyboard.press("ArrowRight");
   for (let i = 0; i < 40 && speaker() !== "0.50 0"; i++) await sleep(50);
   assert.equal(speaker(), "0.50 0");
