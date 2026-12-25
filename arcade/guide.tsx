@@ -1,0 +1,435 @@
+// El menú guía: un panel sobre lo que haya en pantalla, con la partida en pausa detrás.
+import "./guide.css";
+import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { navigate } from "../route";
+import {
+  gamesOf,
+  isSystem,
+  systems,
+  titleOf,
+  useRoms,
+  type System,
+} from "./consolas";
+import { hushed, play, setVolume, silence, useKeys, volume } from "./kit";
+import { pads } from "./pads";
+import { leave, useGamepad, useLook, useMenu, type Row } from "./room";
+import { recent, session } from "./session";
+
+const own: Record<string, { name: string; look: string; help: string[][] }> = {
+  tetris: {
+    name: "Tetris",
+    look: "tetris",
+    help: [
+      ["Flechas", "Mover"],
+      ["A o X", "Girar"],
+      ["B o Z", "Girar al revés"],
+      ["Start o Esc", "Pausa"],
+    ],
+  },
+  snake: {
+    name: "Snake",
+    look: "snake",
+    help: [
+      ["Flechas", "Girar"],
+      ["Start o Esc", "Pausa"],
+    ],
+  },
+  buscaminas: {
+    name: "Buscaminas",
+    look: "mines",
+    help: [
+      ["Flechas", "Mover"],
+      ["A o Intro", "Destapar"],
+      ["X o F", "Bandera"],
+      ["Start o Esc", "Pausa"],
+    ],
+  },
+  ajedrez: {
+    name: "Ajedrez",
+    look: "chess",
+    help: [
+      ["Flechas", "Mover"],
+      ["A o Intro", "Elegir"],
+      ["X o U", "Deshacer"],
+      ["Y o H", "Pista"],
+      ["Start o P", "Pausa"],
+    ],
+  },
+};
+// «snake» o «neo/kof98.zip», con su nombre y el de su consola. Sin nombre: ya no está.
+export function about(id: string) {
+  const [system, ...file] = id.split("/");
+  if (!isSystem(system)) return { title: own[system]?.name, on: "" };
+  const rom = gamesOf(system as System).find((r) => r.file === file.join("/"));
+  return {
+    title: rom && titleOf(rom),
+    on: systems[system as System].name,
+    rom,
+  };
+}
+const open = (id: string) => {
+  const [game, ...file] = id.split("/");
+  navigate({ page: "Arcade", game, rom: file.join("/") || undefined });
+};
+
+const parts = {
+  game: "Juego",
+  sound: "Sonido",
+  settings: "Ajustes",
+  exit: "Salir",
+} as const;
+type Part = keyof typeof parts;
+const order = Object.keys(parts) as Part[];
+type Item = Row & { level?: number; set?: (n: number) => void; off?: boolean };
+type Ask = "restart" | "close" | "controls" | undefined;
+
+export default function Guide({
+  shown,
+  at,
+  active,
+  close,
+}: {
+  shown: string;
+  // La consola que se ve en el estante.
+  at: string;
+  active: boolean;
+  // Cierra el menú; con «true», la partida sigue aunque estuviera en pausa.
+  close: (go?: boolean) => void;
+}) {
+  useRoms();
+  const [part, turn] = useState<Part>("game"),
+    // El cursor está en las secciones y no en su contenido.
+    [aside, step] = useState(false),
+    [ask, wonder] = useState<Ask>(),
+    [said, say] = useState(""),
+    [padded, plug] = useState(() => pads().length > 0),
+    [, redraw] = useState(0);
+  const it = shown ? about(shown) : undefined,
+    name = (shown || at || "snake").split("/")[0],
+    machine = isSystem(name) ? systems[name as System] : undefined,
+    look = useLook(own[name]?.look || name),
+    game = shown ? session() : undefined,
+    last = recent().find((r) => about(r.id).title);
+
+  const to = (p: Part) => {
+    turn(p);
+    wonder(undefined);
+    say("");
+    menu.point(0);
+  };
+  const shift = (by: 1 | -1) => {
+    to(order[(order.indexOf(part) + by + order.length) % order.length]);
+    play("turn");
+  };
+  const enter = (a: Ask) => {
+    wonder(a);
+    say("");
+    menu.point(0);
+  };
+  // Se va solo cuando la partida está guardada; si falla, no se cierra nada.
+  const busy = useRef(false);
+  async function kept(then?: () => void) {
+    if (busy.current) return;
+    busy.current = true;
+    say(then ? "" : "Guardando…");
+    try {
+      await session()?.save();
+      if (then) {
+        close(false);
+        then();
+      } else say("Guardado");
+    } catch {
+      say("No se pudo guardar. El juego sigue abierto.");
+    } finally {
+      busy.current = false;
+    }
+  }
+  const back: Row = {
+    id: "back",
+    text: "Cancelar",
+    act: () => enter(undefined),
+  };
+  const restart = () => {
+    close(false);
+    game?.restart();
+  };
+  const inGame: Item[] = [
+    { id: "resume", text: "Seguir", act: () => close(true) },
+    ...(game?.live
+      ? [
+          { id: "save", text: "Guardar", act: () => void kept() },
+          { id: "restart", text: "Reiniciar", act: () => enter("restart") },
+        ]
+      : []),
+    {
+      id: "close",
+      text: "Cerrar el juego",
+      act: () => (game?.live ? enter("close") : void kept(leave)),
+    },
+    {
+      id: "shelf",
+      text: "Volver al estante",
+      act: () => void kept(leave),
+    },
+  ];
+  const onShelf: Item[] = [
+    ...(last
+      ? [
+          {
+            id: "last",
+            text: "Jugar",
+            act: () => {
+              close(false);
+              open(last.id);
+            },
+          },
+        ]
+      : []),
+    { id: "shelf", text: "Volver al estante", act: () => close(false) },
+  ];
+  const quiet = hushed(),
+    set = (n: number) => {
+      setVolume(n);
+      if (hushed()) silence(false);
+      redraw((n) => n + 1);
+    };
+  const byId = (id: string) => look.rows.find((r) => r.id === id)!;
+  const lists: Record<Part, Item[]> = {
+    game: shown ? inGame : onShelf,
+    sound: [
+      {
+        id: "volume",
+        text: "Volumen de Megu",
+        value: String(volume()),
+        level: volume(),
+        off: quiet,
+        set,
+        turn: (by) => set(volume() + by * 5),
+      },
+      {
+        id: "quiet",
+        text: "Silencio",
+        value: quiet ? "Sí" : "No",
+        turn: () => {
+          silence(!quiet);
+          redraw((n) => n + 1);
+        },
+      },
+    ],
+    settings: [
+      byId("frame"),
+      { ...byId("glass"), text: "Efectos de pantalla" },
+      byId("light"),
+      { ...byId("full"), text: "Pantalla completa" },
+      { id: "controls", text: "Controles", act: () => enter("controls") },
+    ],
+    exit: [
+      {
+        id: "anime",
+        text: "Volver a Megu anime",
+        act: () => void kept(() => navigate({})),
+      },
+      {
+        id: "off",
+        text: "Apagar el arcade",
+        act: () =>
+          void kept(() => {
+            window.dispatchEvent(new Event("megu-off"));
+            if (shown) leave();
+          }),
+      },
+    ],
+  };
+  const rows: Item[] =
+    ask === "restart"
+      ? [back, { id: "yes", text: "Reiniciar", act: restart }]
+      : ask === "close"
+        ? [
+            {
+              id: "keep",
+              text: "Guardar y cerrar",
+              act: () => void kept(leave),
+            },
+            {
+              id: "drop",
+              text: "Cerrar sin guardar",
+              act: () =>
+                void kept(async () => {
+                  await game?.drop();
+                  leave();
+                }),
+            },
+            back,
+          ]
+        : ask === "controls"
+          ? [
+              ...(shown
+                ? []
+                : [
+                    {
+                      id: "learn",
+                      text: "Asignar el botón guía",
+                      act: () => {
+                        close(false);
+                        window.dispatchEvent(new Event("megu-learn"));
+                      },
+                    },
+                  ]),
+              { ...back, text: "Volver" },
+            ]
+          : lists[part];
+  const menu = useMenu(rows, () => {
+    if (ask) enter(undefined);
+    else close();
+  });
+  useKeys((key, e) => {
+    if (e.repeat && !key.startsWith("Arrow")) return true;
+    if (e.isTrusted) plug(false);
+    if (["[", "PageUp", "q"].includes(key)) shift(-1);
+    else if (["]", "PageDown", "e"].includes(key)) shift(1);
+    else if (key === "Tab") shift(e.shiftKey ? -1 : 1);
+    else if (aside) {
+      if (key === "ArrowUp" || key === "ArrowDown")
+        shift(key === "ArrowUp" ? -1 : 1);
+      else if (["ArrowRight", "Enter", " "].includes(key)) {
+        step(false);
+        play("tick");
+      } else if (key === "Escape") close();
+    } else if (key === "ArrowLeft" && !rows[menu.cursor]?.turn && !ask) {
+      step(true);
+      play("turn");
+    } else menu.key(key);
+    return true;
+  }, active);
+  useGamepad(
+    { a: "Enter", b: "Escape", start: "Enter", l: "[", r: "]" },
+    active,
+  );
+  useEffect(() => {
+    play("open");
+    const heard = () => plug(true),
+      t = setInterval(() => {
+        const n = pads().some((p) =>
+          Array.from({ length: 16 }, (_, i) => i).some(p.pressed),
+        );
+        if (n) heard();
+      }, 200);
+    return () => clearInterval(t);
+  }, []);
+
+  const label = it?.title || (last && about(last.id).title);
+  const heading =
+    ask === "restart"
+      ? ["¿Reiniciar " + it?.title + "?", "Se pierde la partida que llevas."]
+      : ask === "close"
+        ? [
+            "¿Cerrar " + it?.title + "?",
+            "Sin guardar, la próxima vez empieza desde el principio.",
+          ]
+        : ask === "controls"
+          ? ["Controles", machine?.name || own[name].name]
+          : part === "game"
+            ? label
+              ? [label, it ? it.on : "Lo último que jugaste"]
+              : ["Elige un juego", ""]
+            : part === "settings"
+              ? ["Ajustes", machine?.name || own[name].name]
+              : [parts[part], ""];
+  const help = [
+    ...(machine?.help || own[name].help),
+    padded ? ["Select + Start", "Guía"] : ["G", "Guía"],
+  ];
+  return createPortal(
+    <div className="mg" onClick={() => close()}>
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-label="Menú guía"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mg-parts" role="group" aria-label="Secciones">
+          {order.map((p) => (
+            <button
+              key={p}
+              type="button"
+              tabIndex={-1}
+              aria-current={p === part || undefined}
+              className={
+                p === part ? (aside ? "here focus" : "here") : undefined
+              }
+              onClick={() => {
+                to(p);
+                step(false);
+              }}
+            >
+              <span>{parts[p]}</span>
+            </button>
+          ))}
+          <p aria-hidden="true">
+            <kbd>{padded ? "LB" : "Q"}</kbd>
+            <kbd>{padded ? "RB" : "E"}</kbd>
+          </p>
+        </div>
+        <div className="mg-body" key={part + ask}>
+          <h2 className={heading[0]!.length > 24 ? "long" : undefined}>
+            {heading[0]}
+          </h2>
+          {heading[1] && <p>{heading[1]}</p>}
+          {ask === "controls" && (
+            <dl>
+              {help.map(([a, b]) => (
+                <React.Fragment key={a}>
+                  <dt>{own[name] ? a : a.toLowerCase()}</dt>
+                  <dd>{own[name] ? b : b.toLowerCase()}</dd>
+                </React.Fragment>
+              ))}
+            </dl>
+          )}
+          {rows.map((r, i) => {
+            const on = i === menu.cursor && !aside;
+            return (
+              <button
+                key={r.id}
+                type="button"
+                tabIndex={-1}
+                className={on ? "on" : undefined}
+                aria-current={on || undefined}
+                onPointerMove={(e) => {
+                  if (e.pointerType !== "mouse") return;
+                  step(false);
+                  menu.point(i);
+                }}
+                onClick={(e) => {
+                  step(false);
+                  const bar = e.currentTarget.querySelector("i");
+                  if (!bar || !r.set) return menu.run(i);
+                  // En una barra cuenta dónde se toca.
+                  const b = bar.getBoundingClientRect();
+                  menu.point(i);
+                  if (e.clientX >= b.left - 8)
+                    r.set(
+                      Math.round(((e.clientX - b.left) / b.width) * 20) * 5,
+                    );
+                }}
+              >
+                <span>{r.text}</span>
+                {r.level !== undefined && (
+                  <i
+                    className={r.off ? "off" : undefined}
+                    style={{ "--v": r.level + "%" } as React.CSSProperties}
+                  />
+                )}
+                {r.value && <b>{r.value}</b>}
+              </button>
+            );
+          })}
+          <p className="mg-said" role="status">
+            {said}
+          </p>
+        </div>
+      </section>
+    </div>,
+    document.body,
+  );
+}

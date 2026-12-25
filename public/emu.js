@@ -60,15 +60,23 @@ window.ResizeObserver = class {
 
 // El sonido usa el permiso de la página de Megu, donde se pulsan las teclas.
 const contexts = [],
+  gains = [],
   Real = parent.AudioContext;
 window.AudioContext = function (o) {
   const c = new Real(o);
   // Pausar uno que se está cerrando no es un fallo.
   for (const f of ["suspend", "resume"])
     c[f] = () => Real.prototype[f].call(c).catch(() => {});
+  // Y pasa por el volumen de Megu antes de llegar a los altavoces.
+  const out = c.createGain();
+  out.gain.value = loud;
+  out.connect(c.destination);
+  Object.defineProperty(c, "destination", { value: out });
+  gains.push(out);
   contexts.push(c);
   return c;
 };
+let loud = 1;
 // A 60 cuadros aunque la pantalla vaya a 120 o 144.
 const raf = window.requestAnimationFrame.bind(window),
   beat = 1000 / 60;
@@ -260,6 +268,10 @@ window.consola = {
   },
   volume(on) {
     for (const c of contexts) void (on && !frozen ? c.resume() : c.suspend());
+  },
+  loud(v) {
+    loud = v;
+    for (const g of gains) g.gain.value = v;
   },
   freeze(on, sound = true) {
     if (frozen === on) return;

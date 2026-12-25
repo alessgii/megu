@@ -1,10 +1,12 @@
 import "./arcade.css";
 import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { isSystem, type System } from "./consolas";
+import Guide from "./guide";
 import ConsoleGame from "./play-console";
 import MinesGame from "./play-mines";
 import SnakeGame from "./play-snake";
 import TetrisGame from "./play-tetris";
+import { played, session } from "./session";
 import ShelfPage from "./shelf";
 
 export { greet } from "./boot";
@@ -48,16 +50,28 @@ export default function Arcade({
     room = useRef<HTMLDivElement>(null),
     [name, ...file] = shown.split("/"),
     Game = games[name];
-  // La guía detiene la partida, y otra pulsación la retoma.
+  // La guía detiene lo que haya y abre su menú; otra pulsación lo cierra y todo sigue.
+  const [guide, open] = useState(false),
+    was = useRef(false);
+  const close = (go = was.current) => {
+    open(false);
+    if (go) session()?.resume();
+  };
   useEffect(() => {
-    if (!active || !shown || flight) return;
-    const toggle = () =>
-      window.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "p", cancelable: true }),
-      );
+    if (!active || flight) return;
+    const toggle = () => {
+      if (guide) return close();
+      was.current = !!session()?.playing;
+      open(true);
+    };
     window.addEventListener("megu-guide", toggle);
     return () => window.removeEventListener("megu-guide", toggle);
-  }, [active, shown, flight]);
+  }, [active, flight, guide]);
+  // Si la dirección cambia por debajo, el menú ya no habla de lo que hay.
+  useEffect(() => open(false), [game]);
+  useEffect(() => {
+    if (shown && flight !== "out") played(shown);
+  }, [shown]);
   // El ajedrez pesa más: se trae mientras se mira el estante.
   useEffect(() => {
     const t = setTimeout(() => void chess().catch(() => {}), 1200);
@@ -67,6 +81,7 @@ export default function Arcade({
     <>
       <ShelfPage
         {...{ game, at, active, room }}
+        guided={guide}
         change={(shown, flight) => show({ shown, flight })}
       />
       <div ref={room} className={flight === "in" ? "arriving" : undefined}>
@@ -75,12 +90,13 @@ export default function Arcade({
             <Game
               key={shown}
               rom={file.join("/")}
-              active={active && !flight}
+              active={active && !flight && !guide}
               leaving={flight === "out"}
             />
           </Suspense>
         )}
       </div>
+      {guide && <Guide {...{ shown, at, active, close }} />}
     </>
   );
 }

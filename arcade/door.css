@@ -105,6 +105,14 @@ aside article:has(.door) {
   font-size: 17px;
   font-weight: 800;
 }
+@media (max-width: 760px) {
+  /* Abajo están los menús. */
+  .pad-news {
+    top: 16px;
+    bottom: auto;
+    white-space: nowrap;
+  }
+}
 @media (max-width: 520px) {
   .door {
     grid-template-columns: 1fr;

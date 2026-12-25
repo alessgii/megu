@@ -11,6 +11,8 @@ export async function fly(shelf: Shelf, room: HTMLElement, out: boolean) {
   const stage = room.querySelector<HTMLElement>("[data-screen]")!,
     { el, box, rect: s } = shelf.screen(),
     r = stage.getBoundingClientRect(),
+    // Al entrar por una dirección, el estante puede no tener medidas todavía: un fundido.
+    lost = !r.width || !s.width,
     small = (stage.dataset.screen === "cover" ? Math.max : Math.min)(
       s.width / r.width,
       s.height / r.height,
@@ -29,6 +31,7 @@ export async function fly(shelf: Shelf, room: HTMLElement, out: boolean) {
     rooms: Keyframe[] = [],
     shells: Keyframe[] = [],
     panels: Keyframe[] = [];
+  if (lost) return fade(room, out);
   for (let i = 0; i <= STEPS; i++) {
     const e = smooth(i / STEPS),
       g = Math.pow(small, 1 - e),

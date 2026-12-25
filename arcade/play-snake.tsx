@@ -23,6 +23,7 @@ import {
   useMenu,
   type Row,
 } from "./room";
+import { stash, stashed, useSession } from "./session";
 import {
   begin,
   delay,
@@ -111,7 +112,14 @@ export default function SnakeGame({
     id = markId(pace, edge);
   const make = () => begin(cols, rows, edge === "walls");
   const game = useRef<Snake>(null!);
-  game.current ??= make();
+  // Lo que quedó a medias, si es de este tablero.
+  const [half] = useState(() => {
+    const h = stashed<{ id: string; game: Snake }>("snake");
+    return h?.id === id && h.game.w === cols && h.game.h === rows
+      ? h.game
+      : undefined;
+  });
+  game.current ??= half || make();
   const [phase, enter] = useState<Phase>("title"),
     [back, from] = useState<Phase>("title"),
     [cursor, point] = useState(0),
@@ -132,10 +140,39 @@ export default function SnakeGame({
     clock.current = 0;
     fat.current.clear();
     celebrate(false);
+    stash("snake", undefined);
     go("play");
     play("tick");
   };
-  useInterruption(() => phase === "play" && go("pause"), active);
+  const rest = () => {
+    if (phase !== "play") return;
+    stash("snake", { id, game: game.current });
+    go("pause");
+  };
+  useInterruption(rest, active);
+  // Al llegar la cámara, la partida a medias espera en pausa.
+  useEffect(() => {
+    if (active && phase === "title" && half && stashed("snake")) go("pause");
+  }, [active]);
+  const under = phase === "pause" || (phase === "options" && back === "pause");
+  useSession({
+    playing: phase === "play",
+    live: phase === "play" || under,
+    resume: () => (phase === "play" || under) && go("play"),
+    restart: start,
+    async save() {
+      if (
+        (phase === "play" || under) &&
+        !stash("snake", { id, game: game.current })
+      )
+        throw new Error();
+    },
+    drop: () => void stash("snake", undefined),
+  });
+  const home = () => {
+    stash("snake", undefined);
+    go("title");
+  };
   useEffect(() => {
     if (leaving) enter("title");
   }, [leaving]);
@@ -157,6 +194,7 @@ export default function SnakeGame({
     { id: "resume", text: "SEGUIR", act: () => go("play") },
     { id: "again", text: "REINICIAR", act: start },
     { id: "options", text: "OPCIONES", act: () => open("pause") },
+    { id: "menu", text: "MENU", act: home },
     { id: "leave", text: "SALIR", act: leave },
   ];
   const last: Row[] = [
@@ -189,7 +227,7 @@ export default function SnakeGame({
     if (phase === "play") {
       if (way) turn(game.current, way);
       else if ([" ", "p", "Escape", "Enter"].includes(k)) {
-        if (!repeat) go("pause");
+        if (!repeat) rest();
       } else return false;
       return true;
     }
@@ -246,6 +284,7 @@ export default function SnakeGame({
         for (const f of fat.current)
           if (!s.body.some((b) => b.x + "," + b.y === f)) fat.current.delete(f);
         if (s.over) {
+          stash("snake", undefined);
           play(s.over === "won" ? "win" : "lose");
           celebrate(submit(id, s.score, s.over === "won"));
           go("fall");
@@ -285,9 +324,10 @@ export default function SnakeGame({
       });
       const wide = 90,
         x = Math.round((w - wide) / 2);
-      if (phase === "pause") {
-        const y = Math.round((h - 74) / 2) + 4;
-        plate(c, x, y, wide, 74);
+      // Con el menú guía delante, el juego enseña solo su tablero.
+      if (phase === "pause" && active) {
+        const y = Math.round((h - 86) / 2) + 4;
+        plate(c, x, y, wide, 86);
         text(c, "PAUSA", w / 2, y + 9, "center");
         found = lines(c, halt, pause.cursor, [x + 4, y + 23, wide - 8], 12);
       }
@@ -335,7 +375,7 @@ export default function SnakeGame({
       if (!shade.current.active && drawn > 3) return;
       drawn = shade.current.active ? 0 : drawn + 1;
       // La serpiente da ocho o quince pasos por segundo: no hace falta pintar sesenta veces.
-      const playing = stage.current!.dataset.phase === "play";
+      const playing = stage.current?.dataset.phase === "play";
       if (++idle % (playing ? 2 : 4)) return;
       const ms = Math.min(60, Math.max(0, now - last));
       last = now;

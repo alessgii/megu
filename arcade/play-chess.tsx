@@ -33,6 +33,7 @@ import {
   useMenu,
   type Row,
 } from "./room";
+import { useSession } from "./session";
 
 type Setup = Omit<ChessGame, "moves" | "at">;
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -262,7 +263,7 @@ export default function ChessGameView({
     [],
   );
   const save = (g: Setup, m: string[] | null) =>
-    void post("arcade", {
+    post("arcade", {
       chess: m && {
         rival: g.rival,
         side: g.side,
@@ -296,7 +297,7 @@ export default function ChessGameView({
     suggest("");
     if (end) finish(end.winner);
     else play(c.inCheck() ? "check" : made.captured ? "take" : "move");
-    save(game, end ? null : list);
+    void save(game, end ? null : list);
   }
   function start(g: Setup) {
     g = { ...g, began: Date.now() };
@@ -311,7 +312,7 @@ export default function ChessGameView({
     fail("");
     begin(true);
     show("");
-    save(g, []);
+    void save(g, []);
     play("tick");
   }
   // Turno de Stockfish.
@@ -411,7 +412,7 @@ export default function ChessGameView({
     look(undefined);
     pick("");
     suggest("");
-    save(game, rest);
+    void save(game, rest);
   }
   const canUndo =
     on && !over && moves.length >= (friend || turn !== game.side ? 1 : 2);
@@ -496,7 +497,7 @@ export default function ChessGameView({
     look(undefined);
     pick("");
     finish(loser === "w" ? "b" : "w");
-    save(game, null);
+    void save(game, null);
   };
   const copy: Row = {
     id: "copy",
@@ -665,6 +666,18 @@ export default function ChessGameView({
     },
     over: { title: "", rows: ended, menu: end, note: undefined },
   }[panel];
+  // Cada jugada ya se guarda sola: la guía solo lo confirma.
+  const begun = on && !over && moves.length > 0;
+  useSession({
+    playing: !panel,
+    live: begun,
+    resume: () => on && show(""),
+    restart: () => start(game),
+    async save() {
+      if (begun && !(await save(game, moves))) throw new Error();
+    },
+    drop: () => save(game, null).then(() => {}),
+  });
   // El resultado se lee después de ver la última jugada.
   useEffect(() => {
     if (!over) return;
@@ -1126,7 +1139,7 @@ export default function ChessGameView({
                   )}
                 </div>
               )}
-              {menu ? (
+              {menu && active ? (
                 <Lines {...menu} say={say} />
               ) : (
                 <>

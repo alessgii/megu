@@ -1,0 +1,251 @@
+.mg {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  /* El borde cae como la pata de la M: 7 de cada 28. */
+  --lean: 25vh;
+  --band: 270px;
+  --wide: 900px;
+  --top: 13vh;
+  background: #0c0a1066;
+  font:
+    700 24px/1.2 "Manrope Variable",
+    system-ui,
+    sans-serif;
+  color: #fff;
+  animation: mg-dim 0.12s linear;
+}
+.mg section {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: grid;
+  grid-template-columns: var(--band) minmax(0, 430px);
+  gap: 34px;
+  width: min(var(--wide), 100vw);
+  padding-top: var(--top);
+  background: #17141c;
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--lean)) 100%, 0 100%);
+  animation: mg-in 0.12s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+/* La primera pata de la M: las secciones. La elegida se abre hacia el panel. */
+.mg section::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--band) + var(--top) * 0.25);
+  background: #e92f4a;
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--lean)) 100%, 0 100%);
+}
+.mg section > * {
+  position: relative;
+}
+@keyframes mg-dim {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes mg-in {
+  from {
+    transform: translateX(-120px);
+  }
+}
+.mg button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  cursor: pointer;
+}
+.mg-parts button {
+  min-height: 74px;
+  padding: 0 0 0 52px;
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.mg-parts button {
+  border-radius: 0;
+}
+.mg-parts .here {
+  background: #17141c;
+}
+.mg-parts .focus {
+  color: #17141c;
+  background: #fff;
+}
+.mg-parts p {
+  display: flex;
+  gap: 8px;
+  margin: 24px 52px;
+}
+.mg kbd {
+  min-width: 40px;
+  padding: 5px 9px;
+  border: 2px solid;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 17px;
+  text-align: center;
+}
+.mg-body h2 {
+  display: -webkit-box;
+  margin: 6px 20px 8px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: 46px;
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+}
+.mg-body h2.long {
+  font-size: 34px;
+}
+.mg-body p {
+  margin: 0 20px;
+  font-size: 21px;
+  font-weight: 600;
+  color: #b9b4c2;
+}
+.mg-body > button {
+  gap: 20px;
+  min-height: 62px;
+  padding: 0 20px;
+  border-radius: 8px;
+}
+.mg-body > :is(h2, p, dl) + button {
+  margin-top: 26px;
+}
+.mg-body > button.on {
+  color: #17141c;
+  background: #fff;
+}
+.mg-body button b {
+  min-width: 44px;
+  margin-left: auto;
+  font-weight: 800;
+  text-align: right;
+}
+.mg-body button i {
+  flex: 1;
+  height: 14px;
+  border-radius: 7px;
+  background: linear-gradient(#e92f4a 0 0) 0 / var(--v) 100% no-repeat #ffffff33;
+}
+.mg-body button.on i {
+  background-color: #17141c33;
+}
+.mg-body button i.off {
+  filter: grayscale(1);
+}
+.mg-body button i + b {
+  margin-left: 0;
+}
+.mg-body dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 10px 20px;
+  margin: 24px 20px 0;
+  font-size: 21px;
+}
+.mg-body :is(dt, dd)::first-letter {
+  text-transform: uppercase;
+}
+.mg-body dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+.mg .mg-said {
+  min-height: 26px;
+  margin-top: 18px;
+  color: #ffd257;
+}
+@media (max-width: 1500px) {
+  .mg {
+    --band: 206px;
+    --wide: 690px;
+    --top: 11vh;
+    font-size: 20px;
+  }
+  .mg section {
+    grid-template-columns: var(--band) minmax(0, 340px);
+    gap: 22px;
+  }
+  .mg-parts button {
+    min-height: 58px;
+    padding-left: 34px;
+    font-size: 27px;
+  }
+  .mg-parts p {
+    margin: 18px 34px;
+  }
+  .mg-body h2 {
+    font-size: 36px;
+  }
+  .mg-body h2.long {
+    font-size: 27px;
+  }
+  .mg-body > button {
+    min-height: 50px;
+  }
+  .mg-body p,
+  .mg-body dl {
+    font-size: 18px;
+  }
+}
+@media (max-width: 760px) {
+  .mg section {
+    display: block;
+    inset: auto 0 0;
+    width: 100%;
+    padding: 0 12px max(16px, env(safe-area-inset-bottom));
+    clip-path: none;
+    animation-name: mg-up;
+  }
+  .mg section::before {
+    display: none;
+  }
+  .mg-parts {
+    display: flex;
+    margin: 0 -12px 18px;
+    overflow-x: auto;
+    background: #e92f4a;
+  }
+  .mg-parts button {
+    flex: 1 0 auto;
+    width: auto;
+    justify-content: center;
+    padding: 0 12px;
+    font-size: 17px;
+  }
+  .mg-parts p {
+    display: none;
+  }
+  .mg-body h2 {
+    margin-inline: 14px;
+    font-size: 30px;
+  }
+  .mg-body p,
+  .mg-body dl {
+    margin-inline: 14px;
+  }
+  .mg-body > button {
+    padding: 0 14px;
+  }
+}
+@keyframes mg-up {
+  from {
+    transform: translateY(60px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mg,
+  .mg section {
+    animation: none;
+  }
+}

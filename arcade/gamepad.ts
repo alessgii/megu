@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { pads } from "./pads";
+import { pads, plugged } from "./pads";
 
 const buttons: Record<number, string> = {
   0: "a",
@@ -42,7 +42,7 @@ export function useGamepad(map: Record<string, string>, enabled: boolean) {
       const now = performance.now(),
         all = pads();
       // Sin mando conectado basta con mirar de vez en cuando.
-      frame = window.setTimeout(loop, all.length ? 12 : 500);
+      frame = window.setTimeout(loop, plugged() ? 12 : 500);
       const held = new Set<string>();
       for (const p of all) {
         // Select y Start a la vez son la guía, no dos botones del juego.

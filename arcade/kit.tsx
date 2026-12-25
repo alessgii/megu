@@ -19,13 +19,29 @@ export function useSetting<T extends string>(
     const old = remember(key) as T;
     return valid.includes(old) ? old : start;
   });
+  // El menú guía cambia los mismos ajustes que el juego que tiene detrás.
+  useChange(() => {
+    const now = remember(key) as T;
+    if (valid.includes(now)) set(now);
+  });
   return [
     value,
     (v: T) => {
       remember(key, v);
       set(v);
+      changed();
     },
   ] as const;
+}
+const changed = () => window.dispatchEvent(new Event("megu-setting"));
+export function useChange(run: () => void) {
+  const live = useRef(run);
+  live.current = run;
+  useEffect(() => {
+    const heard = () => live.current();
+    window.addEventListener("megu-setting", heard);
+    return () => window.removeEventListener("megu-setting", heard);
+  }, []);
 }
 export const calm = () =>
   matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -40,11 +56,14 @@ export function lighten(on: boolean) {
   lean = on;
   remember("light", on ? "on" : "off");
   mark();
+  changed();
 }
 
 // Efectos hechos al momento: no hay archivos de sonido.
 let audio: AudioContext | undefined,
-  quiet = remember("quiet") === "1";
+  master: GainNode | undefined,
+  quiet = remember("quiet") === "1",
+  loud = Math.min(100, Math.max(0, Number(remember("volume") ?? 100) || 0));
 type Note = [from: number, to: number, start: number, length: number];
 const effects: Record<string, { wave: OscillatorType; notes: Note[] }> = {
   tick: { wave: "triangle", notes: [[520, 480, 0, 0.04]] },
@@ -115,11 +134,28 @@ export const hushed = () => quiet;
 export function silence(on: boolean) {
   quiet = on;
   remember("quiet", on ? "1" : "0");
+  changed();
+}
+// El volumen de Megu, de 0 a 100. El oído no es lineal: a la mitad debe sonar a la mitad.
+export const volume = () => loud;
+export const force = () => (loud / 100) ** 2;
+export function setVolume(n: number) {
+  loud = Math.min(100, Math.max(0, Math.round(n)));
+  remember("volume", String(loud));
+  if (master) master.gain.value = force();
+  changed();
 }
 export function speaker() {
   if (quiet) return;
   try {
-    audio ??= new AudioContext();
+    if (!audio) {
+      audio = new AudioContext();
+      master = audio.createGain();
+      master.gain.value = force();
+      master.connect(audio.destination);
+      // Todo lo que suena pasa por el volumen de Megu sin tener que saberlo.
+      Object.defineProperty(audio, "destination", { value: master });
+    }
     if (audio.state === "suspended") void audio.resume();
     return audio;
   } catch {}

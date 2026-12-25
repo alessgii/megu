@@ -44,6 +44,7 @@ import {
   useMenu,
   type Row,
 } from "./room";
+import { stash, stashed, useSession } from "./session";
 import * as now from "./tetris";
 import { music } from "./tune";
 
@@ -195,7 +196,23 @@ export default function TetrisGame({
       mode === "sprint" ? { level: 1, goal: 40 } : { level: level || 1 },
     );
   };
-  if (!one.current) deal();
+  type Half = {
+    mode: Mode;
+    level: number;
+    one: old.Classic;
+    two: now.Tetris;
+    time: number;
+  };
+  // Lo que quedó a medias, si es de esta modalidad.
+  const [half] = useState(() => {
+    const h = stashed<Half>("tetris");
+    return h?.mode === mode ? h : undefined;
+  });
+  if (!one.current && half) {
+    one.current = { ...half.one, random: Math.random };
+    two.current = { ...half.two, random: Math.random };
+    time.current = half.time;
+  } else if (!one.current) deal();
   const go = (p: Phase) => {
     since.current = frame.current;
     enter(p);
@@ -209,6 +226,7 @@ export default function TetrisGame({
     cheer.current.left = 0;
     time.current = 0;
     celebrate(false);
+    stash("tetris", undefined);
     tune.current?.rewind();
     go("play");
     play("tick");
@@ -230,10 +248,45 @@ export default function TetrisGame({
     held.current = {};
     press([]);
   };
+  const store = () =>
+    stash("tetris", {
+      mode,
+      level,
+      one: one.current,
+      two: two.current,
+      time: time.current,
+    } satisfies Half);
+  const rest = () => {
+    if (phase !== "play") return;
+    store();
+    go("pause");
+  };
   useInterruption(() => {
     release();
-    if (phase === "play") go("pause");
+    rest();
   }, active);
+  // Al llegar la cámara, la partida a medias espera en pausa.
+  useEffect(() => {
+    if (active && phase === "title" && half && stashed("tetris")) go("pause");
+  }, [active]);
+  const under =
+      phase === "pause" ||
+      ((phase === "options" || phase === "controls") && back === "pause"),
+    begun = phase === "play" || under;
+  useSession({
+    playing: phase === "play",
+    live: begun,
+    resume: () => begun && go("play"),
+    restart: start,
+    async save() {
+      if (begun && !store()) throw new Error();
+    },
+    drop: () => void stash("tetris", undefined),
+  });
+  const home = () => {
+    stash("tetris", undefined);
+    go("title");
+  };
   useEffect(() => {
     if (leaving) enter("title");
   }, [leaving]);
@@ -275,6 +328,7 @@ export default function TetrisGame({
     { id: "resume", text: "SEGUIR", act: () => go("play") },
     { id: "again", text: "REINICIAR", act: start },
     { id: "options", text: "OPCIONES", act: () => open("pause") },
+    { id: "menu", text: "MENU", act: home },
     { id: "leave", text: "SALIR", act: leave },
   ];
   const last: Row[] = [
@@ -336,6 +390,7 @@ export default function TetrisGame({
     }
     if (events.length && t.over) {
       const won = t.over === "won";
+      stash("tetris", undefined);
       play(won ? "win" : "lose");
       celebrate(
         mode === "sprint"
@@ -368,7 +423,7 @@ export default function TetrisGame({
     },
   };
   function hit(b: Button) {
-    if (b === "start") return go("pause");
+    if (b === "start") return rest();
     if (b === "select")
       return setTint(tints[(tints.indexOf(tint) + 1) % tints.length]);
     if (classic) {
@@ -458,6 +513,7 @@ export default function TetrisGame({
         else if (b === "clear" || b === "tetris") play(b);
         else if (b === "level") play("bonus");
         else {
+          stash("tetris", undefined);
           play("lose");
           celebrate(submit(ids.classic, g.score));
           go("fall");
@@ -522,7 +578,7 @@ export default function TetrisGame({
         text(c, "PULSA UNA TECLA", 80, 130, "center");
       }
     } else {
-      const hidden = phase === "pause";
+      const hidden = phase === "pause" && active;
       if (classic) field(c, g, { hidden, bricks });
       else
         found = modern(c, t, {
@@ -547,8 +603,9 @@ export default function TetrisGame({
         });
       // Los menús ocupan el pozo: el marcador sigue a la vista.
       const [x, w] = classic ? [0, 97] : [0, 78];
-      if (phase === "pause") {
-        plate(c, x, 30, w, 80);
+      // Con el menú guía delante, el juego enseña solo su pozo.
+      if (phase === "pause" && active) {
+        plate(c, x, 30, w, 93);
         text(c, "PAUSA", x + w / 2, 40, "center");
         found = lines(c, halt, pause.cursor, [x + 4, 57, w - 8], 13);
       }
@@ -621,7 +678,9 @@ export default function TetrisGame({
         due -= 1000 / old.FPS;
         // Los menús no necesitan sesenta cuadros por segundo.
         if (
-          !["play", "fall", "rocket"].includes(stage.current!.dataset.phase!) &&
+          !["play", "fall", "rocket"].includes(
+            stage.current?.dataset.phase || "",
+          ) &&
           ++idle % 4
         ) {
           frame.current++;

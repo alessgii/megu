@@ -6,6 +6,7 @@ import {
   lighten,
   play,
   silence,
+  useChange,
   useKeys,
   useSetting,
 } from "./kit";
@@ -47,6 +48,10 @@ export function useLook(game: string) {
     document.addEventListener("fullscreenchange", change);
     return () => document.removeEventListener("fullscreenchange", change);
   }, []);
+  useChange(() => {
+    hush(hushed());
+    thin(light());
+  });
   const order = Object.keys(frames) as Frame[];
   const rows: Row[] = [
     {

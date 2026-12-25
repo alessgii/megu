@@ -59,6 +59,7 @@ export type Shelf = {
   go: (id: string) => void;
   // Con un panel encima no atiende.
   hush: (on: boolean) => void;
+  off: () => void;
   settle: () => void;
   update: (id: string, data: Partial<Scene>) => void;
   destroy: () => void;
@@ -604,6 +605,7 @@ export function mountStand(opt: {
       if (data.games) list(i);
       layout();
     },
+    off: () => void exit(),
     destroy() {
       hide();
       watch.disconnect();

@@ -134,6 +134,7 @@ export default function ShelfPage({
   active,
   room,
   change,
+  guided,
 }: {
   // El juego abierto y la consola en la que está la dirección.
   game: string;
@@ -142,6 +143,8 @@ export default function ShelfPage({
   room: React.RefObject<HTMLDivElement | null>;
   // El juego que hay montado, y si la cámara está entrando o saliendo de él.
   change: (shown: string, flight: "" | "in" | "out") => void;
+  // El menú guía está abierto: el estante no atiende a nada.
+  guided: boolean;
 }) {
   const scenes = useScenes(),
     { best } = useRecords(),
@@ -161,6 +164,12 @@ export default function ShelfPage({
     input = useRef<HTMLInputElement>(null),
     intro = useRef<{ skip: () => void }>(undefined),
     now = useRef({ game, best, change });
+  const power = useRef(false),
+    shut = () => {
+      if (!power.current) return;
+      power.current = false;
+      shelf.current?.off();
+    };
   state.current.active = active;
   now.current = { game, best, change };
   const settle = () => {
@@ -211,7 +220,10 @@ export default function ShelfPage({
           s.shown = "";
           now.current.change("", "");
           s.flying = false;
-          if (s.active && !s.idle) return made.settle();
+          if (s.active && !s.idle) {
+            made.settle();
+            return shut();
+          }
         } else {
           refresh();
           last = split(s.shown)[0];
@@ -223,6 +235,7 @@ export default function ShelfPage({
       s.flying = false;
     }
     settle();
+    if (!s.shown && now.current.game === s.shown) shut();
     void travel();
   }
   useEffect(() => {
@@ -282,7 +295,29 @@ export default function ShelfPage({
   useEffect(() => {
     if (at && !game) shelf.current?.go(at);
   }, [at]);
-  useEffect(() => shelf.current?.hush(!!sheet || learning), [sheet, learning]);
+  useEffect(() => {
+    if (!guided) return;
+    open(undefined);
+    intro.current?.skip();
+  }, [guided]);
+  useEffect(
+    () => shelf.current?.hush(!!sheet || learning || guided),
+    [sheet, learning, guided],
+  );
+  // Desde el menú guía: apagar en cuanto la cámara esté en el estante, o enseñar la guía a Megu.
+  useEffect(() => {
+    const off = () => {
+        power.current = true;
+        if (!state.current.shown && !state.current.flying) shut();
+      },
+      lesson = () => teach(true);
+    window.addEventListener("megu-off", off);
+    window.addEventListener("megu-learn", lesson);
+    return () => {
+      window.removeEventListener("megu-off", off);
+      window.removeEventListener("megu-learn", lesson);
+    };
+  }, []);
   useEffect(() => {
     if (!active || game) {
       open(undefined);

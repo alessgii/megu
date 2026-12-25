@@ -68,6 +68,8 @@ export const first = () => {
   return s?.here ? all().find((p) => p.index === s.index) : undefined;
 };
 
+// Hay algún mando enchufado, aunque aún no haya pulsado nada.
+export const plugged = () => all().length > 0;
 // ---------- Botón guía ----------
 // En el orden estándar es el 16. Si un mando lo entrega en otro sitio se aprende y se guarda.
 const place = "arcade-guide:";

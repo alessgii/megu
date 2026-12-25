@@ -16,8 +16,16 @@ import {
   type Rom,
   type System,
 } from "./consolas";
-import { hushed, light, useInterruption, useKeys } from "./kit";
-import { pads } from "./pads";
+import {
+  force,
+  hushed,
+  light,
+  useChange,
+  useInterruption,
+  useKeys,
+} from "./kit";
+import { useSession } from "./session";
+import { pads, plugged } from "./pads";
 import type { Spot } from "./lcd";
 import {
   leave,
@@ -55,6 +63,7 @@ type Machine = {
   snapshot: () => Promise<Uint8Array | undefined>;
   hold: (on: boolean) => void;
   freeze: (on: boolean, sound?: boolean) => void;
+  loud: (v: number) => void;
   volume: (on: boolean) => void;
   reset: () => void;
   close: () => void;
@@ -113,12 +122,16 @@ async function bytes(url: string) {
     );
   return new Uint8Array(await r.arrayBuffer());
 }
-const keep = (rom: Rom, kind: string, body: Uint8Array) =>
-  fetch(`/partidas/${rom.system}/${encodeURIComponent(rom.file)}/${kind}`, {
+const shelfOf = (rom: Rom) =>
+  `/partidas/${rom.system}/${encodeURIComponent(rom.file)}/`;
+async function keep(rom: Rom, kind: string, body: Uint8Array) {
+  const r = await fetch(shelfOf(rom) + kind, {
     method: "PUT",
     headers: raw,
     body: body as BodyInit,
   });
+  if (!r.ok) throw new Error("No se pudo guardar");
+}
 const wrap = (s: string, n: number) => {
   const lines = [""];
   for (const w of s.split(" ")) {
@@ -160,8 +173,10 @@ export default function ConsoleGame({
     // Cada arranque tiene su número: lo que llegue tarde de otro no cuenta.
     turn = useRef(0),
     stored = useRef<Uint8Array>(undefined),
-    now = useRef(phase);
+    now = useRef(phase),
+    front = useRef(active);
   now.current = phase;
+  front.current = active;
   const go = (p: Phase) => {
     now.current = p;
     enter(p);
@@ -241,6 +256,7 @@ export default function ConsoleGame({
       const m = (frame.current!.contentWindow as Window & { consola: Machine })
         .consola;
       machine.current = m;
+      m.loud(force());
       const small = /\.gbc?$/i.test(rom.as);
       await m.start({
         core: it.core,
@@ -281,8 +297,8 @@ export default function ConsoleGame({
       }
       if (hushed()) m.volume(false);
       if (now.current === "load") {
-        // Si mientras arrancaba se cambió de ventana, espera en pausa.
-        if (document.hidden) {
+        // Si mientras arrancaba se cambió de ventana o se abrió algo encima, espera en pausa.
+        if (document.hidden || !front.current) {
           go("play");
           void halt();
         } else go("play");
@@ -302,7 +318,7 @@ export default function ConsoleGame({
     run(false);
   };
   // Guarda la pila del cartucho y el punto exacto; después se congela del todo.
-  const writing = useRef<Promise<void>>(undefined);
+  const writing = useRef<Promise<boolean>>(undefined);
   function halt() {
     const m = machine.current,
       rom = picked;
@@ -317,12 +333,15 @@ export default function ConsoleGame({
       try {
         const cart = await m.battery(),
           point = await m.snapshot();
+        if (!point) return false;
         await Promise.all([
           cart && keep(rom, "srm", cart),
-          point && keep(rom, "state", point),
+          keep(rom, "state", point),
         ]);
         void refreshRoms();
+        return true;
       } catch {
+        return false;
       } finally {
         if (machine.current === m && now.current !== "play") m.freeze(true);
         busy(false);
@@ -343,6 +362,28 @@ export default function ConsoleGame({
     await writing.current;
     leave();
   }
+  useSession({
+    playing: phase === "play" || phase === "load",
+    live: running && phase !== "load" && phase !== "fail",
+    resume: () => void (phase !== "load" && phase !== "fail" && resume()),
+    restart: () =>
+      void (
+        phase !== "load" &&
+        phase !== "fail" &&
+        resume().then(() => machine.current?.reset())
+      ),
+    async save() {
+      if (!machine.current || phase === "load") return;
+      halt();
+      if (!(await writing.current)) throw new Error();
+    },
+    async drop() {
+      await writing.current;
+      if (picked) await fetch(shelfOf(picked) + "state", { method: "DELETE" });
+      await refreshRoms();
+    },
+  });
+  useChange(() => machine.current?.loud(force()));
   // De vez en cuando se guarda la pila, por si se va la luz.
   useEffect(() => {
     if (phase !== "play") return;
@@ -524,7 +565,7 @@ export default function ConsoleGame({
         stirred = performance.now();
         window.dispatchEvent(new Event("megu-wake"));
       }
-      id = all.length
+      id = plugged()
         ? requestAnimationFrame(read)
         : window.setTimeout(read, 500);
     };
@@ -547,7 +588,8 @@ export default function ConsoleGame({
   }, []);
   const wide = Math.floor(W / 8) - 3;
   const panel: Panel | undefined =
-    phase === "play" || (leaving && running)
+    phase === "play" ||
+    (running && phase !== "load" && phase !== "fail" && (leaving || !active))
       ? undefined
       : phase === "controls"
         ? { title: "Controles", rows: [], cursor: 0, table: it.help }

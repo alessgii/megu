@@ -792,9 +792,45 @@ test("mando: P1, botón guía y entrada desde el anime", async (t) => {
   await sleep(1200);
   await tap(1, [0]);
   await phase(p, "play");
+  // La guía detiene la partida, y su menú se recorre entero con el mando.
+  const menu = p.getByRole("dialog", { name: "Menú guía" }),
+    here = () => menu.locator("[aria-current]").allInnerTexts();
   await tap(1, [16]);
+  await menu.waitFor();
   await phase(p, "pause");
+  assert.deepEqual(await here(), ["Juego", "Seguir"]);
+  for (const row of [
+    "Guardar",
+    "Reiniciar",
+    "Cerrar el juego",
+    "Volver al estante",
+    "Seguir",
+  ]) {
+    await tap(1, [13]);
+    assert.deepEqual(await here(), ["Juego", row]);
+  }
+  await tap(1, [13]);
+  await tap(1, [0]);
+  await menu.getByText("Guardado", { exact: true }).waitFor();
+  await tap(1, [5]);
+  await tap(1, [14]);
+  assert.equal(await p.evaluate(() => localStorage["arcade-volume"]), "95");
+  await tap(1, [5]);
+  await tap(1, [15]);
+  // El ajuste cambia en el juego que hay detrás.
+  await p.locator("main.room.snake.console").waitFor();
+  await tap(1, [5]);
+  assert.deepEqual(await here(), ["Salir", "Volver a Megu anime"]);
+  await tap(1, [5]);
+  assert.deepEqual(await here(), ["Juego", "Seguir"]);
+  // A la izquierda están las secciones.
+  await tap(1, [14]);
+  await tap(1, [13]);
+  assert.deepEqual(await here(), ["Sonido"]);
+  await tap(1, [12]);
+  await tap(1, [15]);
   await tap(1, [16]);
+  await menu.waitFor({ state: "detached" });
   await phase(p, "play");
   // Que se vaya P2 no detiene nada; que se vaya P1, sí.
   await run("unplug", 0);
@@ -822,6 +858,45 @@ test("mando: P1, botón guía y entrada desde el anime", async (t) => {
     await p.evaluate(() => localStorage.getItem("arcade-guide:Mando raro")),
     "18",
   );
+  assert.deepEqual(errors, []);
+});
+test("menú guía: guardar, cerrar y retomar una partida", async (t) => {
+  const { p, base, errors } = await open(t, 4375);
+  const menu = p.getByRole("dialog", { name: "Menú guía" }),
+    pick = (name: string) => menu.getByRole("button", { name }).click(),
+    half = () =>
+      p.evaluate(() =>
+        JSON.parse(localStorage["arcade-half-tetris"] || "null"),
+      );
+  await p.goto(base + "#/arcade/tetris");
+  await phase(p, "title");
+  await p.keyboard.press("Enter");
+  await phase(p, "play");
+  await p.keyboard.press("ArrowLeft");
+  await sleep(400);
+  await p.keyboard.press("g");
+  await pick("Volver al estante");
+  await p.waitForURL(/#\/arcade$/);
+  await p.locator(".ma.vis:not(.play)").waitFor();
+  const before = await half();
+  assert.equal(before.mode, "classic");
+  // Fuera de un juego ofrece lo último, y la partida espera donde estaba.
+  await p.keyboard.press("g");
+  await menu.getByText("Lo último que jugaste").waitFor();
+  await pick("Jugar");
+  await phase(p, "pause");
+  assert.deepEqual((await half()).one.piece, before.one.piece);
+  // Cerrar sin guardar se pregunta, y empieza de cero.
+  await p.keyboard.press("g");
+  await pick("Cerrar el juego");
+  await pick("Cerrar sin guardar");
+  await p.waitForURL(/#\/arcade$/);
+  await p.locator(".ma.vis:not(.play)").waitFor();
+  assert.equal(await half(), null);
+  await p.keyboard.press("g");
+  await pick("Salir");
+  await pick("Volver a Megu anime");
+  await p.locator("header").waitFor();
   assert.deepEqual(errors, []);
 });
 test("consolas en el navegador: agregar, elegir, quitar y partidas", async (t) => {

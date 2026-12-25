@@ -28,6 +28,7 @@ import {
   useMenu,
   type Row,
 } from "./room";
+import { stash, stashed, useSession } from "./session";
 
 // Dibujos de 16 por 16 puntos.
 const inks: Record<string, string> = {
@@ -300,7 +301,11 @@ export default function MinesGame({
     return tall && w > h ? field(h, w, mines) : field(w, h, mines);
   };
   const game = useRef<Field>(null!);
-  game.current ??= make(level);
+  const [half] = useState(() => {
+    const h = stashed<{ level: Level; field: Field; time: number }>("mines");
+    return h?.level === level ? h : undefined;
+  });
+  game.current ??= half?.field || make(level);
   const f = game.current,
     id = "mines-" + level;
   const [round, again] = useState(0),
@@ -312,8 +317,8 @@ export default function MinesGame({
     [back, from] = useState<Panel>(""),
     [tense, clench] = useState(false),
     [record, celebrate] = useState(false),
-    [ms, tick] = useState(0);
-  const time = useRef(0),
+    [ms, tick] = useState(half?.time || 0);
+  const time = useRef(half?.time || 0),
     since = useRef(0),
     waits = useRef(new Map<number, number>()),
     grid = useRef<HTMLDivElement>(null);
@@ -332,10 +337,34 @@ export default function MinesGame({
       tick(time.current);
     };
   }, [running, round]);
-  useInterruption(() => {
-    if (game.current.mine.length && !game.current.over && !covered)
+  const begun = f.mine.length > 0 && !f.over,
+    store = () =>
+      stash("mines", {
+        level,
+        field: game.current,
+        time: time.current + (running ? performance.now() - since.current : 0),
+      });
+  const rest = () => {
+    if (!begun || covered) return;
+    store();
+    show("pause");
+  };
+  useInterruption(rest, active);
+  // La partida a medias espera en pausa a que llegue la cámara.
+  useEffect(() => {
+    if (active && half && !panel && begun && game.current === half.field)
       show("pause");
-  }, active);
+  }, [active]);
+  useSession({
+    playing: begun && !covered,
+    live: begun,
+    resume: () => begun && show(""),
+    restart: () => start(),
+    async save() {
+      if (begun && !store()) throw new Error();
+    },
+    drop: () => void stash("mines", undefined),
+  });
   useEffect(() => {
     if (leaving) show("");
   }, [leaving]);
@@ -351,6 +380,7 @@ export default function MinesGame({
   const start = (l = level) => {
     game.current = make(l);
     time.current = 0;
+    stash("mines", undefined);
     waits.current.clear();
     tick(0);
     point(middle(game.current));
@@ -370,6 +400,7 @@ export default function MinesGame({
       );
     for (const i of opened)
       waits.current.set(i, Math.min(420, Math.round(far(i) * 26)));
+    if (f.over) stash("mines", undefined);
     if (f.over === "lost") {
       f.mine.forEach((m, i) => {
         if (m) waits.current.set(i, Math.min(900, Math.round(far(i) * 45)));
@@ -480,6 +511,7 @@ export default function MinesGame({
       else return menu.key(key);
     } else if (["Escape", "p", "z"].includes(key)) {
       halt.point(0);
+      if (begun) store();
       show("pause");
     } else if (key === "m") {
       list.point(0);
@@ -703,7 +735,7 @@ export default function MinesGame({
           </div>
         )}
       </section>
-      {panel === "pause" && (
+      {panel === "pause" && active && (
         <Pane title="Pausa" className="dialog" close={() => show("")}>
           <Rows rows={paused} menu={halt} />
         </Pane>
