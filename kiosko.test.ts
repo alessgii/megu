@@ -1,9 +1,20 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { copyFileSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import test, { type TestContext } from "node:test";
+import { copy, isolate, move } from "./kiosko/datos.ts";
+import { connect, memory } from "./kiosko/medir.ts";
+import { output, profile } from "./kiosko/sesion/sonido.ts";
 import { launch } from "./tests/browser.ts";
 import { temporary } from "./tests/temp.ts";
 
@@ -183,4 +194,105 @@ test("navegador: lo suyo queda en data/ y un navegador nuevo lo recibe", async (
     body: JSON.stringify({ id: "../../x", data: {} }),
   });
   assert.equal(bad.status, 400);
+});
+
+test("datos: la copia es fiel, no pisa nada y no toca los originales", async () => {
+  const from = temporary("origen"),
+    to = temporary("copia") + "/datos",
+    db = new DatabaseSync(from + "/megu.sqlite");
+  // Abierta y con cambios aún en el diario, como con Megu en marcha.
+  db.exec("PRAGMA journal_mode=WAL;CREATE TABLE kv(k TEXT PRIMARY KEY,v TEXT)");
+  const put = db.prepare("INSERT INTO kv VALUES(?,?)");
+  put.run("config", '{"root":"/home/a/Vídeos/Megu","limit":2}');
+  put.run(
+    "files",
+    '{"1:1:1":"/home/a/Vídeos/Megu/uno.mkv","2:1:1":"/otra/dos.mkv"}',
+  );
+  put.run(
+    "jobs",
+    '[{"state":"Completa","path":"/home/a/Vídeos/Megu/uno.mkv"},{"state":"En cola","path":"/x"}]',
+  );
+  mkdirSync(from + "/roms/partidas/gba", { recursive: true });
+  writeFileSync(from + "/roms/partidas/gba/a.gba.srm", "pila");
+  writeFileSync(from + "/roms/partidas/gba/b.srm.12.tmp", "a medias");
+  mkdirSync(from + "/copias");
+  const before = readFileSync(from + "/megu.sqlite");
+  await copy(from, to);
+  assert.deepEqual(readFileSync(from + "/megu.sqlite"), before);
+  assert.equal(
+    readFileSync(to + "/roms/partidas/gba/a.gba.srm", "utf8"),
+    "pila",
+  );
+  assert.ok(!existsSync(to + "/roms/partidas/gba/b.srm.12.tmp"));
+  assert.ok(!existsSync(to + "/copias"));
+  await assert.rejects(copy(from, to), /no se tocan/);
+  const read = (k: string) => {
+    const d = new DatabaseSync(to + "/megu.sqlite", { readOnly: true }),
+      v = JSON.parse(String(d.prepare("SELECT v FROM kv WHERE k=?").get(k)!.v));
+    d.close();
+    return v;
+  };
+  move(to, "/home/megu/Vídeos/Megu", "/home/a/Vídeos/Megu");
+  assert.deepEqual(read("files"), {
+    "1:1:1": "/home/megu/Vídeos/Megu/uno.mkv",
+    "2:1:1": "/otra/dos.mkv",
+  });
+  assert.equal(read("config").root, "/home/megu/Vídeos/Megu");
+  isolate(to, to + "/anime");
+  assert.equal(read("jobs").length, 1);
+  assert.equal(read("config").root, to + "/anime");
+  db.close();
+});
+
+test("sonido: HDMI si hay TV, sin quitárselo a unos auriculares", () => {
+  const sink = (name: string, type: string, availability: string) => ({
+      name,
+      active_port: "p",
+      ports: [{ name: "p", type, availability }],
+    }),
+    speaker = sink("alsa_output.altavoz", "Speaker", "unknown"),
+    tv = (n: number, how: string) => sink("alsa_output.HDMI" + n, "HDMI", how);
+  const all = [speaker, tv(1, "not available"), tv(2, "available")];
+  assert.equal(output(all, speaker.name), "alsa_output.HDMI2");
+  assert.equal(output(all, "alsa_output.HDMI2"), undefined);
+  assert.equal(output(all, "bluez_output.AA"), undefined);
+  assert.equal(
+    output([speaker, tv(1, "not available")], speaker.name),
+    undefined,
+  );
+  const card = {
+    name: "c",
+    active_profile: "analog",
+    profiles: {
+      analog: { priority: 9, available: true, sinks: 1 },
+      "hdmi-stereo": { priority: 5, available: true, sinks: 1 },
+      "hdmi-surround": { priority: 7, available: false, sinks: 1 },
+    },
+    ports: {
+      hdmi: {
+        type: "HDMI",
+        availability: "available",
+        profiles: ["hdmi-stereo", "hdmi-surround"],
+      },
+    },
+  };
+  assert.equal(profile(card), "hdmi-stereo");
+  assert.equal(profile({ ...card, active_profile: "hdmi-stereo" }), undefined);
+  card.ports.hdmi.availability = "not available";
+  assert.equal(profile(card), undefined);
+});
+
+test("medir: cuadros de la página y memoria", async (t) => {
+  const b = await launch({ args: ["--remote-debugging-port=9334"] });
+  t.after(() => b.close());
+  const p = await b.newPage();
+  await p.goto("data:text/html,<p>hola");
+  const c = await connect(9334);
+  const first = await c.read();
+  await p.waitForTimeout(500);
+  const then = await c.read();
+  assert.ok(then!.page > first!.page);
+  assert.equal(then!.game, null);
+  assert.ok(memory().megu > 0);
+  c.close();
 });

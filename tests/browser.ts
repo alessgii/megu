@@ -1,4 +1,4 @@
-import { chromium, type Browser } from "playwright";
+import { chromium, type Browser, type LaunchOptions } from "playwright";
 
 // Un mando enchufado de verdad al equipo no debe jugar las pruebas: aquí solo existen los simulados.
 const unplugged = () => {
@@ -17,8 +17,8 @@ const unplugged = () => {
     );
   } catch {}
 };
-export async function launch(): Promise<Browser> {
-  const b = await chromium.launch(),
+export async function launch(options?: LaunchOptions): Promise<Browser> {
+  const b = await chromium.launch(options),
     open = b.newPage.bind(b);
   b.newPage = async (options) => {
     const p = await open(options);

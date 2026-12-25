@@ -1,0 +1,43 @@
+#!/bin/bash
+# Chromium en kiosko cuando Megu responda. Si Megu deja de moverse, sale y systemd lo abre otra vez.
+set -u
+port=${PORT:-4317}
+url=http://127.0.0.1:$port
+profile=${MEGU_PERFIL:-$HOME/.local/share/megu-navegador}
+pulse(){ curl -fsS -m 3 "$url/pulso" 2>/dev/null; }
+
+until pulse >/dev/null; do sleep .2; done
+mkdir -p "$profile"
+
+flags=(
+  --ozone-platform=wayland --kiosk
+  "--user-data-dir=$profile"
+  --no-first-run --no-default-browser-check --password-store=basic
+  --autoplay-policy=no-user-gesture-required
+  --disable-session-crashed-bubble --hide-crash-restore-bubble --noerrdialogs
+  --disable-pinch --overscroll-history-navigation=0
+)
+# Solo mientras se mide: puerto de diagnóstico, en 127.0.0.1.
+[[ -n ${MEGU_MEDIR:-} ]] && flags+=(--remote-debugging-port="$MEGU_MEDIR")
+# Lo mismo que Fedora pone para Intel en /etc/chromium/chromium.conf, sin editar ese archivo.
+if [[ $(systemd-detect-virt) == none ]]; then
+  export CHROMIUM_USER_FLAGS="--enable-accelerated-video-decode --enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,VaapiIgnoreDriverChecks,UseMultiPlaneFormatForHardwareVideo,WaylandLinuxDrmSyncobj"
+fi
+
+"$(command -v chromium-browser || command -v chromium)" "${flags[@]}" "$url/" &
+child=$!
+trap 'kill "$child" 2>/dev/null; wait "$child"; exit 0' TERM INT
+silent=0
+while kill -0 "$child" 2>/dev/null; do
+  sleep "${MEGU_LATIDO:-10}" & wait $!
+  # La página pregunta por el estado cada dos segundos. Si calla dos minutos, está colgada.
+  age=$(pulse) || continue
+  if ((age > 60000)); then ((++silent)); else silent=0; fi
+  if ((silent >= 6)); then
+    echo "Megu no se mueve desde hace $((age / 1000)) s: se abre de nuevo"
+    kill "$child"
+    break
+  fi
+done
+wait "$child"
+exit 1

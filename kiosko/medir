@@ -1,0 +1,13 @@
+#!/bin/bash
+# Memoria, temperatura, cuadros por segundo y quién decodifica el vídeo, mientras usas la consola.
+#   sudo /opt/megu/kiosko/medir [segundos]
+# Megu se abre de nuevo al empezar y al acabar. El puerto de diagnóstico solo existe mientras mide.
+set -u
+[[ $EUID == 0 ]] || { echo "Hace falta sudo" >&2; exit 1; }
+user=megu; port=9333; here=$(dirname "$(realpath "$0")")
+as(){ runuser -u "$user" -- env XDG_RUNTIME_DIR="/run/user/$(id -u "$user")" "$@"; }
+finish(){ as systemctl --user unset-environment MEGU_MEDIR; as systemctl --user restart megu-navegador; }
+trap finish EXIT
+as systemctl --user set-environment MEGU_MEDIR=$port
+as systemctl --user restart megu-navegador
+as "$(command -v node || command -v node-24)" "$here/medir.ts" "$port" "${1:-90}"

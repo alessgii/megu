@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<!-- Una consola: sin decoraciones, sin menús y todo a pantalla completa. -->
+<labwc_config>
+  <core>
+    <decoration>server</decoration>
+    <gap>0</gap>
+    <reuseOutputMode>yes</reuseOutputMode>
+  </core>
+  <windowSwitcher show="no" />
+  <!-- Con una tecla y un gesto propios, labwc no pone los suyos: ni menús ni atajos.
+       Ctrl+Alt+F2 no depende de esto y sigue abriendo la consola de emergencia. -->
+  <keyboard>
+    <keybind key="W-C-A-r"><action name="Reconfigure" /></keybind>
+  </keyboard>
+  <mouse>
+    <context name="Client">
+      <mousebind button="Left" action="Press"><action name="Focus" /></mousebind>
+    </context>
+  </mouse>
+  <windowRules>
+    <windowRule identifier="*" serverDecoration="no" skipTaskbar="yes" />
+  </windowRules>
+</labwc_config>

@@ -1,0 +1,5 @@
+#!/bin/bash
+# El servidor de Megu. Los datos no viven con el programa: así se actualiza sin tocarlos.
+set -eu
+cd "$(dirname "$(realpath "$0")")/../.."
+exec "$(command -v node || command -v node-24)" server.ts

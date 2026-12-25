@@ -1,0 +1,48 @@
+#!/bin/bash
+# Megu como consola dentro de una ventana, para desarrollar. No instala nada ni usa tus datos reales:
+# trabaja sobre una copia, con otro puerto y otro perfil de Chromium. Apagar solo se simula.
+#   kiosko/probar            abre la ventana (la primera vez hace la copia)
+#   kiosko/probar --nueva    tira la copia anterior y hace otra
+set -eu
+here=$(dirname "$(realpath "$0")"); repo=$(dirname "$here")
+source=$(realpath "$repo/data")
+trial=${XDG_CACHE_HOME:-$HOME/.cache}/megu-prueba
+export PORT=${MEGU_PUERTO_PRUEBA:-4327}
+fail(){ echo "$*" >&2; exit 1; }
+
+missing=()
+for p in labwc bwrap curl; do command -v $p >/dev/null || missing+=($p); done
+command -v chromium-browser >/dev/null || command -v chromium >/dev/null || missing+=(chromium)
+((${#missing[@]})) && fail "Falta: ${missing[*]}. Instálalo con: sudo dnf install ${missing[*]/bwrap/bubblewrap}"
+[[ -f $repo/dist/index.html ]] || fail "Falta compilar: npm run build"
+curl -fsS -m 1 "http://127.0.0.1:$PORT/pulso" >/dev/null 2>&1 && fail "Ya hay una prueba abierta en el puerto $PORT"
+
+if [[ ${1:-} == --nueva && -d $trial ]]; then
+  # Solo se borra lo que creó este mismo programa.
+  [[ -f $trial/es-una-prueba ]] || fail "$trial no lo creó kiosko/probar: no lo borro"
+  rm -rf -- "$trial"
+fi
+if [[ ! -f $trial/datos/megu.sqlite ]]; then
+  echo "Copiando tus datos…"
+  mkdir -p "$trial"; touch "$trial/es-una-prueba"
+  node "$here/datos.ts" copiar "$source" "$trial/datos"
+  # Se pregunta a la copia: la base de verdad solo se abre para leerla.
+  node "$here/datos.ts" anime "$trial/datos" "$HOME" > "$trial/anime-real"
+  node "$here/datos.ts" aislar "$trial/datos" "$trial/anime"
+fi
+anime=$(<"$trial/anime-real")
+
+# El sistema impide escribir en los datos y el anime de verdad, aunque Megu lo intentara.
+sealed=(--bind / / --dev-bind /dev /dev --ro-bind "$source" "$source")
+[[ -d $anime ]] && sealed+=(--ro-bind "$anime" "$anime")
+export MEGU_KIOSKO=prueba MEGU_DATA=$trial/datos MEGU_PERFIL=$trial/chromium
+export MEGU_REMOTE_HOST=127.0.0.1 MEGU_REMOTE_PORT=${MEGU_REMOTO_PRUEBA:-8091}
+bwrap "${sealed[@]}" --die-with-parent -- "$here/sesion/servidor" > "$trial/servidor.log" 2>&1 &
+server=$!
+trap 'kill "$server" 2>/dev/null || true' EXIT
+for _ in {1..60}; do curl -fsS -m 1 "http://127.0.0.1:$PORT/pulso" >/dev/null 2>&1 && break; sleep .2; done
+kill -0 "$server" 2>/dev/null || fail "Megu no arrancó: $trial/servidor.log"
+
+echo "Prueba abierta. Se cierra con la ventana o con Ctrl+C."
+LABWC_UPDATE_ACTIVATION_ENV=0 labwc -C "$here/labwc" -t "Megu · prueba" \
+  -S "$here/sesion/navegador" > "$trial/labwc.log" 2>&1

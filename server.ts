@@ -837,8 +837,14 @@ app.get("/thumb/:key", async (req, res) => {
   }
   return res.sendFile(path.basename(file), path.dirname(file));
 });
+// Cuánto hace que la página de Megu dio señales: el kiosko la abre de nuevo si se cuelga.
+let pulse = Date.now();
+app.get("/pulso", async (_, res) =>
+  res.header("cache-control", "no-store").send(String(Date.now() - pulse)),
+);
 app.get("/state", async (req) => {
   looked = Date.now();
+  if (req.headers["sec-fetch-site"] === "same-origin") pulse = looked;
   return snapshot((req.query as any).items);
 });
 const snapshot = (version?: string) => ({
