@@ -34,9 +34,10 @@ import {
 } from "./kit";
 import { pads } from "./pads";
 import { useApp } from "../app";
+import { time } from "../shared";
 import { leave, pointed, useGamepad, useLook, useMenu, type Row } from "./room";
 import { ago, Face, Moment, useHalf } from "./recents";
-import { recent, session, type Played } from "./session";
+import { hurry, recent, session, type Played } from "./session";
 
 const own: Record<string, { name: string; look: string; help: string[][] }> = {
   tetris: {
@@ -122,6 +123,9 @@ type Item = Row & {
   // Un título pequeño delante, y una fila más baja.
   lead?: string;
   brief?: boolean;
+  // Un episodio: su imagen y cuánto se lleva visto, de 0 a 1.
+  image?: string;
+  run?: number;
   // Fija al pie del menú.
   foot?: boolean;
 };
@@ -183,15 +187,24 @@ function fade(e: HTMLElement) {
   e.classList.toggle("after", left > 2);
 }
 
+type Offer = { id: string; texto: string; detalle?: string };
 type Ask =
   "restart" | "close" | "controls" | "boot" | "off" | "quit" | undefined;
 
+// Cuánto se lleva visto.
+const Run = ({ of }: { of: number }) => (
+  <s
+    className="mg-run"
+    style={{ "--v": Math.min(100, of * 100) + "%" } as React.CSSProperties}
+  />
+);
 // Si la imagen no llega, el título ocupa su sitio.
-function Picture({ src }: { src: string }) {
+function Picture({ src, run }: { src: string; run?: number }) {
   const [lost, lose] = useState(false);
   return lost ? null : (
     <span className="mg-face">
       <img src={src} alt="" draggable={false} onError={() => lose(true)} />
+      {!!run && <Run of={run} />}
     </span>
   );
 }
@@ -200,6 +213,7 @@ export default function Guide({
   shown,
   at,
   active,
+  ran,
   close,
   swap,
   place,
@@ -208,6 +222,8 @@ export default function Guide({
   // La consola que se ve en el estante.
   at: string;
   active: boolean;
+  // La partida estaba en marcha y la ha detenido el menú.
+  ran?: boolean;
   // Cierra el menú; con «true», la partida sigue aunque estuviera en pausa.
   close: (go?: boolean) => void;
   // Cambia el juego abierto por otro.
@@ -224,6 +240,18 @@ export default function Guide({
     // Cómo entrar en el arcade o cerrar lo que hay.
     enter?: () => void;
     quit?: () => void;
+    // Por dónde va el episodio, en segundos.
+    at?: number;
+    of?: number;
+    // Lo que se puede hacer con lo que hay, y lo que quedó a medias.
+    actions?: Offer[];
+    recents?: (Offer & {
+      imagen?: string;
+      posicion?: number;
+      duracion?: number;
+    })[];
+    // Pide una por su nombre; falla si no se ha podido.
+    act?: (id: string) => Promise<void>;
     // Se abrió con el mando: las ayudas hablan de sus botones.
     padded: boolean;
   };
@@ -324,6 +352,9 @@ export default function Guide({
   });
   const inGame: Item[] = [
     resume("Seguir jugando"),
+    ...(ran && game?.live
+      ? [{ id: "pausa", text: "Dejar en pausa", act: () => close(false) }]
+      : []),
     ...(game?.live
       ? [
           { id: "save", text: "Guardar", act: () => void kept() },
@@ -347,10 +378,44 @@ export default function Guide({
     game: r,
     act: () =>
       void kept(() => {
+        hurry(r.id);
         if (shown) swap(r.id);
         else visit(r.id);
       }),
   });
+  // Lo hace la página. Hasta que contesta el menú no se cierra, y si no puede, lo dice.
+  async function send(o: Offer, wait: string) {
+    if (busy.current) return;
+    busy.current = true;
+    say(wait);
+    try {
+      await place!.act!(o.id);
+      close(false);
+    } catch (e: any) {
+      say(e.message);
+    } finally {
+      busy.current = false;
+    }
+  }
+  const offers: Item[] = [
+    ...(place?.actions || []).map((o) => ({
+      id: o.id,
+      text: o.texto,
+      value: o.detalle,
+      act: () =>
+        void send(o, o.id === "pausa" ? "" : "Abriendo " + o.detalle + "…"),
+    })),
+    ...(place?.recents || []).map((o, i) => ({
+      id: o.id,
+      text: o.texto,
+      value: o.detalle,
+      brief: true,
+      image: o.imagen,
+      run: o.duracion && (o.posicion || 0) / o.duracion,
+      lead: i ? undefined : "Continuar viendo",
+      act: () => void send(o, "Abriendo " + o.texto + "…"),
+    })),
+  ];
   // Al otro lado de Megu, siempre en el mismo sitio.
   const mode: Item | undefined = place?.quit
     ? { id: "anime", text: "Volver a Megu", act: () => enter("quit") }
@@ -401,7 +466,7 @@ export default function Guide({
   const byId = (id: string) => look.rows.find((r) => r.id === id)!;
   const lists: Record<Part, Item[]> = {
     game: [
-      ...(shown ? inGame : [resume(place?.resume)]),
+      ...(shown ? inGame : [resume(place?.resume), ...offers]),
       // En «Servicio», los recientes ya están justo debajo.
       ...(whole || place?.other
         ? []
@@ -579,6 +644,14 @@ export default function Guide({
     here.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
     if (list.current) fade(list.current);
   });
+  // También cuando llega el título o una imagen y la lista cambia de alto.
+  useEffect(() => {
+    const e = list.current;
+    if (!e) return;
+    const o = new ResizeObserver(() => fade(e));
+    o.observe(e);
+    return () => o.disconnect();
+  }, [style, part, ask]);
   const leaveAsk = () => {
     if (ask) enter(undefined);
     else close();
@@ -715,7 +788,9 @@ export default function Guide({
   const label = place?.title || it?.title || "Megu Arcade",
     // Lo último que se jugó se dice aparte: no es lo que hay en pantalla.
     note =
-      place?.note ??
+      (place?.note && place.of
+        ? `${place.note} · ${time(place.at || 0)} de ${time(place.of)}`
+        : place?.note) ??
       it?.on ??
       (last ? "Lo último: " + about(last.id).title : "Elige un juego");
   const heading =
@@ -768,6 +843,7 @@ export default function Guide({
         {heading[0]}
       </h2>
       {heading[1] && <p>{heading[1]}</p>}
+      {pictured && !!place?.of && <Run of={(place.at || 0) / place.of} />}
     </>
   );
   const help = [
@@ -812,7 +888,7 @@ export default function Guide({
             [
               on && "on",
               r.level !== undefined && "dial",
-              r.game && "game",
+              (r.game || r.image) && "game",
               r.brief && "brief",
               grab === r.id && "held",
             ]
@@ -839,6 +915,8 @@ export default function Guide({
         >
           {r.game ? (
             <Face id={r.id} />
+          ) : r.image ? (
+            <Picture src={r.image} run={r.run} key={r.image} />
           ) : (
             style === "ribbon" && Icon && <Icon aria-hidden="true" />
           )}

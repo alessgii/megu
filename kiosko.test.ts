@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import net from "node:net";
 import {
@@ -534,10 +534,144 @@ test("contexto: el servidor solo acepta el de una pantalla abierta", async (t) =
     { ...good, imagen: "http://malo.example/x.jpg" },
     { ...good, imagen: "//malo.example/art/x.jpg" },
     { ...good, imagen: '/art/x.jpg" onerror="' },
+    { ...good, posicion: -1 },
+    { ...good, acciones: [{ id: "rm -rf /", texto: "Borrar" }] },
+    { ...good, recientes: Array(4).fill({ id: "ver:1:1:1", texto: "x" }) },
   ])
     assert.equal(await put(bad), 400, JSON.stringify(bad));
   assert.equal(await put(good, { origin: "http://malo.example" }), 403);
   stop.abort();
   await new Promise((r) => setTimeout(r, 200));
   assert.equal(await put(good), false, "ya se cerró");
+});
+
+test("acciones: pausa, siguiente y recientes, solo las que ofrece la pantalla", async (t) => {
+  const { path_, clients, fake } = await impostor();
+  t.after(() => {
+    for (const c of clients) c.destroy();
+    fake.close();
+  });
+  const { base, tmp } = await megu(t, 4352, "prueba", { MEGU_SHELL: path_ }),
+    call = async (op: string, body?: object) => {
+      const r = await fetch(
+        base + op,
+        body && {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        },
+      );
+      return { status: r.status, ...((await r.json()) as any) };
+    },
+    root = tmp + "/library";
+  mkdirSync(root);
+  execFileSync("ffmpeg", [
+    ..."-nostdin -loglevel error -f lavfi -i testsrc2=size=160x90:rate=5 -t 100 -g 5 -c:v libvpx -deadline realtime".split(
+      " ",
+    ),
+    root + "/Naruto S01E01.webm",
+  ]);
+  copyFileSync(root + "/Naruto S01E01.webm", root + "/Naruto S01E02.webm");
+  await call("config", { root, limit: 1 });
+  await call("scan", {});
+  for (let i = 0; i < 100 && (await call("state")).scanning; i++)
+    await new Promise((r) => setTimeout(r, 100));
+  const b = await launch();
+  t.after(() => b.close());
+  const size = { viewport: { width: 1366, height: 768 } },
+    over = await b.newPage(size),
+    tv = await b.newPage(size),
+    errors: string[] = [];
+  for (const x of [over, tv]) {
+    x.setDefaultTimeout(8000);
+    x.on("pageerror", (e) => errors.push(e.message));
+    await x.addInitScript(() => localStorage.setItem("arcade-boot", "none"));
+  }
+  const guide = over.getByRole("dialog", { name: "Menú guía" }),
+    row = (name: string | RegExp) => guide.getByRole("button", { name }),
+    ring = async () => {
+      await over.evaluate(() => (window as any).guia());
+      await guide.waitFor();
+    },
+    gone = () => guide.waitFor({ state: "detached" }),
+    film = (key: string, going: boolean) =>
+      tv.waitForFunction(
+        ([key, going]) => {
+          const v = document.querySelector("video");
+          return v?.dataset.episode === key && v.paused !== going;
+        },
+        [key, going] as const,
+      ),
+    ask = (id: string) => call("shell/encima", { type: "accion", id, n: 1 });
+  await over.goto(base + "encima.html");
+  await tv.goto(base + "?pantalla=consola#/anime/20");
+  await tv.getByRole("button", { name: "Reproducir T1 E1" }).first().click();
+  await film("20:1:1", true);
+  await tv.evaluate(() => {
+    const v = document.querySelector("video")!;
+    // Que el «opening» no se salte ni se acabe durante la prueba.
+    v.currentTime = 40;
+  });
+  await tv.waitForTimeout(500);
+  // Dice qué episodio es, por dónde va y qué se puede hacer; lo detiene.
+  await ring();
+  await film("20:1:1", false);
+  await guide.getByText(/^T1 E1 · 0:4\d de 1:40$/).waitFor();
+  assert.equal(await guide.locator(".mg-head .mg-run").count(), 1);
+  // Lo que se está viendo no sale también como reciente.
+  assert.equal(await guide.locator(".brief").count(), 0);
+  // La primera fila solo cierra, y sigue lo que la guía detuvo.
+  await row("Seguir viendo").click();
+  await gone();
+  await film("20:1:1", true);
+  // «Dejar en pausa» cierra sin seguir.
+  await ring();
+  await row("Dejar en pausa").click();
+  await gone();
+  await tv.waitForTimeout(400);
+  await film("20:1:1", false);
+  // Ya estaba en pausa: ni se ofrece, ni se acepta, ni «Seguir viendo» la quita.
+  await ring();
+  await row(/Siguiente episodio/).waitFor();
+  assert.equal(await row("Dejar en pausa").count(), 0);
+  assert.equal((await ask("pausa")).status, 409);
+  await row("Seguir viendo").click();
+  await gone();
+  await tv.waitForTimeout(400);
+  await film("20:1:1", false);
+  // Lo que no se ha ofrecido se rechaza, aunque exista o parezca una orden.
+  for (const id of ["ver:20:1:1", "ver:1:1:1", "reiniciar"])
+    assert.equal((await ask(id)).status, 409, id);
+  for (const id of ["../x", "rm -rf /", ""])
+    assert.equal((await ask(id)).status, 400, id);
+  // El siguiente cierra la guía y se reproduce, aunque el otro estuviera en pausa.
+  await ring();
+  await row(/Siguiente episodio\s*T1 E2/).click();
+  await gone();
+  await film("20:1:2", true);
+  await ring();
+  await guide.getByText(/^T1 E2/).waitFor();
+  // Si no se puede abrir, la guía sigue ahí, lo dice y lo de debajo no cambia.
+  await row(/Siguiente episodio\s*T1 E3/).click();
+  await guide.getByText(/No hay una fuente compatible|conexión/).waitFor({
+    timeout: 20000,
+  });
+  await film("20:1:2", false);
+  await row("Seguir viendo").click();
+  await gone();
+  await film("20:1:2", true);
+  await tv.evaluate(() => (document.querySelector("video")!.currentTime = 50));
+  await tv.waitForTimeout(500);
+  await tv.keyboard.press("Escape");
+  await tv.locator("video").waitFor({ state: "detached" });
+  // Fuera del episodio, lo que quedó a medias se abre desde la guía y no espera en pausa.
+  await tv.evaluate(() => (location.hash = "#/biblioteca"));
+  await tv.waitForTimeout(2600);
+  await ring();
+  await guide.getByText("Continuar viendo").waitFor();
+  assert.equal(await row("Dejar en pausa").count(), 0);
+  await row(/Naruto\s*T1 E2/i).click();
+  await gone();
+  await film("20:1:2", true);
+  assert.deepEqual(errors, []);
 });

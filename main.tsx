@@ -33,12 +33,12 @@ import { watchPads } from "./arcade/pads";
 import { Outside, say, tell, useShell } from "./arcade/shell";
 import { Modal } from "./modal";
 import { Pairing } from "./pairing";
-import { Player } from "./player";
+import { Player, type Stage } from "./player";
 import { ProfilePage } from "./profile";
 import { Recap } from "./recap";
 import { navigate, useRoute, type Place } from "./route";
 import { useRemoteScreen } from "./screen";
-import { display, marathon, numbering, viewed } from "./series";
+import { display, leader, marathon, numbering, resume, viewed } from "./series";
 import { Saver } from "./saver";
 import { SettingsPage } from "./settings";
 import {
@@ -184,17 +184,21 @@ function App() {
       source?: Online;
       remote?: boolean;
     } = {},
-  ) {
+    // Si no se abre, por qué.
+  ): Promise<string | undefined> {
     const mine = ++attempt.current,
       { d } = now.current;
     report("");
-    if (!d) return;
+    if (!d) return "Megu aún no está listo";
     const here = d.files.includes(key) || source?.local;
+    // Lo que se estuviera buscando ya no hace falta.
+    wait("");
     if (!here && !source) {
       if (!d.online) {
-        report("Ese capítulo no está descargado y no hay conexión");
-        msg("Ese capítulo no está descargado y no hay conexión.");
-        return;
+        const why = "Ese capítulo no está descargado y no hay conexión";
+        report(why);
+        msg(why + ".");
+        return why;
       }
       wait(key);
       const ready = ahead.current.get(key);
@@ -210,9 +214,9 @@ function App() {
           report(e.message);
           msg(e.message);
         }
-        return;
+        return e.message || "No se pudo abrir";
       }
-      if (mine !== attempt.current) return;
+      if (mine !== attempt.current) return "Se ha abierto otra cosa";
       wait("");
     }
     void api("playlist", { action: "playing", key })
@@ -301,6 +305,10 @@ function App() {
   }, [watching]);
   // El botón guía pregunta si entrar al arcade desde cualquier parte. Un episodio espera en pausa.
   const halted = useRef<HTMLVideoElement>(undefined),
+    // Se ha elegido otro episodio en la guía.
+    chosen = useRef(false),
+    stage = useRef<Stage>(undefined),
+    [beats, beat] = useState(0),
     inside = page === "Arcade" && !id && !watching && !opening;
   // En el arcade y en la pregunta para entrar, el mando ya tiene quien lo atienda.
   useArrows(!inside && !asking, msg);
@@ -313,28 +321,107 @@ function App() {
         ? items[id]
         : undefined,
     called = showing ? title(showing) : page,
-    art = showing && picture(showing),
-    chapter = playing && display(items, playing.key);
-  useEffect(() => {
-    if (ready && !inside) tell("anime", called, art, chapter);
-  }, [ready, inside, called, art, chapter]);
+    art = showing && picture(showing);
   useEffect(() => {
     if (inside) return;
     const ring = () => door((on) => !on);
     window.addEventListener("megu-guide", ring);
     return () => window.removeEventListener("megu-guide", ring);
   }, [inside]);
-  useEffect(() => {
+  // Antes de pintar: la guía se abre ya con el episodio detenido y por dónde va.
+  useLayoutEffect(() => {
     if (!asking) return;
     void arcade();
+    chosen.current = false;
     const v = document.querySelector("video");
     halted.current = v && !v.paused ? v : undefined;
     v?.pause();
+    // Uno que aún estaba cargando arrancaría detrás de la guía.
+    const early = (e: Event) => {
+      if (chosen.current || !(e.target instanceof HTMLVideoElement)) return;
+      halted.current = e.target;
+      e.target.pause();
+      beat((n) => n + 1);
+    };
+    document.addEventListener("play", early, true);
     // A pantalla completa solo se ve el reproductor.
     if (document.fullscreenElement)
       void document.exitFullscreen().catch(() => {});
-    return () => void halted.current?.play().catch(() => {});
+    return () => {
+      document.removeEventListener("play", early, true);
+      void halted.current?.play().catch(() => {});
+      halted.current = undefined;
+    };
   }, [asking]);
+  // Al pausar, al saltar y al abrir la guía; no un aviso por segundo.
+  useEffect(() => {
+    if (!watching || !d?.shell) return;
+    const heard = () => beat((n) => n + 1),
+      all = ["pause", "seeked", "loadedmetadata"];
+    for (const e of all) document.addEventListener(e, heard, true);
+    return () => {
+      for (const e of all) document.removeEventListener(e, heard, true);
+    };
+  }, [watching, !!d?.shell]);
+  useLayoutEffect(() => {
+    if (!d?.shell || inside) return;
+    const v = playing && document.querySelector("video"),
+      next = playing && stage.current?.next,
+      { started } = viewed(d.p, d.durations),
+      // Lo que ya está en pantalla no se repite.
+      mine = showing && leader(items, showing);
+    tell({
+      app: "anime",
+      titulo: called,
+      ...(art && { imagen: art }),
+      ...(playing && { detalle: display(items, playing.key).slice(0, 60) }),
+      ...(v &&
+        v.duration > 0 &&
+        Number.isFinite(v.duration) && {
+          posicion: Math.round(v.currentTime),
+          duracion: Math.round(v.duration),
+        }),
+      acciones: [
+        ...(halted.current ? [{ id: "pausa", texto: "Dejar en pausa" }] : []),
+        ...(next
+          ? [
+              {
+                id: "siguiente",
+                texto: "Siguiente episodio",
+                detalle: display(items, next).slice(0, 60),
+              },
+            ]
+          : []),
+      ],
+      recientes: resume(items, d.p, d.files, d.durations, d.online)
+        .filter((k) => leader(items, items[+k.split(":")[0]]) !== mine)
+        .slice(0, 3)
+        .map((k) => {
+          const a = items[+k.split(":")[0]];
+          return {
+            id: "ver:" + k,
+            texto: title(a).slice(0, 200),
+            detalle: display(items, k).slice(0, 60),
+            imagen: picture(a),
+            ...(started(k) && {
+              posicion: Math.round(d.p.watch[k].pos),
+              duracion: d.durations[k] || (a.duration || 24) * 60,
+            }),
+          };
+        }),
+    });
+  }, [ready, inside, called, art, playing?.turn, asking, beats]);
+  // Lo que pide la guía. Un episodio elegido se reproduce: el que estaba detenido ya no vuelve.
+  async function act(id: string) {
+    if (id === "pausa") return void (halted.current = undefined);
+    chosen.current = true;
+    const error = await (id === "siguiente"
+      ? stage.current?.go()
+      : start(id.slice("ver:".length)));
+    if (error) chosen.current = false;
+    else halted.current = undefined;
+    return error;
+  }
   const files = useMemo(() => new Set(d?.files), [d?.files]);
   const done = useMemo(() => {
     const m = new Map<number, number>();
@@ -393,7 +480,8 @@ function App() {
     local: (k) => files.has(k),
     go,
     open: (i) => navigate({ id: i }),
-    play: (key, provider, source) => start(key, { provider, source }),
+    play: async (key, provider, source) =>
+      void (await start(key, { provider, source })),
     marathon: (i) => void begin(i),
     post,
     flag: (i, change) =>
@@ -608,6 +696,7 @@ function App() {
           <Outside
             enter={(place) => void cross(place)}
             close={() => door(false)}
+            act={act}
           />
         ) : (
           <Door enter={() => void cross()} close={() => door(false)} />
@@ -647,8 +736,9 @@ function App() {
                   " · " +
                   display(items, key),
               });
-            void start(key, { provider: playing.source?.provider });
+            return start(key, { provider: playing.source?.provider });
           }}
+          stage={stage}
         />
       )}
       {down && (

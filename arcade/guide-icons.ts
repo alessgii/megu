@@ -9,10 +9,12 @@ import {
   Leaf,
   Maximize,
   PanelsTopLeft,
+  Pause,
   Play,
   Power,
   RotateCcw,
   Save,
+  SkipForward,
   Speaker,
   Timer,
   Trash2,
@@ -26,6 +28,8 @@ import {
 
 export const icons: Record<string, LucideIcon | undefined> = {
   resume: Play,
+  pausa: Pause,
+  siguiente: SkipForward,
   arcade: Gamepad2,
   save: Save,
   restart: RotateCcw,

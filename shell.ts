@@ -9,6 +9,17 @@ const socket = process.env.MEGU_SHELL;
 const who = z.enum(["pagina", "encima"]);
 type Who = z.infer<typeof who>;
 const message = z.looseObject({ type: z.string().max(40) });
+const picture = z
+  .string()
+  .max(600)
+  .regex(/^\/(art|caratulas)\/[^\s"'\\]+$/);
+const seconds = z.number().min(0).max(864e3);
+// Lo que se puede pedir ahora mismo. La guía devuelve solo el «id».
+const action = z.object({
+  id: z.string().regex(/^[\w:.-]{1,80}$/),
+  texto: z.string().trim().min(1).max(200),
+  detalle: z.string().trim().min(1).max(60).optional(),
+});
 // Qué hay en una pantalla. Lo cuenta su página; un juego nativo no lo puede contar ella.
 const context = z.object({
   app: z.enum(["anime", "arcade"]),
@@ -16,10 +27,20 @@ const context = z.object({
   // «T2 E1»: qué episodio se está viendo.
   detalle: z.string().trim().min(1).max(60).optional(),
   // Solo imágenes que sirve Megu.
-  imagen: z
-    .string()
-    .max(600)
-    .regex(/^\/(art|caratulas)\/[^\s"'\\]+$/)
+  imagen: picture.optional(),
+  // Por dónde va el episodio.
+  posicion: seconds.optional(),
+  duracion: seconds.optional(),
+  acciones: z.array(action).max(6).optional(),
+  recientes: z
+    .array(
+      action.extend({
+        imagen: picture.optional(),
+        posicion: seconds.optional(),
+        duracion: seconds.optional(),
+      }),
+    )
+    .max(3)
     .optional(),
 });
 export type Context = z.infer<typeof context>;
@@ -108,7 +129,7 @@ export function shell(app: FastifyInstance) {
     });
   });
   // Lo que dice uno le llega al otro.
-  app.post("/shell/:who", async (req) => {
+  app.post("/shell/:who", async (req, res) => {
     const me = who.parse((req.params as any).who),
       what = message.parse(req.body);
     if (me === "encima") {
@@ -118,6 +139,20 @@ export function shell(app: FastifyInstance) {
         if (s) s.context = undefined;
         send("encima", seen());
         return { heard: !!s };
+      }
+      // Solo lo que esa pantalla ofrece en este momento, y nada más que su nombre.
+      if (what.type === "accion") {
+        const { id, n } = z
+            .object({ id: action.shape.id, n: z.int() })
+            .parse(what),
+          c = front()?.context;
+        if (
+          ![...(c?.acciones || []), ...(c?.recientes || [])].some(
+            (x) => x.id === id,
+          )
+        )
+          return res.code(409).send({ error: "Eso ya no está disponible" });
+        return { heard: send("pagina", { type: "accion", id, n }) };
       }
       return { heard: send("pagina", what) };
     }

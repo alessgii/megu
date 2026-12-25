@@ -10,7 +10,7 @@ import ConsoleGame from "./play-console";
 import MinesGame from "./play-mines";
 import SnakeGame from "./play-snake";
 import TetrisGame from "./play-tetris";
-import { played, session } from "./session";
+import { hurry, played, session } from "./session";
 import ShelfPage from "./shelf";
 
 export { greet } from "./boot";
@@ -85,6 +85,20 @@ export default function Arcade({
     // Cuenta cuándo se dejó, no solo cuándo se abrió.
     return () => played(shown);
   }, [shown]);
+  // Lo elegido en la guía sigue solo en cuanto se ve, si quedó a medias.
+  useEffect(() => {
+    if (!active || flight || swap || guide || !shown || hurry() !== shown)
+      return;
+    const end = performance.now() + 3000,
+      t = setInterval(() => {
+        const s = session();
+        if (s?.live && !s.playing) s.resume();
+        else if (!s?.playing && performance.now() < end) return;
+        hurry("");
+        clearInterval(t);
+      }, 50);
+    return () => clearInterval(t);
+  }, [active, flight, swap, guide, shown]);
   // El ajedrez pesa más: se trae mientras se mira el estante.
   useEffect(() => {
     const t = setTimeout(() => void chess().catch(() => {}), 1200);
@@ -97,7 +111,12 @@ export default function Arcade({
       : { title: undefined, rom: undefined },
     art = chosen && coverUrl(chosen);
   useEffect(() => {
-    if (active) tell("arcade", title || "Megu Arcade", art);
+    if (active)
+      tell({
+        app: "arcade",
+        titulo: title || "Megu Arcade",
+        ...(art && { imagen: art }),
+      });
   }, [active, title, art]);
   // En la consola la dibuja Megu Shell, por encima de todo.
   const Menu = outside() ? Outside : Guide;
@@ -123,7 +142,9 @@ export default function Arcade({
       {guide && (
         <Menu
           {...{ shown, at, active, close }}
+          ran={was.current}
           swap={(id) => {
+            hurry(id);
             open(false);
             cover(true);
             turn(id);

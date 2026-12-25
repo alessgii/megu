@@ -90,22 +90,28 @@ window.addEventListener("megu-setting", () => {
   wish({ type: "ajustes", store: now });
 });
 
-// Guardar lo hace la página, que tiene la partida; aquí se espera su respuesta.
-const waiting = new Map<number, (ok: boolean) => void>();
+// Lo que hace la página, que es quien tiene la partida o el episodio; aquí se espera su respuesta.
+const waiting = new Map<number, (error?: string) => void>();
 history.replaceState(null, "", "#/encima");
 let turn = 0;
-const request = (type: "guardar" | "olvidar") =>
+const request = (
+  what: { type: "guardar" | "olvidar" } | { type: "accion"; id: string },
+  patience = 15000,
+) =>
   new Promise<void>((done, fail) => {
     const n = ++turn,
-      late = setTimeout(() => end(false), 15000),
-      end = (ok: boolean) => {
+      late = setTimeout(() => end("Megu no responde"), patience),
+      end = (error?: string) => {
         clearTimeout(late);
         waiting.delete(n);
-        if (ok) done();
-        else fail(new Error("No se guardó"));
+        if (error) fail(new Error(error));
+        else done();
       };
     waiting.set(n, end);
-    wish({ type, n });
+    void post({ ...what, n }).then(
+      (heard) => heard || end("Eso ya no está disponible"),
+      () => end("Megu no responde"),
+    );
   });
 
 function Menu({
@@ -126,8 +132,9 @@ function Menu({
     playing: photo.playing,
     resume: () => {},
     restart: () => left.current({ type: "reiniciar" }),
-    save: () => (photo.shown && !app ? request("guardar") : Promise.resolve()),
-    drop: () => request("olvidar"),
+    save: () =>
+      photo.shown && !app ? request({ type: "guardar" }) : Promise.resolve(),
+    drop: () => request({ type: "olvidar" }),
   });
   useEffect(() => {
     // La guía cambia de sitio como siempre: escribiendo la dirección. Aquí se le pasa a la página.
@@ -152,6 +159,7 @@ function Menu({
       shown={photo.shown}
       at={photo.at}
       active
+      ran={photo.playing}
       place={{
         padded,
         // Lo que no se sabe no se inventa.
@@ -171,6 +179,12 @@ function Menu({
                   resume: here?.detalle ? "Seguir viendo" : "Seguir",
                   other: true,
                   enter: () => close({ type: "entrar" }),
+                  at: here?.posicion,
+                  of: here?.duracion,
+                  actions: here?.acciones,
+                  recents: here?.recientes,
+                  // Buscar una fuente puede llevar un rato.
+                  act: (id: string) => request({ type: "accion", id }, 60000),
                 }),
               }),
       }}
@@ -235,6 +249,7 @@ function Over() {
   // La página de debajo se ha ido o no contesta: la guía deja de hablar de ella.
   const lose = (why: string) => {
     place(undefined);
+    for (const end of [...waiting.values()]) end(why);
     const o = now.current;
     if (!o || o.app || o.lost === why) return;
     now.current = { ...o, photo: blank, lost: why };
@@ -291,7 +306,9 @@ function Over() {
         if (now.current && !now.current.app) shut();
       } else if (what.type === "hecho") {
         if (now.current) take(what.store);
-        waiting.get(what.n)?.(what.ok);
+        waiting.get(what.n)?.(
+          what.ok ? undefined : what.error || "No se pudo hacer",
+        );
       } else if (what.type === "aviso" && !now.current) {
         if (what.sound) hear({ ...what.sound, turn: ++turn });
         else if (what.next) {

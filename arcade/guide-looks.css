@@ -805,3 +805,49 @@
     padding-block: 8px;
   }
 }
+.spines .mg-head .mg-run {
+  max-width: 420px;
+  background-image: linear-gradient(currentColor 0 0);
+}
+.ribbon .mg-head .mg-run {
+  width: 320px;
+  height: 5px;
+  margin-top: 7px;
+}
+.service .mg-head .mg-run {
+  height: 12px;
+  border-radius: 0;
+  background: linear-gradient(#5dff9b 0 0) 0 / var(--v) 100% no-repeat #5dff9b33;
+}
+.service .brief .mg-face {
+  display: none;
+}
+.service h3.lead {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 400;
+  opacity: 1;
+}
+.ribbon .brief .mg-face {
+  width: fit-content;
+}
+.ribbon .brief > span:not(.mg-face) {
+  max-width: 100%;
+}
+/* En una tarjeta con valor debajo, ni el dibujo ni el título ceden su sitio. */
+.ribbon .mg-rows > button > :is(svg, span) {
+  flex: none;
+}
+.ribbon .mg-rows > button.brief .mg-face {
+  height: 60px;
+  margin-bottom: auto;
+}
+@media (max-width: 1500px) {
+  .ribbon .mg-rows > button:has(> b):not(.dial) > svg {
+    width: 30px;
+    height: 30px;
+  }
+  .ribbon .mg-rows > button.brief .mg-face {
+    height: 54px;
+  }
+}

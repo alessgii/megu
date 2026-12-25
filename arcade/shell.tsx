@@ -7,7 +7,7 @@ import { reload } from "./kit";
 import { outside, shellIs } from "./outside";
 import type { News } from "./pads";
 import type { Context } from "../shell";
-import { session } from "./session";
+import { hurry, session } from "./session";
 
 // Lo que la guía necesita saber de la página, y lo que le puede pedir.
 export type Photo = {
@@ -27,7 +27,8 @@ export type Wish =
   | { type: "suceso"; name: "megu-off" | "megu-learn" }
   | { type: "reiniciar" }
   | { type: "ajustes"; store: Record<string, string> }
-  | { type: "guardar" | "olvidar"; n: number };
+  | { type: "guardar" | "olvidar"; n: number }
+  | { type: "accion"; id: string; n: number };
 // Cada página es una sesión. La de la consola lo lleva escrito en la dirección con la que se abre.
 const own =
   "/shell/pagina?" +
@@ -58,18 +59,8 @@ function pass() {
   // De uno en uno: el último que se manda es el último que llega.
   queue = queue.then(() => say(what));
 }
-export function tell(
-  app: Context["app"],
-  titulo = "",
-  imagen?: string,
-  detalle?: string,
-) {
-  here = {
-    app,
-    titulo: titulo.trim().slice(0, 200) || "Megu",
-    ...(imagen && { imagen }),
-    ...(detalle && { detalle: detalle.slice(0, 60) }),
-  };
+export function tell(what: Context) {
+  here = { ...what, titulo: what.titulo.trim().slice(0, 200) || "Megu" };
   pass();
 }
 const again = () => {
@@ -154,20 +145,26 @@ export function useShell(on: boolean) {
 export function Outside({
   shown = "",
   at = "",
+  ran,
   close,
   swap,
   enter,
+  act,
 }: {
   shown?: string;
   at?: string;
+  // La guía ha detenido la partida: antes estaba en marcha.
+  ran?: boolean;
   close: (go?: boolean) => void;
   swap?: (id: string) => void;
   // Desde el anime: entrar al arcade.
   enter?: (place?: Place) => void;
+  // Hace una de las acciones que se han contado. Si no puede, dice por qué.
+  act?: (id: string) => Promise<string | undefined>;
 }) {
   const { d } = useApp(),
-    live = useRef({ close, swap, enter });
-  live.current = { close, swap, enter };
+    live = useRef({ close, swap, enter, act });
+  live.current = { close, swap, enter, act };
   useEffect(() => {
     up = true;
     const s = shown ? session() : undefined,
@@ -176,12 +173,14 @@ export function Outside({
         at,
         anime: !!enter,
         live: !!s?.live,
-        playing: !!s?.playing,
+        playing: !!ran,
         store: kept(),
         book: d.p.arcade,
       };
     // Si Shell la dio por muda, después de contestar vuelve a contar qué hay.
-    void say({ type: "abrir", photo }).then(again);
+    // Va detrás de lo último que se ha contado: así se abre ya con el avance y sus acciones.
+    queue = queue.then(() => say({ type: "abrir", photo }));
+    void queue.then(again);
     const heard = (e: Event) => {
       const w = (e as CustomEvent<Wish>).detail,
         now = live.current;
@@ -194,6 +193,8 @@ export function Outside({
             slug === "arcade"
               ? { page: "Arcade", game, rom: rom && decodeURIComponent(rom) }
               : {};
+        // Un juego elegido en la guía no espera en pausa.
+        if (game) hurry(rom ? game + "/" + place.rom : game);
         if (now.enter) return now.enter(place);
         now.close(false);
         navigate(place);
@@ -203,7 +204,14 @@ export function Outside({
       } else if (w.type === "reiniciar") {
         now.close(false);
         session()?.restart();
-      } else if (w.type === "guardar" || w.type === "olvidar")
+      } else if (w.type === "accion")
+        void (async () => {
+          const error = now.act
+            ? await now.act(w.id).catch(() => "No se pudo abrir")
+            : "Eso ya no está disponible";
+          void say({ type: "hecho", n: w.n, ok: !error, error, store: kept() });
+        })();
+      else if (w.type === "guardar" || w.type === "olvidar")
         void (async () => {
           let ok = true;
           try {

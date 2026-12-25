@@ -829,6 +829,7 @@ test("mando: P1, botón guía y entrada desde el anime", async (t) => {
   await phase(p, "pause");
   assert.deepEqual(await here(), ["Ahora", "Seguir jugando"]);
   for (const row of [
+    "Dejar en pausa",
     "Guardar",
     "Reiniciar",
     "Cerrar el juego",
@@ -839,6 +840,7 @@ test("mando: P1, botón guía y entrada desde el anime", async (t) => {
     await tap(1, [13]);
     assert.deepEqual(await here(), ["Ahora", row]);
   }
+  await tap(1, [13]);
   await tap(1, [13]);
   await tap(1, [0]);
   await menu.getByText("Guardado", { exact: true }).waitFor();
@@ -1007,11 +1009,20 @@ test("menú guía: guardar, cerrar y retomar una partida", async (t) => {
   await menu.waitFor({ state: "detached" });
   assert.ok(p.url().endsWith("#/arcade"));
   await p.keyboard.press("g");
+  // Elegida en la guía no espera en pausa: sigue donde se dejó.
   await pick("Tetris");
-  await phase(p, "pause");
+  await phase(p, "play");
   assert.deepEqual((await half()).one.piece, before.one.piece);
-  // Ya estaba en pausa: «Seguir jugando» la deja en pausa.
+  // «Dejar en pausa» cierra sin seguir.
   await p.keyboard.press("g");
+  await pick("Dejar en pausa");
+  await menu.waitFor({ state: "detached" });
+  await sleep(300);
+  await phase(p, "pause");
+  // Ya estaba en pausa: ni se ofrece ni «Seguir jugando» la quita.
+  await p.keyboard.press("g");
+  await menu.waitFor();
+  assert.equal(await menu.getByText("Dejar en pausa").count(), 0);
   await pick("Seguir jugando");
   await menu.waitFor({ state: "detached" });
   await sleep(300);
@@ -1275,7 +1286,7 @@ test("menú guía: cambio en caliente, ida y vuelta", async (t) => {
   await sleep(300);
   await swap(/^Tetris/);
   await p.locator("main.tetris").waitFor();
-  await phase(p, "pause");
+  await phase(p, "play");
   // Uno solo montado, y el que se fue conserva su sitio y una imagen del momento.
   assert.equal(await p.locator("main.room").count(), 1);
   const left = await half("snake");
@@ -1284,16 +1295,14 @@ test("menú guía: cambio en caliente, ida y vuelta", async (t) => {
     await p.evaluate(() => localStorage["arcade-moment-snake"]),
     /^data:image\//,
   );
-  const piece = (await half("tetris")).one.piece;
   await swap(/^Snake A medias/);
-  await phase(p, "pause");
+  const piece = (await half("tetris")).one.piece;
+  await phase(p, "play");
   assert.deepEqual((await half("snake")).game.body, left.game.body);
   await swap(/^Tetris A medias/);
-  await phase(p, "pause");
+  await phase(p, "play");
   assert.deepEqual((await half("tetris")).one.piece, piece);
   // Si no se puede guardar, avisa y el juego sigue ahí.
-  await p.keyboard.press("Enter");
-  await phase(p, "play");
   await p.evaluate(() => {
     Storage.prototype.setItem = () => {
       throw new Error("lleno");

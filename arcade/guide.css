@@ -131,7 +131,7 @@
 }
 .panel .mg-rows > button {
   gap: 20px;
-  min-height: 62px;
+  min-height: 56px;
   padding: 0 20px;
   border-radius: 8px;
 }
@@ -163,8 +163,11 @@
   width: calc(100% - 64px);
   min-height: 56px;
 }
-.panel .mg-rows > button.game.brief span:not(.mg-face) {
-  -webkit-line-clamp: 1;
+.mg .mg-rows > button.game.brief span:not(.mg-face) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .brief .mg-face {
   width: 44px;
@@ -660,4 +663,23 @@
   .mg-rows h3.lead {
     margin: 8px 20px 4px;
   }
+}
+/* Cuánto se lleva visto. */
+.mg-run {
+  display: block;
+  height: 6px;
+  margin-top: 10px;
+  border-radius: 3px;
+  background: linear-gradient(#e92f4a 0 0) 0 / var(--v) 100% no-repeat #ffffff38;
+}
+.mg-face > .mg-run {
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  margin: 0;
+  border-radius: 0;
+  background-color: #0c0a10cc;
+}
+.brief .mg-face {
+  position: relative;
 }

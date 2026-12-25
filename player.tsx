@@ -62,6 +62,7 @@ function fit(rows: Skip[], duration: number) {
   return [...best.values()];
 }
 
+export type Stage = { next?: string; go: () => Promise<string | undefined> };
 export function Player({
   k,
   source,
@@ -73,6 +74,7 @@ export function Player({
   refresh,
   from,
   recover,
+  stage,
 }: {
   k: string;
   source?: Online;
@@ -80,12 +82,14 @@ export function Player({
   // Capítulo que se está abriendo mientras este sigue en pantalla.
   loading: string;
   close: () => void;
-  next: (key: string) => void;
+  next: (key: string) => Promise<string | undefined>;
   refresh: () => void;
   from?: number;
   // Cambia a otra fuente; responde si lo ha conseguido.
   recover: (from: number) => Promise<boolean>;
   prepare: (key: string) => void;
+  // Lo que la guía puede pedirle: qué capítulo va después y pasar a él.
+  stage: React.RefObject<Stage | undefined>;
 }) {
   const app = useApp(),
     { d, items, online, post, msg } = app;
@@ -208,14 +212,15 @@ export function Player({
       spent.current += seconds;
     }
   }
-  function forward(key = live.current.next) {
-    if (!key) return;
+  async function forward(key = live.current.next) {
+    if (!key) return "No hay más capítulos";
     const v = ref.current!;
     // Pasar al siguiente durante el ending cuenta como visto.
     const credits = segments.find((s) => s.type === "ed");
     void save(!!credits && v.currentTime >= credits.start - 1);
-    live.current.advance(key);
+    return live.current.advance(key);
   }
+  stage.current = { next, go: () => forward() };
   // Si el siguiente no se pudo abrir, este sigue guardando su avance.
   useEffect(() => {
     if (!loading) leaving.current = false;
@@ -410,7 +415,7 @@ export function Player({
             return;
           }
           if (live.current.next && live.current.automatic)
-            live.current.advance(live.current.next);
+            void live.current.advance(live.current.next);
           else finish(true);
         },
       ],

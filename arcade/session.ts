@@ -26,6 +26,13 @@ export function useSession(s: Session) {
   }, []);
 }
 
+// El juego que se acaba de elegir en la guía: se abre jugando, no en su pausa.
+let wanted = "";
+export const hurry = (id?: string) => {
+  if (id !== undefined) wanted = id;
+  return wanted;
+};
+
 // Tetris, Snake y Buscaminas caben en un texto. El azar es una función: se pone otra al volver.
 export const stash = (game: string, data: object | undefined) =>
   data
