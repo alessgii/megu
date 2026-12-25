@@ -191,7 +191,6 @@ function Over() {
     if (now.current) return;
     if (Object.keys(o.photo.store).length) take(o.photo.store);
     void refreshRoms();
-    if ((window as any).webkit) document.documentElement.dataset.hold = "";
     now.current = {
       ...o,
       padded: performance.now() - rung.current < 2000,
@@ -222,15 +221,6 @@ function Over() {
       );
       void post({ type: app ? "copia" : "guia" }).catch(() => {});
     };
-    // La ventana acaba de salir, aún transparente: guarda el último dibujo de la otra vez.
-    // Se pinta uno nuevo, se enseña, y solo entonces empieza la animación.
-    (window as any).pintar = () =>
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          shell({ type: "pintada" });
-          delete document.documentElement.dataset.hold;
-        }),
-      );
     (window as any).mandos = (all: typeof pads) => (pads = all);
     const line = new EventSource("/shell/encima");
     line.onmessage = (e) => {
@@ -287,7 +277,16 @@ function Over() {
       if (w && !app) wish(w);
     };
     if (!(window as any).webkit) return (window as any).suelto();
-    shell({ type: "cerrada" });
+    // Al esconderse, la ventana guarda su último dibujo y lo enseña al volver.
+    // Antes se vacía; si el motor no pinta, se cierra igual.
+    let done = false;
+    const gone = () => {
+      if (done) return;
+      done = true;
+      shell({ type: "cerrada" });
+    };
+    requestAnimationFrame(() => requestAnimationFrame(gone));
+    setTimeout(gone, 120);
   };
   const book = open?.photo.book;
   return (
