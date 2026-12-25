@@ -3,35 +3,75 @@ import "./door.css";
 import { Gamepad2 } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
 import { Modal } from "../modal";
+import { chime } from "./chime";
 import { useGamepad } from "./gamepad";
 import { doubtful, first, type News } from "./pads";
 
+// Un círculo con cuatro luces, una por jugador, que se abre para decir qué pasa y se vuelve a cerrar.
+const arc = "M50 7A43 43 0 0 0 7 50";
+const stay = 4200;
 export function PadNews() {
-  const [news, set] = useState<News & { turn: number }>();
+  const [news, set] = useState<News & { turn: number; open: boolean }>();
   useEffect(() => {
-    let turn = 0;
-    const heard = (e: Event) =>
-      set({ ...(e as CustomEvent<News>).detail, turn: ++turn });
+    let turn = 0,
+      until = 0;
+    const heard = (e: Event) => {
+      const said = (e as CustomEvent<News>).detail,
+        now = performance.now();
+      // Si ya hay uno abierto, el nuevo ocupa su sitio sin volver a nacer.
+      set({ ...said, turn: ++turn, open: now < until });
+      until = now + stay * 0.84;
+      void chime(
+        said.gone ? "gone" : said.player === undefined ? "join" : "sit",
+        said.player,
+      );
+    };
     window.addEventListener("megu-pad", heard);
     return () => window.removeEventListener("megu-pad", heard);
   }, []);
   useEffect(() => {
     if (!news) return;
-    const t = setTimeout(() => set(undefined), 3200);
+    const t = setTimeout(() => set(undefined), stay);
     return () => clearTimeout(t);
   }, [news]);
   if (!news) return null;
-  const pad = news.player === 0 ? first() : undefined;
+  const pad = news.player === 0 && !news.gone ? first() : undefined;
   return (
-    <p className="pad-news" role="status" key={news.turn}>
-      {news.player === undefined ? (
-        <Gamepad2 aria-hidden="true" />
-      ) : (
-        <b>P{news.player + 1}</b>
-      )}
-      <span>
+    <p
+      className={[
+        "pad-news",
+        news.gone && "gone",
+        news.player === undefined && !news.gone && "seek",
+        news.open && "open",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      role="status"
+      key={news.turn}
+    >
+      <span className="pad-ring">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          {[0, 90, 270, 180].map((turn, i) => (
+            <path
+              key={turn}
+              d={arc}
+              transform={`rotate(${turn} 50 50)`}
+              className={i === news.player && !news.gone ? "lit" : undefined}
+              style={{ "--i": turn / 90 } as React.CSSProperties}
+            />
+          ))}
+        </svg>
+        {news.player === undefined ? (
+          <Gamepad2 aria-hidden="true" />
+        ) : (
+          <b>P{news.player + 1}</b>
+        )}
+      </span>
+      <span className="pad-text">
         {news.text}
-        {pad && doubtful(pad) && <small>Select + Start abre la guía</small>}
+        {(news.more || (pad && doubtful(pad))) && (
+          <small>{news.more || "Select + Start abre la guía"}</small>
+        )}
       </span>
     </p>
   );

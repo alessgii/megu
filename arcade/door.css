@@ -1,51 +1,150 @@
 .pad-news {
+  --tall: 84px;
   position: fixed;
   z-index: 70;
   left: 50%;
-  bottom: clamp(20px, 5vh, 54px);
+  bottom: clamp(24px, 6vh, 64px);
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
+  width: max-content;
+  height: var(--tall);
   margin: 0;
-  padding: 10px 24px 10px 10px;
-  border-radius: 12px;
+  padding: 0 38px 0 8px;
+  border-radius: calc(var(--tall) / 2);
   font:
-    700 19px/1.25 "Manrope Variable",
+    700 23px/1.2 "Manrope Variable",
     system-ui,
     sans-serif;
-  color: #17141c;
-  background: #fff;
-  transform: translateX(-50%);
-  animation: pad-news 0.22s ease-out;
+  letter-spacing: -0.015em;
+  color: #fff;
+  background: linear-gradient(#3b3546, #211d29 52%, #17141c 53%);
+  box-shadow: inset 0 0 0 2px #ffffff2e;
+  translate: -50% 0;
+  animation: pad-life 4.2s both;
   pointer-events: none;
 }
-.pad-news :is(b, svg) {
+/* Con el menú guía abierto, abajo están sus botones. */
+body:has(.mg) .pad-news {
+  top: 28px;
+  bottom: auto;
+}
+/* Nace como un círculo en el centro, se abre hacia los dos lados y se recoge igual. */
+@keyframes pad-life {
+  0% {
+    clip-path: inset(0 calc(100% - var(--tall)) 0 0 round 42px);
+    transform: translateX(calc(50% - var(--tall) / 2)) scale(0);
+    animation-timing-function: cubic-bezier(0.2, 1.5, 0.4, 1);
+  }
+  6%,
+  9% {
+    clip-path: inset(0 calc(100% - var(--tall)) 0 0 round 42px);
+    transform: translateX(calc(50% - var(--tall) / 2)) scale(1);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  17%,
+  87% {
+    clip-path: inset(0 0 0 0 round 42px);
+    transform: none;
+    animation-timing-function: cubic-bezier(0.6, 0, 0.7, 0.3);
+  }
+  93%,
+  95% {
+    clip-path: inset(0 calc(100% - var(--tall)) 0 0 round 42px);
+    transform: translateX(calc(50% - var(--tall) / 2)) scale(1);
+    animation-timing-function: ease-in;
+  }
+  100% {
+    clip-path: inset(0 calc(100% - var(--tall)) 0 0 round 42px);
+    transform: translateX(calc(50% - var(--tall) / 2)) scale(0);
+  }
+}
+.pad-news.open {
+  animation-name: pad-rest;
+}
+@keyframes pad-rest {
+  0%,
+  87% {
+    clip-path: inset(0 0 0 0 round 42px);
+    transform: none;
+    animation-timing-function: cubic-bezier(0.6, 0, 0.7, 0.3);
+  }
+  93%,
+  95% {
+    clip-path: inset(0 calc(100% - var(--tall)) 0 0 round 42px);
+    transform: translateX(calc(50% - var(--tall) / 2)) scale(1);
+    animation-timing-function: ease-in;
+  }
+  100% {
+    clip-path: inset(0 calc(100% - var(--tall)) 0 0 round 42px);
+    transform: translateX(calc(50% - var(--tall) / 2)) scale(0);
+  }
+}
+.pad-ring {
+  position: relative;
+  flex: none;
   display: grid;
   place-items: center;
-  width: 46px;
-  height: 46px;
-  border-radius: 7px;
-  font-size: 22px;
+  width: calc(var(--tall) - 16px);
+  height: calc(var(--tall) - 16px);
+  border-radius: 50%;
+  background: #0c0a10;
+}
+.pad-ring > * {
+  grid-area: 1 / 1;
+}
+.pad-ring > svg:first-child {
+  width: 100%;
+  height: 100%;
+}
+.pad-ring > svg:last-child {
+  width: 32px;
+  height: 32px;
+}
+.pad-ring > svg:first-child path {
+  fill: none;
+  stroke: #565061;
+  stroke-width: 9;
+  stroke-dasharray: 56 200;
+  stroke-dashoffset: -6;
+}
+.pad-ring > svg:first-child .lit {
+  stroke: #ff4059;
+  animation: pad-lit 0.5s 0.4s 2 steps(2, jump-none) backwards;
+}
+@keyframes pad-lit {
+  from {
+    stroke: #565061;
+  }
+}
+/* Aún sin jugador: la luz da la vuelta buscándolo. */
+.seek .pad-ring > svg:first-child path {
+  animation: pad-seek 1s calc(var(--i) * 0.25s) infinite;
+}
+@keyframes pad-seek {
+  0%,
+  30% {
+    stroke: #ff4059;
+  }
+  60% {
+    stroke: #565061;
+  }
+}
+.pad-news b {
+  font-size: 25px;
   font-weight: 800;
   letter-spacing: -0.04em;
-  color: #fff;
-  background: #e92f4a;
 }
-.pad-news svg {
-  padding: 9px;
-  background: #17141c;
+.pad-news.gone :is(b, .pad-ring > svg:last-child) {
+  color: #a49dae;
 }
 .pad-news small {
   display: block;
-  font-size: 15px;
+  margin-top: 3px;
+  font-size: 17px;
   font-weight: 600;
-  color: inherit;
-}
-@keyframes pad-news {
-  from {
-    opacity: 0;
-    transform: translate(-50%, 24px);
-  }
+  letter-spacing: 0;
+  color: #cbc5d3;
 }
 /* También por encima de un episodio. */
 aside:has(.door) {
@@ -108,11 +207,18 @@ aside article:has(.door) {
 @media (max-width: 760px) {
   /* Abajo están los menús. */
   .pad-news {
-    top: 16px;
+    --tall: 68px;
+    top: 14px;
     bottom: auto;
-    width: max-content;
-    max-width: calc(100vw - 24px);
-    font-size: 17px;
+    gap: 12px;
+    padding-right: 28px;
+    font-size: 19px;
+  }
+  .pad-news small {
+    font-size: 15px;
+  }
+  .pad-news b {
+    font-size: 20px;
   }
 }
 @media (max-width: 520px) {
@@ -121,7 +227,9 @@ aside article:has(.door) {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pad-news {
+  .pad-news,
+  .pad-news.open,
+  .pad-ring > svg:first-child path {
     animation: none;
   }
 }

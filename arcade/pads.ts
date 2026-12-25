@@ -40,7 +40,12 @@ export type Player = Pad & { player: number };
 type Seat = { index: number; id: string; here: boolean };
 const seats: Seat[] = [];
 // Avisos para la pantalla: quién se sienta, quién se va y cuándo se pulsa la guía.
-export type News = { text: string; player?: number };
+export type News = {
+  text: string;
+  more?: string;
+  player?: number;
+  gone?: boolean;
+};
 const tell = (detail: News) =>
   window.dispatchEvent(new CustomEvent("megu-pad", { detail }));
 const all = () => [...(navigator.getGamepads?.() || [])].filter((p) => !!p);
@@ -152,13 +157,13 @@ export function watchPads() {
       clearTimeout(timer);
       look();
       if (!seats.some((s) => s.here && s.index === e.gamepad.index))
-        tell({ text: "Mando conectado. Pulsa un botón para jugar" });
+        tell({ text: "Mando conectado", more: "Pulsa un botón para jugar" });
     },
     gone = (e: GamepadEvent) => {
       const i = seats.findIndex((s) => s.here && s.index === e.gamepad.index);
-      if (i < 0) return tell({ text: "Mando desconectado" });
+      if (i < 0) return tell({ text: "Mando desconectado", gone: true });
       seats[i].here = false;
-      tell({ text: "Mando desconectado", player: i });
+      tell({ text: "Mando desconectado", player: i, gone: true });
       // Sin P1 la partida espera.
       if (!i) window.dispatchEvent(new Event("megu-alone"));
     },
