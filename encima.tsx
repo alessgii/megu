@@ -208,6 +208,7 @@ function Menu({
                 image: here?.imagen,
                 resume: "Seguir jugando",
                 other: true,
+                id: (here as { id?: string })?.id,
                 actions: native.acciones,
                 act: engine,
                 quit: () => void engine("cerrar"),

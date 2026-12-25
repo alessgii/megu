@@ -2,7 +2,7 @@
 
 Mini PC con Fedora mínimo, Intel N5105 y TV por HDMI. Sustituye cualquier plan anterior con Cage, Gamescope o RHEL.
 
-Estado: **fases 1 y 2 escritas; de la 3, RetroArch con PS1, sin sitio aún en el estante. Falta probarlo todo en la máquina virtual y el mini PC, y PS1 con un control real.**
+Estado: **fases 1 y 2 escritas; de la 3, RetroArch con PS1, ya en el estante. Falta probarlo todo en la máquina virtual y el mini PC, y PS1 con un control real.**
 
 ## Piezas
 
@@ -141,6 +141,8 @@ Sin probar: la captura con un control real, dos controles a la vez, `megu-shell`
 - La partida guardada se retoma al abrir. Todo queda en `data/roms/partidas/ps1/<juego>/`, tarjeta de memoria incluida.
 - Preguntarle el estado a RetroArch 1.22.0 lo cierra si no conoce la ficha del núcleo, y Fedora no la trae. Shell la escribe antes de abrir.
 - Si RetroArch se cae, la guía vuelve a hablar de Megu. Si se cae Shell, el juego se cierra: se pierde lo que no se haya guardado.
+- En el estante es **Megu Station**, debajo de Megu Neo. Al cerrar un juego se vuelve a él, y sale en «Recientes». En una computadora sin Shell se ve igual, pero al abrir dice que es cosa de la consola.
+- Desde Megu no se agregan, cambian ni quitan juegos de PS1: sus carpetas son de quien las puso.
 - Aún falta el motor web detrás del mismo contrato, y capturar.
 
 Probado en la laptop, en una pantalla oculta: los cuatro juegos arrancan sin BIOS; pausar, seguir, guardar en pausa, reiniciar, cerrar y retomar con Crash; pasar de PS1 a KOF 2003; matar RetroArch y Shell; reiniciar el servidor con el juego abierto; apagar guardando antes; pulsar la guía dos veces seguidas. Unos 230 MB de memoria. RetroArch no abrió ningún puerto. Los botones calculados coinciden con los perfiles oficiales del control de Xbox 360 y del GameSir G7 Pro.
@@ -173,7 +175,7 @@ Se para aquí hasta tener respuesta.
 1. Contrato común (abrir, pausar, continuar, guardar, cargar, capturar, cerrar y estado) y el motor web adaptado a él.
 2. RetroArch con PS1, sin menús y con un solo juego activo.
 3. Comparación de Super, Advance y Neo Geo contra el motor web, medida en el N5105. Nativo solo donde mejore.
-4. PS1 en el estante, si pasa la prueba.
+4. PS1 en el estante. Hecho.
 5. Dolphin, opcional y al final.
 
 Se para aquí hasta tener respuesta.

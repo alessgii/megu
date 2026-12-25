@@ -7,6 +7,7 @@ import { pipeline } from "node:stream/promises";
 import { inflateRawSync } from "node:zlib";
 import type { FastifyInstance } from "fastify";
 import { boxart } from "./boxart.ts";
+import { natives } from "./nativos.ts";
 
 export type System = "super" | "advance" | "neo";
 const kinds: Record<string, System> = {
@@ -261,30 +262,32 @@ export async function consoles(app: FastifyInstance, data: string) {
     }
     return opened.get(id)!;
   }
+  const { roms: discs } = natives(data);
   const list = () => {
     tidy();
-    return all
-      .flatMap((system) =>
-        files(path.join(roms, folders[system])).flatMap(({ name, stat }) => {
-          const as = plays(system, name, ":" + stat.size + ":" + stat.mtimeMs),
-            left = path.join(saves, folders[system], name + ".state");
-          return as
-            ? [
-                {
-                  file: name,
-                  as,
-                  system,
-                  size: stat.size,
-                  // Cuándo se dejó a medias, si se dejó.
-                  left: fs.existsSync(left) ? fs.statSync(left).mtimeMs : 0,
-                  ...(as !== "neogeo.zip" &&
-                    art.of({ system, file: name, as, where: folders[system] })),
-                },
-              ]
-            : [];
-        }),
-      )
-      .sort((a, b) => a.file.localeCompare(b.file, "es", { numeric: true }));
+    const carts = all.flatMap((system) =>
+      files(path.join(roms, folders[system])).flatMap(({ name, stat }) => {
+        const as = plays(system, name, ":" + stat.size + ":" + stat.mtimeMs),
+          left = path.join(saves, folders[system], name + ".state");
+        return as
+          ? [
+              {
+                file: name,
+                as,
+                system,
+                size: stat.size,
+                // Cuándo se dejó a medias, si se dejó.
+                left: fs.existsSync(left) ? fs.statSync(left).mtimeMs : 0,
+                ...(as !== "neogeo.zip" &&
+                  art.of({ system, file: name, as, where: folders[system] })),
+              },
+            ]
+          : [];
+      }),
+    );
+    return [...carts, ...discs()].sort((a, b) =>
+      a.file.localeCompare(b.file, "es", { numeric: true }),
+    );
   };
   app.get("/roms", async () => list());
   app.get("/roms/:system/:file", async (req, res) => {

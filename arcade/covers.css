@@ -88,3 +88,18 @@
     italic 800 8cqw/1 "Exo 2",
     sans-serif;
 }
+.ma-face.ps1 b {
+  font:
+    800 10cqw / 1 "Manrope Variable",
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.04em;
+  text-shadow: 0 0.05em 0 #0008;
+}
+.ma-face.ps1 small {
+  right: 6cqw;
+  bottom: 4cqh;
+  font:
+    800 6cqw/1 "Manrope Variable",
+    sans-serif;
+}

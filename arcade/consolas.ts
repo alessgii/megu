@@ -1,9 +1,9 @@
-// Las tres consolas del estante: su aparato, su pantalla y la lista de juegos que enseñan.
+// Las consolas del estante: su aparato, su pantalla y la lista de juegos que enseñan.
 import { useSyncExternalStore } from "react";
 import type { Line, Spot } from "./lcd";
 import { arcade } from "./neogeo";
 
-export type System = "super" | "advance" | "neo";
+export type System = "super" | "advance" | "neo" | "ps1";
 export type Rom = {
   file: string;
   // El nombre con el que lo abre el motor.
@@ -131,6 +131,36 @@ export const systems: Record<System, Look> = {
       ["2 JUGADORES", "SEGUNDO MANDO"],
     ],
   },
+  // La abre un programa aparte: aquí no hay motor ni opciones suyas.
+  ps1: {
+    name: "Megu Station",
+    brand: "MEGU STATION",
+    kinds: "DATA/ROMS/PS1",
+    accept: "",
+    screen: [320, 200],
+    core: "",
+    options: {},
+    w: 1000,
+    h: 880,
+    hole: [230, 62, 540, 338],
+    size: 1.02,
+    colors: ["#6f78b8", "#141a3a"],
+    body: "#d9d7d0",
+    ink: {
+      back: "#11152c",
+      line: "#181d3a",
+      bar: "#4a5596",
+      on: "#7fe0c3",
+      text: "#f2f1ec",
+    },
+    help: [
+      ["CRUCETA O PALANCA", "MOVER"],
+      ["A / B", "EQUIS / CIRCULO"],
+      ["X / Y", "CUADRADO / TRIANGULO"],
+      ["LB / RB", "L1 / R1"],
+      ["LT / RT", "L2 / R2"],
+    ],
+  },
 };
 export const isSystem = (s: string): s is System => s in systems;
 
@@ -214,7 +244,8 @@ export const gamesOf = (system: System) =>
 export const hasBios = () => (roms || []).some((r) => r.as === BIOS);
 const kof = /^kof(9[4-9]|200[0-3])/;
 export function titleOf({ file, system }: Pick<Rom, "file" | "system">) {
-  const bare = file.replace(/\.[^.]+$/, ""),
+  // Los de PS1 son carpetas: un punto en el nombre no es una extensión.
+  const bare = system === "ps1" ? file : file.replace(/\.[^.]+$/, ""),
     known = system === "neo" && arcade(file);
   if (known)
     return (
@@ -468,6 +499,20 @@ ${cross(142, 230, 46, "#0a3b46", "#e9f8fa")}
 ${round(1098, 196, 42, "#ff9d7a", "#0a3b46")}${round(990, 246, 42, "#ff9d7a", "#0a3b46")}<g fill="#0a4b58" font-size="22" font-weight="800" text-anchor="middle"><text x="1098" y="268">A</text><text x="990" y="318">B</text></g>
 <g fill="#0a3b46"><rect x="112" y="402" width="62" height="24" rx="12"/><rect x="112" y="452" width="62" height="24" rx="12"/></g><g fill="#e9f8fa"><rect x="112" y="397" width="62" height="24" rx="12"/><rect x="112" y="447" width="62" height="24" rx="12"/></g><g fill="#d6fbff" font-size="13" font-weight="800" letter-spacing="1"><text x="184" y="415">START</text><text x="184" y="465">SELECT</text></g>
 <path d="M972 440l22 60M996 432l22 60M1020 424l22 60M1044 416l22 60M1068 408l22 60" stroke="#0a4b58" stroke-width="9" stroke-linecap="round"/>`,
+  // Consola de discos, redonda y clara, con su pantalla plegable abierta.
+  ps1: () => `<defs>
+<linearGradient id="mpA" x2="0" y2="1"><stop stop-color="#f4f2ec"/><stop offset=".55" stop-color="#d6d3ca"/><stop offset="1" stop-color="#a9a59b"/></linearGradient>
+<linearGradient id="mpB" x2="0" y2="1"><stop stop-color="#c9c6bd"/><stop offset="1" stop-color="#8f8b82"/></linearGradient>
+<linearGradient id="mpC" x2=".6" y2="1"><stop stop-color="#eceae3"/><stop offset="1" stop-color="#bcb8ae"/></linearGradient></defs>
+<rect x="176" y="10" width="648" height="452" rx="44" fill="url(#mpA)"/><path d="M182 50Q184 15 222 15H778Q816 15 818 50" fill="none" stroke="#fff" stroke-width="4"/><rect x="204" y="36" width="592" height="390" rx="24" fill="#1a1b22"/><rect x="230" y="62" width="540" height="338" fill="#24262f"/>
+${label(500, 448, 15, "#7b776e", "megu station", 'letter-spacing="3"')}<circle class="ma-on" cx="782" cy="443" r="6" fill="#4fd6a8"/>
+<path d="M250 456H750V496H250Z" fill="#6f6b63"/><path d="M286 456v40M714 456v40" stroke="#55524b" stroke-width="6"/>
+<path d="M150 486H850Q930 486 950 560L984 742Q992 800 930 800H70Q8 800 16 742L50 560Q70 486 150 486Z" fill="url(#mpA)"/><path d="M152 491H848Q926 491 945 560" fill="none" stroke="#fff" stroke-width="4"/><path d="M16 744Q8 860 92 868H908Q992 860 984 744Q990 800 930 800H70Q10 800 16 744Z" fill="url(#mpB)"/>
+<ellipse cx="500" cy="636" rx="262" ry="122" fill="#a29e94"/><ellipse cx="500" cy="630" rx="262" ry="122" fill="url(#mpC)"/><ellipse cx="500" cy="630" rx="262" ry="122" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="3"/><ellipse cx="500" cy="630" rx="196" ry="88" fill="none" stroke="#a29e94" stroke-width="4"/>
+<path fill="#8d897f" d="M452 658 463 602h15l22 30 22-30h15l11 56h-17l-6-30-25 32-25-32-6 30Z"/>
+<ellipse cx="146" cy="688" rx="62" ry="34" fill="#8f8b82"/><ellipse cx="146" cy="680" rx="62" ry="34" fill="#dfdcd4"/><path class="ma-on" d="M146 664v16" stroke="#3fae86" stroke-width="7" stroke-linecap="round"/><path d="M130 670a20 12 0 1 0 32 0" fill="none" stroke="#6f6b63" stroke-width="5" stroke-linecap="round"/>
+<ellipse cx="854" cy="688" rx="62" ry="34" fill="#8f8b82"/><ellipse cx="854" cy="680" rx="62" ry="34" fill="#dfdcd4"/><path d="M836 682h36l-18-16ZM836 690h36" fill="#6f6b63" stroke="#6f6b63" stroke-width="4" stroke-linejoin="round"/>
+${[150, 560].map((x) => `<rect x="${x}" y="812" width="290" height="40" rx="12" fill="#5c5952"/><rect x="${x + 14}" y="820" width="118" height="24" rx="8" fill="#26272d"/><path d="M${x + 30} 832h86" stroke="#8b877c" stroke-width="5" stroke-dasharray="5 9"/><rect x="${x + 150}" y="823" width="126" height="18" rx="4" fill="#26272d"/>`).join("")}`,
   // Mueble de salón recreativo.
   neo: () => `<defs>
 <linearGradient id="mnA" x2="0" y2="1"><stop stop-color="#34323b"/><stop offset="1" stop-color="#131217"/></linearGradient>

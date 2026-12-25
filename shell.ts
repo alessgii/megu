@@ -2,10 +2,9 @@
 // Solo existe si el equipo es la consola: sin MEGU_SHELL, Megu funciona como siempre.
 import net from "node:net";
 import type { ServerResponse } from "node:http";
+import { createReadStream } from "node:fs";
 import type { FastifyInstance } from "fastify";
-import fs from "node:fs";
 import { z } from "zod";
-import { shape } from "./boxart.ts";
 import { natives, type Native } from "./nativos.ts";
 
 const socket = process.env.MEGU_SHELL;
@@ -48,7 +47,12 @@ const context = z.object({
 });
 export type Context = z.infer<typeof context>;
 // Un juego nativo delante. Solo lo pone Shell, por su socket: una página no puede.
-export type Playing = { app: "nativo"; titulo: string; imagen?: string };
+export type Playing = {
+  app: "nativo";
+  id: string;
+  titulo: string;
+  imagen?: string;
+};
 
 // Una sesión por página abierta. La guía de Shell es de la pantalla en la que corre: solo ve esa.
 type Session = { ear: ServerResponse; tv: boolean; context?: Context };
@@ -116,6 +120,7 @@ function follow(path: string, find: (id: string) => Native | undefined) {
     if (!g && !native) return;
     native = g && {
       app: "nativo",
+      id: g.id,
       titulo: g.title,
       ...(g.cover && { imagen: face(g) }),
     };
@@ -160,11 +165,12 @@ const page = z.object({
   pantalla: z.literal("consola").optional(),
 });
 const face = (g: Native) =>
-  "/caratulas/" + g.id.split("/").map(encodeURIComponent).join("/");
+  "/caratulas/" +
+  g.id.split("/").map(encodeURIComponent).join("/") +
+  "?v=" +
+  g.cover!.v;
 export function shell(app: FastifyInstance, data: string) {
-  if (!socket) return;
   const games = natives(data);
-  follow(socket, games.find);
   app.get("/nativos", async () =>
     games.list().map((g) => ({
       id: g.id,
@@ -179,6 +185,11 @@ export function shell(app: FastifyInstance, data: string) {
         .parse(req.body),
       g = games.find(id);
     if (!g) return res.code(404).send({ error: "Ese juego ya no está" });
+    // En una computadora sin Shell se ven, pero no hay quien los abra.
+    if (!socket)
+      return res
+        .code(409)
+        .send({ error: "Los juegos de PS1 se abren en la consola de la tele" });
     const error = await order({
       type: "abrir",
       id: g.id,
@@ -190,15 +201,19 @@ export function shell(app: FastifyInstance, data: string) {
     return { ok: true };
   });
   app.get("/caratulas/ps1/:file", async (req, res) => {
-    const g = games.find("ps1/" + (req.params as { file: string }).file),
-      bytes = g?.cover && fs.readFileSync(g.cover),
-      s = bytes && shape(bytes);
-    if (!s) return res.code(404).send({ error: "Ese juego no tiene portada" });
+    const cover = games.find(
+      "ps1/" + (req.params as { file: string }).file,
+    )?.cover;
+    if (!cover)
+      return res.code(404).send({ error: "Ese juego no tiene portada" });
+    // La dirección lleva la versión: si cambia la imagen, se pide otra.
     return res
-      .type("image/" + (s.type === "jpg" ? "jpeg" : s.type))
-      .header("cache-control", "no-cache")
-      .send(bytes);
+      .type(cover.type)
+      .header("cache-control", "private, max-age=31536000, immutable")
+      .send(createReadStream(cover.file));
   });
+  if (!socket) return;
+  follow(socket, games.find);
   app.get("/shell/:who", (req, res) => {
     const me = who.parse((req.params as any).who),
       r = res.raw,

@@ -700,13 +700,19 @@ test("nativos: el navegador dice cuál y nada más; lo de delante lo cuenta Shel
   writeFileSync(dir + "/bueno.cue", 'FILE "a.bin" BINARY\n');
   mkdirSync(tmp + "/roms/ps1/Vacía");
   const list = await (await fetch(base + "nativos")).json();
-  assert.deepEqual(list, [
-    {
-      id: "ps1/Juego (Europe)",
-      titulo: "Juego",
-      imagen: "/caratulas/ps1/Juego%20(Europe)",
-    },
-  ]);
+  assert.equal(list.length, 1);
+  assert.equal(list[0].id, "ps1/Juego (Europe)");
+  assert.equal(list[0].titulo, "Juego");
+  assert.match(list[0].imagen, /^\/caratulas\/ps1\/Juego%20\(Europe\)\?v=\d+$/);
+  // Los mismos, como los pide el estante, y cuáles tienen partida.
+  const left = tmp + "/roms/partidas/ps1/Juego (Europe)";
+  mkdirSync(left, { recursive: true });
+  writeFileSync(left + "/bueno.state", "x");
+  const [shown] = await (await fetch(base + "roms")).json();
+  assert.equal(shown.file, "Juego (Europe)");
+  assert.equal(shown.system, "ps1");
+  assert.equal(shown.cover.w, 300);
+  assert.ok(shown.left > 0);
   const face = await fetch(new URL(list[0].imagen, base));
   assert.equal(face.headers.get("content-type"), "image/png");
   const open = (body: object) =>

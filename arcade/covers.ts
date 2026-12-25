@@ -7,6 +7,7 @@ export const boxes: Record<System, number> = {
   super: 1.4,
   advance: 1,
   neo: 0.71,
+  ps1: 1,
 };
 export const ratioOf = (rom: Rom) =>
   rom.cover ? rom.cover.w / rom.cover.h : boxes[rom.system];
@@ -16,8 +17,18 @@ export const coverUrl = (rom: Rom) =>
     : undefined;
 
 // Anchura media de una letra respecto a su altura, según la tipografía.
-const wide: Record<System, number> = { super: 0.6, advance: 0.56, neo: 0.51 };
-const tall: Record<System, number> = { super: 1, advance: 0.98, neo: 1.02 };
+const wide: Record<System, number> = {
+  super: 0.6,
+  advance: 0.56,
+  neo: 0.51,
+  ps1: 0.62,
+};
+const tall: Record<System, number> = {
+  super: 1,
+  advance: 0.98,
+  neo: 1.02,
+  ps1: 1,
+};
 // Reparte el título en las líneas con las que sale más grande.
 export function lay(
   title: string,
@@ -95,6 +106,22 @@ const paint: Record<System, (n: number) => string> = {
       ][(n + i) % 3];
     }
     return `<rect width="100" height="71.4" fill="${back}"/><g opacity=".75">${bits}</g><path d="M0 62.400h100v9H0Z" fill="${dark}"/>${colors.map((c, i) => `<path d="M${i * 25} 60.400h25v2h-25Z" fill="${c}"/>`).join("")}`;
+  },
+  // Los primeros polígonos: una cordillera de triángulos.
+  ps1(n) {
+    const [sky, a, b] = [
+      ["#2a2f63", "#5d6bc0", "#8f9ce6"],
+      ["#4a2548", "#a5527f", "#e08aa8"],
+      ["#123c45", "#2b8180", "#79d0b8"],
+      ["#4b2f22", "#b3663c", "#f0ae73"],
+    ][n % 4];
+    let land = "";
+    for (let i = 0; i < 6; i++) {
+      const x = i * 20 - 4,
+        y = 34 + ((n >>> i) % 26);
+      land += `<path d="M${x} ${y}L${x - 18} 100H${x + 6}Z" fill="${a}"/><path d="M${x} ${y}L${x + 6} 100H${x + 24}Z" fill="${i % 2 ? b : sky}"/>`;
+    }
+    return `<rect width="100" height="100" fill="${sky}"/><circle cx="${20 + (n % 60)}" cy="26" r="13" fill="${b}"/>${land}`;
   },
   // Gel de color con burbujas.
   advance(n) {

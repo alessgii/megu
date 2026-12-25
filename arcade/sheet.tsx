@@ -14,6 +14,7 @@ import {
   type System,
 } from "./consolas";
 import { play, useKeys } from "./kit";
+import { isNative } from "./native";
 import { pointed, useGamepad, useLook, useMenu, type Row } from "./room";
 
 // Un mando no puede abrir la ventana de archivos: el navegador solo lo permite con teclado o ratón.
@@ -28,6 +29,7 @@ export default function Sheet({
   close,
   tell,
   browse,
+  fresh,
   learn,
 }: {
   system: System;
@@ -35,6 +37,8 @@ export default function Sheet({
   close: () => void;
   tell: (text: string) => void;
   browse: () => void;
+  // Un juego nativo, sin su partida.
+  fresh: (file: string) => void;
   learn: () => void;
 }) {
   useRoms();
@@ -56,34 +60,43 @@ export default function Sheet({
                   text: "Jugar desde el principio",
                   act: () => {
                     close();
+                    if (isNative(system)) return fresh(rom.file);
                     begin.fresh = rom.file;
                     navigate({ page: "Arcade", game: system, rom: rom.file });
                   },
                 },
               ]
             : []),
-          {
-            id: "cover",
-            text: "Cambiar portada",
-            act: () => (allowed() ? image.current?.click() : tell(pointless)),
-          },
-          ...(rom.cover?.own
-            ? [
+          // Las carpetas de PS1 son de quien las puso: aquí no se cambian ni se borran.
+          ...(isNative(system)
+            ? []
+            : ([
                 {
-                  id: "uncover",
-                  text: "Quitar mi portada",
-                  act: () => void putCover(rom).then(tell),
+                  id: "cover",
+                  text: "Cambiar portada",
+                  act: () =>
+                    allowed() ? image.current?.click() : tell(pointless),
                 },
-              ]
-            : []),
-          { id: "remove", text: "Quitar juego", act: () => go("remove") },
+                ...(rom.cover?.own
+                  ? [
+                      {
+                        id: "uncover",
+                        text: "Quitar mi portada",
+                        act: () => void putCover(rom).then(tell),
+                      },
+                    ]
+                  : []),
+                { id: "remove", text: "Quitar juego", act: () => go("remove") },
+              ] as Row[])),
         ]
       : [],
     general: Row[] = [
       { id: "add", text: "Agregar juego", act: browse },
-      ...look.rows.map((r) =>
-        r.id === "full" ? { ...r, text: "Pantalla completa" } : r,
-      ),
+      ...look.rows
+        .filter((r) => !isNative(system) || r.id === "full")
+        .map((r) =>
+          r.id === "full" ? { ...r, text: "Pantalla completa" } : r,
+        ),
       { id: "controls", text: "Controles", act: () => go("controls") },
     ],
     rows: Row[] =
@@ -169,7 +182,7 @@ export default function Sheet({
           </>
         ) : (
           <>
-            {rom && <h2>{titleOf(rom)}</h2>}
+            {!!about.length && <h2>{titleOf(rom!)}</h2>}
             {rows.filter((r) => about.includes(r)).map(line)}
             <h2>{it.name}</h2>
             {system === "neo" && !hasBios() && (

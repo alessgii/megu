@@ -10,6 +10,8 @@ import ConsoleGame from "./play-console";
 import MinesGame from "./play-mines";
 import SnakeGame from "./play-snake";
 import TetrisGame from "./play-tetris";
+import { isNative } from "./native";
+import { navigate } from "../route";
 import { hurry, played, session } from "./session";
 import ShelfPage from "./shelf";
 
@@ -44,8 +46,16 @@ export default function Arcade({
   active: boolean;
 }) {
   // Una consola sin juego puesto es el estante, abierto por ella. Con uno, «neo/kof98.zip».
-  const at = games[game] ? game : "";
-  game = !isSystem(at) ? at : rom ? at + "/" + rom : "";
+  const at = games[game] || isSystem(game) ? game : "",
+    disc = isNative(at) ? rom : "";
+  game = !isSystem(at) ? at : rom && !disc ? at + "/" + rom : "";
+  // Un juego nativo no es un sitio de Megu: se pide al estante y la dirección se queda en él.
+  const [wanted, want] = useState("");
+  useEffect(() => {
+    if (!disc) return;
+    want(disc);
+    navigate({ page: "Arcade", game: at }, true);
+  }, [disc]);
   // El juego sigue montado mientras la cámara sale de él.
   const [{ shown, flight }, show] = useState<{
       shown: string;
@@ -123,7 +133,8 @@ export default function Arcade({
   return (
     <>
       <ShelfPage
-        {...{ game, at, active, room }}
+        {...{ game, at, active, room, wanted }}
+        took={() => want("")}
         guided={guide}
         change={(shown, flight) => show({ shown, flight })}
       />
@@ -144,8 +155,9 @@ export default function Arcade({
           {...{ shown, at, active, close }}
           ran={was.current}
           swap={(id) => {
-            hurry(id);
             open(false);
+            if (isNative(id.split("/")[0])) return visit(id);
+            hurry(id);
             cover(true);
             turn(id);
           }}

@@ -289,6 +289,63 @@ const hall = () => {
   );
 };
 
+// Megu Station: un mundo de los primeros polígonos, al caer la tarde.
+const lands = () => {
+  let seed = 23;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const tri = (fill: string, ...p: number[]) =>
+    `<path d="M${p.map((n) => n.toFixed()).join(" ")}Z" fill="${fill}" stroke="${fill}" stroke-width="1"/>`;
+  // Cada pico, con su cara a la luz y la otra en sombra. En el centro son bajos: ahí va el juego.
+  const range = (n: number, base: number, high: number, tones: string[]) =>
+    times(n, (i) => {
+      const w = W / (n - 2),
+        x = (i - 0.5) * w,
+        far = Math.abs(x - W / 2) / (W / 2),
+        y = base - high * (0.3 + far * 0.7) * (0.65 + random() * 0.35),
+        fold = x + (random() - 0.5) * w * 0.5,
+        half = base - (base - y) * 0.42;
+      return (
+        tri(tones[0], x, y, x - w, base, fold, base) +
+        tri(tones[1], x, y, fold, base, x + w, base) +
+        tri(tones[2], x, y, fold, half, x + w * 0.44, half + 20)
+      );
+    });
+  const solid = (x: number, y: number, k: number, inside: string) =>
+    `<g transform="translate(${x} ${y}) scale(${k})">${inside}</g>`;
+  // Un cono, un cubo, una bola y una estrella, con las caras contadas.
+  const cone =
+      tri("#7fe0c3", 0, -70, -58, 44, 6, 62) +
+      tri("#3f9f8b", 0, -70, 6, 62, 60, 36),
+    cube =
+      tri("#f6a9c4", -8, -66, -66, -34, -4, 0, 56, -36) +
+      tri("#d9688f", -66, -34, -4, 0, -4, 70, -62, 32) +
+      tri("#9a3f68", -4, 0, 56, -36, 52, 32, -4, 70),
+    ball =
+      tri("#ffd0a8", -26, -60, 28, -62, 8, -18, -44, -14) +
+      tri("#f59a76", -44, -14, 8, -18, 18, 34, -30, 48) +
+      tri("#f59a76", -26, -60, -44, -14, -64, 2, -56, -32) +
+      tri("#d8705c", -44, -14, -64, 2, -52, 34, -30, 48) +
+      tri("#d8705c", 28, -62, 8, -18, 62, -4, 58, -34) +
+      tri("#a94a52", 8, -18, 18, 34, 48, 40, 62, -4) +
+      tri("#8a3a4c", -30, 48, 18, 34, 48, 40, 16, 64),
+    gem =
+      tri("#b5c4ff", 0, -74, -48, -6, 6, 8) +
+      tri("#7f93ea", 0, -74, 6, 8, 48, -10) +
+      tri("#5a6cc6", 0, 74, -48, -6, 6, 8) +
+      tri("#3d4a96", 0, 74, 6, 8, 48, -10);
+  return svg(
+    `<defs><linearGradient id="laA" x2="0" y2="1"><stop stop-color="#10163a"/><stop offset=".5" stop-color="#4d4a8f"/><stop offset=".82" stop-color="#c8788f"/><stop offset="1" stop-color="#ffbe8d"/></linearGradient><linearGradient id="laB" x2="0" y2="1"><stop stop-color="#2b3a6b"/><stop offset=".3" stop-color="#1a2450"/><stop offset="1" stop-color="#0d1330"/></linearGradient></defs><rect width="${W}" height="720" fill="url(#laA)"/>` +
+      `<path d="M880 430h160l94 94v110H786V524Z" fill="#ffd9a6" fill-opacity=".85"/>` +
+      range(13, 722, 330, ["#8a6aa6", "#5b4a8c", "#a884b4"]) +
+      range(9, 736, 250, ["#4b5596", "#2c3570", "#6472b4"]) +
+      `<rect y="722" width="${W}" height="${H - 722}" fill="url(#laB)"/>` +
+      solid(190, 300, 1.05, cone) +
+      solid(420, 218, 0.62, ball) +
+      solid(1500, 226, 0.66, gem) +
+      solid(1735, 318, 1, cube),
+  );
+};
+
 export const backdrops: Record<string, () => string> = {
   tetris: well,
   snake: crystal,
@@ -297,6 +354,7 @@ export const backdrops: Record<string, () => string> = {
   super: room,
   advance: shell,
   neo: hall,
+  ps1: lands,
 };
 
 // ---------- Sonido ----------
@@ -417,6 +475,26 @@ export const voices: Record<string, Voices> = {
     step: [one("sine", 0.08, [1109, 0, 0.05, 1480])],
     go: [
       one("sine", 0.1, [1109, 0, 0.1], [1480, 0.08, 0.1], [2217, 0.16, 0.36]),
+    ],
+  },
+  // Un acorde grave que se abre y unas campanas de cristal.
+  ps1: {
+    arrive: [
+      one("sine", 0.12, [65, 0, 0.9], [98, 0.05, 0.85]),
+      one("triangle", 0.04, [262, 0.1, 0.6], [392, 0.16, 0.6]),
+      one("sine", 0.05, [1175, 0.24, 0.4], [1568, 0.34, 0.5]),
+    ],
+    step: [one("sine", 0.08, [784, 0, 0.05, 1175], [1568, 0.04, 0.08])],
+    go: [
+      one("sine", 0.13, [65, 0, 0.7, 98]),
+      one(
+        "sine",
+        0.07,
+        [784, 0, 0.12],
+        [1175, 0.1, 0.12],
+        [1568, 0.2, 0.12],
+        [2349, 0.3, 0.45],
+      ),
     ],
   },
   // La moneda que cae y el bajo de la máquina.

@@ -29,6 +29,7 @@ const spaces: Record<System, { tall: number; pitch: number }> = {
   neo: { tall: 0.77, pitch: 0.44 },
   super: { tall: 0.68, pitch: 0.64 },
   advance: { tall: 0.56, pitch: 0.44 },
+  ps1: { tall: 0.6, pitch: 0.46 },
 };
 
 export function mountRow(

@@ -82,6 +82,12 @@ function chosen(hash: string): Place {
   return slug === "arcade" ? { page: "Arcade", game, rom } : {};
 }
 
+// Empieza o termina un juego nativo. El estante lo espera.
+function native(on: boolean) {
+  rest(on);
+  window.dispatchEvent(new CustomEvent("megu-native", { detail: on }));
+}
+
 // Se escucha solo en la consola. Los pasos de la guía llegan como sucesos de la página.
 export function useShell(on: boolean) {
   useEffect(() => {
@@ -95,7 +101,7 @@ export function useShell(on: boolean) {
         again();
       } else if (what.type === "nativo") {
         // Hay un juego delante: esta página no debe moverse con sus botones.
-        rest(what.on);
+        native(what.on);
       } else if (what.type === "ajustes") {
         for (const [k, v] of Object.entries(what.store as object))
           if (k.startsWith("arcade-")) localStorage.setItem(k, String(v));
@@ -115,7 +121,7 @@ export function useShell(on: boolean) {
     };
     ear.onerror = () => {
       line = false;
-      rest(false);
+      native(false);
       shellIs(false);
     };
     // Los avisos del mando también salen por encima.

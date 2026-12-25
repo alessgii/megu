@@ -238,6 +238,8 @@ export default function Guide({
   // Solo en la consola: qué hay debajo, tal como lo cuenta su pantalla.
   place?: {
     title: string;
+    // Cuál es, si es un juego del estante: no sale entre los recientes.
+    id?: string;
     note?: string;
     image?: string;
     // Cómo se dice «Seguir» aquí.
@@ -296,7 +298,9 @@ export default function Guide({
     game = shown ? session() : undefined,
     // En la consola, salir es apagar el equipo.
     kiosk = !!useApp().d.kiosk,
-    others = recent().filter((r) => r.id !== shown && about(r.id).title),
+    others = recent().filter(
+      (r) => r.id !== shown && r.id !== place?.id && about(r.id).title,
+    ),
     last = others[0],
     half = useHalf();
 

@@ -540,7 +540,7 @@ test("arcade en el navegador: snake, tetris y buscaminas", async (t) => {
       await p.locator(".room").waitFor({ state: "detached" });
       await shelf.waitFor();
       // Los clásicos están abajo del todo, uno al lado del otro.
-      for (let i = 0; i < 3; i++) await p.keyboard.press("ArrowDown");
+      for (let i = 0; i < 4; i++) await p.keyboard.press("ArrowDown");
       for (let i = 0; i < 4; i++) {
         if ((await shelf.locator(".here h1").innerText()) === name) break;
         await p.keyboard.press("ArrowRight");
@@ -553,7 +553,7 @@ test("arcade en el navegador: snake, tetris y buscaminas", async (t) => {
   await shelf.waitFor();
   // La primera vez se abre por la primera consola.
   assert.equal(await p.locator(".ma").getAttribute("data-scene"), "neo");
-  for (let i = 0; i < 3; i++) await p.keyboard.press("ArrowDown");
+  for (let i = 0; i < 4; i++) await p.keyboard.press("ArrowDown");
   assert.equal(await shelf.locator(".here h1").innerText(), "Tetris");
   await p.keyboard.press("Enter");
   await p.goBack();
@@ -936,12 +936,12 @@ test("estante: consolas arriba y los clásicos en una sola parada", async (t) =>
     await p.evaluate(() => localStorage.removeItem("arcade-recent"));
     await p.goto(base + "#/arcade");
     await at("neo");
-    for (const id of ["advance", "super", "tetris"]) {
+    for (const id of ["ps1", "advance", "super", "tetris"]) {
       await p.keyboard.press("ArrowDown");
       await at(id);
     }
     // Una sola entrada para los cuatro, y debajo no hay nada.
-    assert.equal(await p.locator(".ma-minis i").count(), 4);
+    assert.equal(await p.locator(".ma-minis i").count(), 5);
     assert.ok(await p.locator(".ma-next").isDisabled());
     await p.keyboard.press("ArrowDown");
     await at("tetris");
@@ -980,6 +980,59 @@ test("estante: consolas arriba y los clásicos en una sola parada", async (t) =>
     await at("super");
   }
   assert.deepEqual(errors, []);
+});
+test("estante: PS1 enseña sus juegos y dice por qué no se abren aquí", async (t) => {
+  const { p, base, errors, tmp } = await open(t, 4393),
+    dir = tmp + "/roms/ps1/Juego Vol. 2 (Europe)";
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(dir + "/a.bin", "x");
+  writeFileSync(dir + "/a.cue", 'FILE "a.bin" BINARY\n');
+  copyFileSync("tests/portada.png", dir + "/portada.png");
+  await p.addInitScript(() => (localStorage["arcade-boot"] = "none"));
+  const view = p.locator(".ma-scene.here"),
+    ready = p.locator(".ma.vis:not(.play)[data-scene=ps1]");
+  // La dirección de un juego nativo lleva a su sitio en el estante.
+  await p.goto(
+    base + "#/arcade/ps1/" + encodeURIComponent("Juego Vol. 2 (Europe)"),
+  );
+  await p.waitForURL(/#\/arcade\/ps1$/);
+  await p
+    .locator(".ma-notice", { hasText: "se abren en la consola" })
+    .waitFor();
+  await ready.waitFor();
+  assert.equal(await view.locator("h1").innerText(), "Juego Vol. 2");
+  assert.equal(
+    await p.evaluate(() => localStorage["arcade-recent"]),
+    undefined,
+  );
+  // Agregar explica cómo; en las opciones no se puede quitar ni cambiar nada de sus carpetas.
+  await p.keyboard.press("y");
+  await p.locator(".ma-notice", { hasText: "data/roms/ps1" }).waitFor();
+  await p.keyboard.press("x");
+  const sheet = p.getByRole("dialog", { name: "Opciones" });
+  await sheet.waitFor();
+  assert.deepEqual(
+    (await sheet.locator("button span").allInnerTexts()).sort(),
+    ["Agregar juego", "Controles", "Pantalla completa"],
+  );
+  await p.keyboard.press("Escape");
+  await sheet.waitFor({ state: "detached" });
+  const gone = await fetch(
+    base + "roms/ps1/" + encodeURIComponent("Juego Vol. 2 (Europe)"),
+    { method: "DELETE" },
+  );
+  assert.equal(gone.status, 400);
+  assert.ok(existsSync(dir + "/a.bin"));
+  // Al pulsar jugar tampoco se queda parado. El 409 lo escribe Chromium en su consola.
+  await p.keyboard.press("Enter");
+  await p
+    .locator(".ma-notice", { hasText: "se abren en la consola" })
+    .waitFor();
+  await ready.waitFor();
+  assert.deepEqual(
+    errors.filter((e) => !e.includes("/nativos/abrir")),
+    [],
+  );
 });
 test("aviso del mando: nunca hay dos, y el texto cambia dentro del círculo", async (t) => {
   const { p, base, errors } = await open(t, 4394);
@@ -1541,14 +1594,15 @@ test("consolas en el navegador: agregar, elegir, quitar y partidas", async (t) =
   assert.match(await policy("emu.html"), /frame-ancestors 'self'/);
   assert.match(await policy(""), /frame-ancestors 'none'/);
 
+  // Con alguien siempre a la escucha, y desde antes de pulsar nada, Playwright no deja de
+  // interceptar la ventana de archivos.
+  p.on("filechooser", () => {});
   await p.goto(base + "#/arcade/advance");
   const at2 = (name: string) => p.getByRole("button", { name, exact: true }),
     now = p.locator(".ma.vis .here .now");
   const is = (name: string) =>
     wait(async () => (await now.getAttribute("aria-label")) === name);
   await is("Prueba");
-  // Con alguien siempre a la escucha, Playwright no deja de interceptar la ventana de archivos.
-  p.on("filechooser", () => {});
   const files = async (key: string) => {
     const [chooser] = await Promise.all([
       p.waitForEvent("filechooser"),

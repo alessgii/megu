@@ -358,6 +358,104 @@
     0 0 calc(var(--high) * 0.16) 14px #d8fff9;
 }
 
+/* Megu Station: cajas de CD. La elegida se queda de pie sobre la consola y asoma su disco. */
+.ma-scene[data-id="ps1"] {
+  --shade: #141a3a;
+  --dim: 0.5;
+}
+.ma-scene[data-id="ps1"].many .ma-dev {
+  width: calc(var(--high) * 1.62);
+  top: auto;
+  bottom: calc(var(--room) * -0.03);
+  clip-path: inset(54% 0 -8% 0);
+  transform: translate(-50%, 0) translateY(96vh);
+}
+.ma-scene[data-id="ps1"].many.above .ma-dev {
+  transform: translate(-50%, 0) translateY(-96vh);
+}
+.ma-scene[data-id="ps1"].many.here .ma-dev {
+  transform: translate(-50%, 0);
+}
+.ma-scene[data-id="ps1"] .ma-row {
+  perspective: 1600px;
+}
+.ma-scene[data-id="ps1"] .ma-tile {
+  /* Apoyada en la consola, mida lo que mida la pantalla. */
+  top: auto;
+  bottom: calc(var(--high) * 0.625 - var(--room) * 0.03);
+  transform: translate(-50%, 0)
+    translate3d(
+      calc(var(--d) * var(--step) + var(--s) * var(--step) * 0.95),
+      calc(var(--high) * 0.13),
+      0
+    )
+    rotateY(calc(var(--s) * -24deg)) scale(0.6);
+}
+.ma-scene[data-id="ps1"] .now {
+  transform: translate(-50%, 0);
+}
+/* El borde negro de la caja y el brillo del plástico. */
+.ma-scene[data-id="ps1"] .ma-tile > span {
+  border-radius: 5px;
+  background: #15161c;
+  box-shadow:
+    calc(var(--high) * -0.05) 0 0 #15161c,
+    calc(var(--high) * -0.05) 0 0 3px #5d6072,
+    0 0 0 3px #5d6072;
+}
+.ma-scene[data-id="ps1"] .now > span {
+  box-shadow:
+    calc(var(--high) * -0.05) 0 0 #1c1d25,
+    calc(var(--high) * -0.05) 0 0 4px #f4f2ec,
+    0 0 0 4px #f4f2ec;
+}
+.ma-scene[data-id="ps1"] .now::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 4%;
+  left: 50%;
+  height: 92%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      #0f1430 0 7%,
+      #eef1fb 7.5% 9%,
+      #9aa2c4 9.5% 17%,
+      #0000 17.5%
+    ),
+    conic-gradient(
+      #dfe4f6,
+      #9fa8cf 22deg,
+      #f7d9ec 48deg,
+      #c4f2e4 70deg,
+      #a8b0d2 100deg,
+      #eef1fb 180deg,
+      #9fa8cf 202deg,
+      #d9e6ff 228deg,
+      #f8e6c8 250deg,
+      #a8b0d2 280deg,
+      #dfe4f6
+    );
+  box-shadow: 0 0 0 2px #6b7296;
+  transform: translateX(14%) rotate(50deg);
+  animation: ma-disc 0.55s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes ma-disc {
+  from {
+    transform: translateX(-50%) rotate(-120deg);
+  }
+}
+/* Al jugar, el disco baja a la consola. */
+.ma.play .ma-scene[data-id="ps1"] .now::before {
+  opacity: 0;
+  transform: translate(-50%, 70%) scale(0.5, 0.2) rotate(300deg);
+  transition:
+    transform 0.6s cubic-bezier(0.5, 0, 0.6, 1),
+    opacity 0.15s 0.45s;
+}
+
 @media (max-width: 700px) {
   .ma.many .ma-rail {
     bottom: 226px;

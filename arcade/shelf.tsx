@@ -7,8 +7,10 @@ import { fade, fly } from "./camera";
 import {
   coverConsole,
   gamesOf,
+  refreshRoms,
   shell,
   systems,
+  titleOf,
   useRoms,
   type System,
 } from "./consolas";
@@ -17,6 +19,7 @@ import { amount, calm, light, remember, seconds, useRecords } from "./kit";
 import Learn from "./learn";
 import { levels } from "./mines";
 import { doubtful, first } from "./pads";
+import { isNative, launch } from "./native";
 import { note, place, trace } from "./position";
 import { coverSnake } from "./play-snake";
 import { coverTetris } from "./play-tetris";
@@ -26,7 +29,10 @@ import Sheet, { add, allowed, pointless } from "./sheet";
 import { mountStand, type Shelf, type Some } from "./stand";
 
 // De arriba abajo: las consolas y, al final, los clásicos.
-const order: System[] = ["neo", "advance", "super"];
+const order: System[] = ["neo", "ps1", "advance", "super"];
+
+// Sus discos no se copian desde la página: son varios archivos, y grandes.
+const howto = "Pon cada juego en su carpeta, en data/roms/ps1";
 
 function useScenes(): Some[] {
   const { book, best } = useRecords();
@@ -127,7 +133,9 @@ function useScenes(): Some[] {
         screen: it.hole,
         device: () => shell(id),
         games: gamesOf(id),
-        info: "Pon tus juegos " + it.kinds.toLowerCase().replaceAll(" ", ", "),
+        info: isNative(id)
+          ? howto
+          : "Pon tus juegos " + it.kinds.toLowerCase().replaceAll(" ", ", "),
       };
     }),
     ...own,
@@ -141,6 +149,8 @@ export default function ShelfPage({
   room,
   change,
   guided,
+  wanted,
+  took,
 }: {
   // El juego abierto y la consola en la que está la dirección.
   game: string;
@@ -151,6 +161,9 @@ export default function ShelfPage({
   change: (shown: string, flight: "" | "in" | "out") => void;
   // El menú guía está abierto: el estante no atiende a nada.
   guided: boolean;
+  // Un juego nativo que se ha pedido desde otro sitio, y cómo decir que ya se atiende.
+  wanted: string;
+  took: () => void;
 }) {
   const { kiosk } = useApp().d,
     scenes = useScenes(),
@@ -193,6 +206,43 @@ export default function ShelfPage({
     for (const id of Object.keys(systems) as System[])
       shelf.current?.update(id, { glass: coverConsole(id) });
   };
+  // Los juegos nativos se abren encima de Megu. El estante espera quieto, con ese juego elegido.
+  const away = useRef(false);
+  async function send(file: string, fresh = false) {
+    if (away.current) return;
+    away.current = true;
+    const made = shelf.current!;
+    made.place("ps1", file);
+    tell("Abriendo " + titleOf({ system: "ps1", file }) + "…");
+    const error = await launch("ps1/" + file, fresh);
+    if (!error) return tell("");
+    tell(error);
+    back();
+  }
+  const back = () => {
+    if (!away.current) return;
+    away.current = false;
+    void refreshRoms();
+    if (state.current.active && !state.current.idle) shelf.current?.settle();
+  };
+  useEffect(() => {
+    const heard = (e: Event) => (e as CustomEvent<boolean>).detail || back();
+    window.addEventListener("megu-native", heard);
+    return () => window.removeEventListener("megu-native", heard);
+  }, []);
+  useEffect(() => {
+    if (!wanted || !active) return;
+    // Primero se termina de salir del juego que hubiera.
+    const t = setInterval(() => {
+      const s = state.current;
+      if (!s.open) return intro.current?.skip();
+      if (s.shown || s.flying || now.current.game) return;
+      clearInterval(t);
+      took();
+      void send(wanted);
+    }, 60);
+    return () => clearInterval(t);
+  }, [wanted, active]);
   // La cámara sigue a la dirección: sirve igual para los botones, el mando y «atrás» del navegador.
   async function travel() {
     const s = state.current;
@@ -256,10 +306,11 @@ export default function ShelfPage({
         classic: before.find((id) => !(id in systems)),
         onPlay(id, rom) {
           if (gone) return;
+          if (isNative(id)) return void send(rom!);
           navigate({ page: "Arcade", game: id, rom });
         },
         onMore: (id, file) => open({ system: id as System, file }),
-        onAdd: browse,
+        onAdd: (id) => (isNative(id) ? tell(howto) : browse()),
         onAsk: kiosk && (() => !gone && ask(true)),
         onExit() {
           if (gone) return;
@@ -352,7 +403,7 @@ export default function ShelfPage({
   }, [active, game]);
   // El aviso se va solo, salvo mientras se copia algo.
   useEffect(() => {
-    if (!notice || notice.startsWith("Copiando")) return;
+    if (!notice || /^(Copiando|Abriendo)/.test(notice)) return;
     const t = setTimeout(() => tell(""), 5000);
     return () => clearTimeout(t);
   }, [notice]);
@@ -393,7 +444,12 @@ export default function ShelfPage({
           {...sheet}
           close={() => open(undefined)}
           tell={tell}
-          browse={browse}
+          browse={() => {
+            if (!isNative(sheet.system)) return browse();
+            open(undefined);
+            tell(howto);
+          }}
+          fresh={(file) => void send(file, true)}
           learn={() => {
             open(undefined);
             teach(true);
