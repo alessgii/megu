@@ -6,7 +6,7 @@
     <gap>0</gap>
     <reuseOutputMode>yes</reuseOutputMode>
   </core>
-  <windowSwitcher show="no" />
+  <windowSwitcher><osd show="no" /></windowSwitcher>
   <!-- Con una tecla y un gesto propios, labwc no pone los suyos: ni menús ni atajos.
        Ctrl+Alt+F2 no depende de esto y sigue abriendo la consola de emergencia. -->
   <keyboard>

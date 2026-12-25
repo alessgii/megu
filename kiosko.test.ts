@@ -63,9 +63,9 @@ async function megu(t: TestContext, port: number, mode?: string) {
 }
 
 test("energía: solo en el kiosko, solo dos órdenes y en prueba no se ejecuta nada", async (t) => {
-  const plain = await megu(t, 4381),
-    trial = await megu(t, 4382, "prueba"),
-    real = await megu(t, 4383, "1");
+  const plain = await megu(t, 4341),
+    trial = await megu(t, 4342, "prueba"),
+    real = await megu(t, 4343, "1");
   assert.equal((await plain.order("poweroff")).status, 403);
   assert.deepEqual(await (await trial.order("reboot")).json(), {
     simulated: true,
@@ -84,8 +84,8 @@ test("energía: solo en el kiosko, solo dos órdenes y en prueba no se ejecuta n
 });
 
 test("Apagar: pregunta con mando y teclado, y en la laptop queda como estaba", async (t) => {
-  const plain = await megu(t, 4384),
-    trial = await megu(t, 4385, "prueba"),
+  const plain = await megu(t, 4344),
+    trial = await megu(t, 4345, "prueba"),
     b = await launch();
   t.after(() => b.close());
   const enter = async (base: string) => {
@@ -165,7 +165,7 @@ test("Apagar: pregunta con mando y teclado, y en la laptop queda como estaba", a
 });
 
 test("navegador: lo suyo queda en data/ y un navegador nuevo lo recibe", async (t) => {
-  const { base, tmp } = await megu(t, 4386),
+  const { base, tmp } = await megu(t, 4346),
     b = await launch();
   t.after(() => b.close());
   const old = await b.newPage();

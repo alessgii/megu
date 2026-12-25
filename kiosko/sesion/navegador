@@ -8,6 +8,8 @@ pulse(){ curl -fsS -m 3 "$url/pulso" 2>/dev/null; }
 
 until pulse >/dev/null; do sleep .2; done
 mkdir -p "$profile"
+# Tras un corte de luz o un cambio de nombre del equipo, Chromium creería que el perfil está en uso.
+pgrep -f -- "--user-data-dir=$profile" >/dev/null || rm -f "$profile"/Singleton{Lock,Socket,Cookie}
 
 flags=(
   --ozone-platform=wayland --kiosk
@@ -15,7 +17,10 @@ flags=(
   --no-first-run --no-default-browser-check --password-store=basic
   --autoplay-policy=no-user-gesture-required
   --disable-session-crashed-bubble --hide-crash-restore-bubble --noerrdialogs
-  --disable-pinch --overscroll-history-navigation=0
+  --disable-pinch --overscroll-history-navigation=0 --hide-scrollbars
+  # Con la TV apagada la página no se frena: así su silencio siempre significa que se colgó.
+  --disable-background-timer-throttling --disable-renderer-backgrounding
+  --disable-backgrounding-occluded-windows
 )
 # Solo mientras se mide: puerto de diagnóstico, en 127.0.0.1.
 [[ -n ${MEGU_MEDIR:-} ]] && flags+=(--remote-debugging-port="$MEGU_MEDIR")
@@ -27,13 +32,17 @@ fi
 "$(command -v chromium-browser || command -v chromium)" "${flags[@]}" "$url/" &
 child=$!
 trap 'kill "$child" 2>/dev/null; wait "$child"; exit 0' TERM INT
-silent=0
+born=$SECONDS alive= silent=0
 while kill -0 "$child" 2>/dev/null; do
-  sleep "${MEGU_LATIDO:-10}" & wait $!
-  # La página pregunta por el estado cada dos segundos. Si calla dos minutos, está colgada.
+  sleep "${MEGU_LATIDO:-5}" & wait $!
+  # La página pregunta por el estado cada dos segundos. Si calla veinte, está colgada.
   age=$(pulse) || continue
-  if ((age > 60000)); then ((++silent)); else silent=0; fi
-  if ((silent >= 6)); then
+  open=$((SECONDS - born))
+  # Un pulso anterior a esta ventana no cuenta: puede que aún se esté abriendo.
+  ((age < open * 1000)) && alive=1
+  if [[ $alive ]]; then ((age > 15000)) && ((++silent)) || silent=0
+  else ((open > 90)) && silent=2; fi
+  if ((silent >= 2)); then
     echo "Megu no se mueve desde hace $((age / 1000)) s: se abre de nuevo"
     kill "$child"
     break

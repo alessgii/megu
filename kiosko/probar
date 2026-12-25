@@ -45,4 +45,4 @@ kill -0 "$server" 2>/dev/null || fail "Megu no arrancó: $trial/servidor.log"
 
 echo "Prueba abierta. Se cierra con la ventana o con Ctrl+C."
 LABWC_UPDATE_ACTIVATION_ENV=0 labwc -C "$here/labwc" -t "Megu · prueba" \
-  -S "$here/sesion/navegador" > "$trial/labwc.log" 2>&1
+  -S "bash -c 'until \"$here/sesion/navegador\"; do sleep 1; kill -0 \$LABWC_PID || break; done'" > "$trial/labwc.log" 2>&1

@@ -70,7 +70,7 @@ Falta por hacer Shell y los motores nativos.
 
 - `megu-consola` (sistema) abre labwc en tty1 con la sesión del usuario `megu`. `megu-servidor`, `megu-navegador` y `megu-sonido` son servicios de ese usuario. Los cuatro se levantan solos.
 - El programa vive en `/opt/megu`, de solo lectura para `megu`. Los datos, en `/home/megu/datos`, y el anime en `/home/megu/Vídeos/Megu`.
-- Si la página calla más de dos minutos, el navegador se cierra y se abre de nuevo (`/pulso`).
+- Si la página calla unos 20 segundos, el navegador se cierra y se abre de nuevo (`/pulso`).
 - Los ajustes del arcade, los recientes y las partidas a medias de los clásicos vivían solo en el navegador. Ahora también van a `data/navegador`. Los récords ya estaban en `data/`.
 - **`xpad` no viene en un Fedora mínimo**: está en `kernel-modules-extra`, y el instalador lo pone.
 - El volumen de una salida nueva es 0,064 en WirePlumber, el 40 % de la barra. Se sube al 80 %.
@@ -95,15 +95,16 @@ Probado en la laptop, sin instalar nada:
 
 - La pregunta de «Apagar» con mando simulado, teclado y ratón, en 1920×1200, 1366×768 y 390×844. Sin modo kiosko no aparece.
 - El servidor solo acepta apagar y reiniciar, y rechaza a otras páginas.
-- `probar`: copia, simulación de apagado, y datos y anime reales montados de solo lectura. Con un labwc y un Chromium de mentira.
+- `probar` con labwc 0.20.2 y Chromium 159 reales, en una pantalla oculta: pantalla completa sin marcos, sonido permitido sin clic, H.264, HEVC de 10 bits y AAC aceptados. Los datos y el anime reales, montados de solo lectura.
 - `empacar`, y que el paquete arranque solo, con los datos dentro.
-- El navegador se reabre si la página calla. La elección de HDMI, con tarjetas simuladas.
+- Con la página rota a propósito, Megu vuelve solo a los 21 segundos, una sola vez. La elección de HDMI, con tarjetas simuladas.
 - La sintaxis de los servicios y la regla de permisos.
 
 Sin probar:
 
 - `instalar`, `quitar` y `estado` no se han ejecutado nunca. Tampoco la M de Plymouth.
-- labwc y Chromium de verdad, el arranque completo y SELinux.
+- `probar` en su ventana y con un control real: solo se ha visto en la pantalla oculta.
+- El arranque completo y SELinux.
 - HDMI, vídeo por hardware, control y Bluetooth reales, memoria, temperatura y cuadros por segundo.
 
 ## Fases
