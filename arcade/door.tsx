@@ -77,17 +77,13 @@ export function PadNews() {
   );
 }
 
-export function Door({
-  enter,
-  close,
-}: {
-  enter: () => void;
-  close: () => void;
-}) {
-  const box = useRef<HTMLDivElement>(null),
-    shut = useRef(close);
+// Flechas, Enter y Escape en una pregunta: con el teclado o traducidos del mando.
+export function useDialogKeys(
+  box: React.RefObject<HTMLElement | null>,
+  close: () => void,
+) {
+  const shut = useRef(close);
   shut.current = close;
-  // Flechas, Enter y Escape: con el teclado o traducidos del mando.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const all = [...box.current!.querySelectorAll("button")],
@@ -96,13 +92,25 @@ export function Door({
       if (e.key !== "Tab") e.stopImmediatePropagation();
       if (/^Arrow/.test(e.key)) {
         e.preventDefault();
-        all[/Right|Down/.test(e.key) ? 1 : 0].focus();
+        const to = at + (/Right|Down/.test(e.key) ? 1 : -1);
+        all[Math.max(0, Math.min(all.length - 1, to))]?.focus();
       } else if (e.key === "Escape") shut.current();
-      else if (e.key === "Enter" && !e.isTrusted) all[Math.max(0, at)].click();
+      else if (e.key === "Enter" && !e.isTrusted) all[Math.max(0, at)]?.click();
     };
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
   }, []);
+}
+
+export function Door({
+  enter,
+  close,
+}: {
+  enter: () => void;
+  close: () => void;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  useDialogKeys(box, close);
   useGamepad({ a: "Enter", start: "Enter", b: "Escape" }, true);
   return (
     <Modal label="¿Entrar a Megu Arcade?" close={close}>

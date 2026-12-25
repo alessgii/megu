@@ -60,7 +60,8 @@ export type Shelf = {
   go: (id: string) => void;
   // Con un panel encima no atiende.
   hush: (on: boolean) => void;
-  off: () => void;
+  // Seguro: ya se ha preguntado.
+  off: (sure?: boolean) => void;
   settle: () => void;
   update: (id: string, data: Partial<Scene>) => void;
   destroy: () => void;
@@ -78,6 +79,8 @@ export function mountStand(opt: {
   onPlay: (id: string, file?: string) => void;
   onMore: (id: string, file?: string) => void;
   onAdd: (id: string) => void;
+  // Si está, antes de apagar se pregunta.
+  onAsk?: () => void;
   onExit: () => void;
 }): Shelf {
   const scenes = opt.scenes.map(
@@ -431,8 +434,13 @@ export function mountStand(opt: {
     sing("step");
     ready();
   }
-  async function exit() {
+  async function exit(sure = false) {
     if (busy || !on) return;
+    if (opt.onAsk && !sure) {
+      hold = 0;
+      kept = true;
+      return opt.onAsk();
+    }
     busy = true;
     hold = 0;
     sweep(1, 900);
@@ -709,7 +717,7 @@ export function mountStand(opt: {
       if (data.games) list(i);
       layout();
     },
-    off: () => void exit(),
+    off: (sure) => void exit(sure),
     destroy() {
       hide();
       watch.disconnect();

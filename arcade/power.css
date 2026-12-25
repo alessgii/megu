@@ -1,0 +1,104 @@
+aside:has(.power) {
+  z-index: 60;
+}
+aside article:has(.power) {
+  width: min(92vw, 860px);
+  overflow: visible;
+}
+/* Al irse, la pantalla se queda en negro con la M. */
+aside:has(.power.gone) {
+  background: #000;
+}
+aside article:has(.power.gone) {
+  background: none;
+  box-shadow: none;
+}
+.power {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  text-align: center;
+}
+.power > :is(h2, p) {
+  grid-column: 1 / -1;
+}
+.power h2 {
+  justify-content: center;
+  margin: 4px 0 14px;
+  font-size: clamp(28px, 4.6vw, 44px);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+}
+.power button {
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
+  min-height: 176px;
+  border-radius: 16px;
+  font-size: 22px;
+  font-weight: 700;
+}
+.power button:not(.primary) {
+  background: #ffffff1f;
+}
+.power button svg {
+  width: 52px;
+  height: 52px;
+}
+.power button:is(:focus, :focus-visible) {
+  outline: 4px solid #fff;
+  outline-offset: 4px;
+}
+.power p {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 10px 0 0;
+  font-size: 18px;
+  color: #cbc5d3;
+}
+.power kbd {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 2.5px solid;
+  border-radius: 50%;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+}
+.power.gone {
+  grid-template-columns: 1fr;
+  justify-items: center;
+}
+.power.gone > svg {
+  width: 168px;
+  height: auto;
+  color: #ff4059;
+}
+.power.gone button {
+  flex-direction: row;
+  gap: 12px;
+  min-height: 64px;
+  margin-top: 12px;
+  padding: 0 34px;
+  font-size: 20px;
+}
+@media (max-width: 620px) {
+  .power {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .power button {
+    flex-direction: row;
+    min-height: 68px;
+    font-size: 20px;
+  }
+  .power button svg {
+    width: 28px;
+    height: 28px;
+  }
+}

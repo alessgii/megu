@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useApp } from "../app";
 import { navigate } from "../route";
 import { boot } from "./boot";
 import { fade, fly } from "./camera";
@@ -19,6 +20,7 @@ import { doubtful, first } from "./pads";
 import { note, place, trace } from "./position";
 import { coverSnake } from "./play-snake";
 import { coverTetris } from "./play-tetris";
+import { PowerAsk } from "./power";
 import { recent } from "./session";
 import Sheet, { add, allowed, pointless } from "./sheet";
 import { mountStand, type Shelf, type Some } from "./stand";
@@ -150,7 +152,8 @@ export default function ShelfPage({
   // El menú guía está abierto: el estante no atiende a nada.
   guided: boolean;
 }) {
-  const scenes = useScenes(),
+  const { kiosk } = useApp().d,
+    scenes = useScenes(),
     { best } = useRecords(),
     shelf = useRef<Shelf>(undefined),
     // Con la animación, un episodio o el protector delante no atiende teclas ni mando.
@@ -163,6 +166,7 @@ export default function ShelfPage({
     }),
     [sheet, open] = useState<{ system: System; file?: string }>(),
     [learning, teach] = useState(false),
+    [asking, ask] = useState(false),
     [notice, tell] = useState(""),
     [over, hover] = useState(false),
     input = useRef<HTMLInputElement>(null),
@@ -256,6 +260,7 @@ export default function ShelfPage({
         },
         onMore: (id, file) => open({ system: id as System, file }),
         onAdd: browse,
+        onAsk: kiosk && (() => !gone && ask(true)),
         onExit() {
           if (gone) return;
           leaving = true;
@@ -303,11 +308,12 @@ export default function ShelfPage({
   useEffect(() => {
     if (!guided) return;
     open(undefined);
+    ask(false);
     intro.current?.skip();
   }, [guided]);
   useEffect(
-    () => shelf.current?.hush(!!sheet || learning || guided),
-    [sheet, learning, guided],
+    () => shelf.current?.hush(!!sheet || learning || asking || guided),
+    [sheet, learning, asking, guided],
   );
   // Desde el menú guía: apagar en cuanto la cámara esté en el estante, o enseñar la guía a Megu.
   useEffect(() => {
@@ -327,6 +333,7 @@ export default function ShelfPage({
     if (!active || game) {
       open(undefined);
       teach(false);
+      ask(false);
     }
   }, [active, game]);
   // A un mando que quizá no entregue la guía se le ofrece aprenderla, una sola vez.
@@ -390,6 +397,15 @@ export default function ShelfPage({
           learn={() => {
             open(undefined);
             teach(true);
+          }}
+        />
+      )}
+      {asking && (
+        <PowerAsk
+          close={() => ask(false)}
+          anime={() => {
+            ask(false);
+            shelf.current?.off(true);
           }}
         />
       )}
