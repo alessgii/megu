@@ -181,21 +181,24 @@ const waiting: News = {
 };
 const typing = (e: KeyboardEvent) =>
   (e.target as Element).matches?.("input, select, textarea");
+// En el anime de la consola, mantener la guía es otra cosa: hasta soltarla no se sabe cuál de las dos era.
+let patient = false;
+export const waitGuide = (on: boolean) => void (patient = on);
 // Mira los mandos siempre, también fuera del arcade, y avisa una vez por pulsación con «megu-guide»
-// y, si no se suelta en tres segundos, con «megu-hold».
+// y, si no se suelta en medio segundo, con «megu-hold».
 export function watchPads() {
   let timer = 0,
     holding = 0,
-    // La tecla G está pulsada y aún no ha hecho nada.
+    // La guía o la tecla G están pulsadas y aún no han hecho nada.
     down = false;
   const hold = (key = false) => {
     clearTimeout(holding);
     holding = window.setTimeout(() => {
       if (outside() && !key) return;
-      // Si alguien la atiende, al soltar la tecla ya no se abre la guía.
+      // Si alguien la atiende, al soltar ya no se abre la guía.
       if (!window.dispatchEvent(new Event("megu-hold", { cancelable: true })))
         down = false;
-    }, 3000);
+    }, 500);
   };
   const press = (key = false) => {
     // Con Megu Shell, el botón guía lo atiende él.
@@ -208,9 +211,15 @@ export function watchPads() {
     pads();
     const on = list.some(guides);
     if (on && !still && !busy) {
-      press();
-      hold();
-    } else if (!on && still) clearTimeout(holding);
+      if (patient && !outside()) {
+        down = true;
+        hold();
+      } else press();
+    } else if (!on && still) {
+      clearTimeout(holding);
+      if (down) press();
+      down = false;
+    }
     still = on;
     timer = window.setTimeout(look, plugged() ? 24 : 500);
   };

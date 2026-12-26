@@ -173,9 +173,9 @@ test("Apagar: pregunta con mando y teclado, y en la laptop queda como estaba", a
   await tap(16);
   await door.waitFor({ state: "detached" });
   await p.evaluate(() => ((window as any).held = [16]));
-  await door.waitFor();
+  await p.waitForTimeout(250);
+  assert.equal(await p.getByRole("dialog").count(), 0);
   await ask.waitFor();
-  assert.equal(await door.count(), 0);
   await p.evaluate(() => ((window as any).held = []));
   await p.waitForTimeout(150);
   assert.ok(await ask.isVisible());
@@ -486,11 +486,8 @@ test("contexto: cada pantalla el suyo, y se borra con ella", async (t) => {
   assert.equal(await other.locator(".mg").count(), 0);
   await ring();
   await guide.waitFor({ state: "detached" });
-  // Si no se suelta, la guía deja sitio a la pregunta, que la hace la página.
-  await ring();
-  await guide.waitFor();
+  // Si se mantiene, no sale la guía sino la pregunta, y la hace la página.
   await over.evaluate(() => (window as any).larga());
-  await guide.waitFor({ state: "detached" });
   const ask = tv.getByRole("dialog", { name: "¿Qué hacemos?" });
   await ask.waitFor();
   assert.equal(await other.getByRole("dialog").count(), 0);

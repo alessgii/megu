@@ -350,12 +350,8 @@ function Over() {
         () => app || show({ photo: blank, lost: mute }),
       );
     };
-    // La guía sigue pulsada a los tres segundos. Solo pregunta algo sobre el anime, y lo hace la página.
-    (window as any).larga = () => {
-      const o = now.current;
-      if (!o) wish({ type: "larga" });
-      else if (o.photo.anime) shut({ type: "larga" });
-    };
+    // Se ha mantenido la guía en el anime. La pregunta la hace la página.
+    (window as any).larga = () => now.current || wish({ type: "larga" });
     (window as any).mandos = (all: typeof pads) => (pads = all);
     const line = new EventSource("/shell/encima");
     line.onmessage = (e) => {
@@ -423,6 +419,9 @@ function Over() {
     shell({ type: "lista" });
     return () => line.close();
   }, []);
+  // En el anime, Shell espera a que se suelte la guía por si se mantiene.
+  const anime = here?.app === "anime";
+  useEffect(() => void shell({ type: "anime", on: anime }), [anime]);
   useEffect(() => {
     if (!sound) return;
     const t = setTimeout(() => hear(undefined), 1800);

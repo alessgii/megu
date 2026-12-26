@@ -29,7 +29,7 @@ import { Home } from "./home";
 import { Library, MyList, SearchPage } from "./lists";
 import { Door, PadNews } from "./arcade/door";
 import { outside } from "./arcade/outside";
-import { watchPads } from "./arcade/pads";
+import { waitGuide, watchPads } from "./arcade/pads";
 import { PowerAsk } from "./arcade/power";
 import { Outside, say, tell, useShell } from "./arcade/shell";
 import { Modal } from "./modal";
@@ -334,9 +334,11 @@ function App() {
         e.preventDefault();
         door("power");
       };
+    waitGuide(kiosk);
     window.addEventListener("megu-guide", ring);
     window.addEventListener("megu-hold", hold);
     return () => {
+      waitGuide(false);
       window.removeEventListener("megu-guide", ring);
       window.removeEventListener("megu-hold", hold);
     };

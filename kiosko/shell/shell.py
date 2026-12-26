@@ -129,6 +129,8 @@ class Shell(Gtk.Application):
         self.sending = 0
         self.fading = 0
         self.alive = 0.0
+        # Lo que se ve es el anime, y no el arcade.
+        self.anime = False
         self.app = None
         self.clients = []
         # El juego nativo abierto, y si lo ha detenido la guía o quien juega.
@@ -242,6 +244,8 @@ class Shell(Gtk.Application):
             Layer.set_keyboard_mode(self.win, Layer.KeyboardMode.NONE)
             self.win.set_visible(False)
             self.settle()
+        elif kind == "anime":
+            self.anime = bool(what["on"])
         elif kind == "aviso" and not self.open:
             self.show(False)
         elif kind == "tapado":
@@ -302,12 +306,16 @@ class Shell(Gtk.Application):
             self.settle()
             return False
         ring = any(GUIDE in p.held or {SELECT, START} <= p.held for p in self.pads.values())
-        if ring != self.ringing and self.holding:
+        if ring and not self.ringing:
+            if self.anime and not (self.game or self.app or self.open):
+                # Mantenerla es otra cosa: hasta que se suelte no se sabe cuál de las dos era.
+                self.holding = GLib.timeout_add(500, self.long)
+            else:
+                self.ring()
+        elif self.holding and not ring:
             GLib.source_remove(self.holding)
             self.holding = 0
-        if ring and not self.ringing:
             self.ring()
-            self.holding = GLib.timeout_add(3000, self.long)
         self.ringing = ring
         if pressed and not ring:
             self.seat(pad)
@@ -383,11 +391,10 @@ class Shell(Gtk.Application):
             game.halt(ready)
 
     def long(self):
-        """La guía sigue pulsada. En un juego o un programa no significa nada más."""
+        """La guía sigue pulsada: la página pregunta qué hacer."""
         self.holding = 0
-        if not self.game and not self.app and any(
-            GUIDE in p.held or {SELECT, START} <= p.held for p in self.pads.values()
-        ):
+        # Un mando que se ha ido no la mantiene.
+        if any(GUIDE in p.held or {SELECT, START} <= p.held for p in self.pads.values()):
             self.js("window.larga?.()")
         return False
 

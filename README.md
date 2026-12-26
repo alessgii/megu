@@ -115,7 +115,7 @@ El recorrido de `streaming.test.ts`, incluido en `npm test`, usa un catálogo JK
 
 ## Mando
 
-El mando maneja también el anime. La cruceta o el palito mueven la selección, **A** abre, **B** vuelve y **LB** y **RB** cambian de sección. En un episodio, **A** pausa, izquierda y derecha saltan 10 segundos, arriba y abajo cambian el volumen, **X** salta el opening, **Y** pasa al siguiente, **Start** abre audio, subtítulos y velocidad, y **B** sale. El botón guía pregunta si entrar al arcade. En la consola, mantenerlo tres segundos (o la tecla G) ofrece entrar al arcade, reiniciar o apagar. Para escribir hace falta un teclado o el control remoto.
+El mando maneja también el anime. La cruceta o el palito mueven la selección, **A** abre, **B** vuelve y **LB** y **RB** cambian de sección. En un episodio, **A** pausa, izquierda y derecha saltan 10 segundos, arriba y abajo cambian el volumen, **X** salta el opening, **Y** pasa al siguiente, **Start** abre audio, subtítulos y velocidad, y **B** sale. El botón guía pregunta si entrar al arcade. En la consola, mantenerlo medio segundo (o la tecla G) ofrece entrar al arcade, reiniciar o apagar. Para escribir hace falta un teclado o el control remoto.
 
 ## Control remoto experimental
 
