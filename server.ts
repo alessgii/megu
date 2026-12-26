@@ -64,7 +64,7 @@ import { browserData } from "./browser-data.ts";
 import { energy, kiosk } from "./energy.ts";
 import { consola } from "./ajustes-equipo.ts";
 import { copies } from "./copias.ts";
-import { shell } from "./kiosko-shell.ts";
+import { shell } from "./kiosko/kiosko-shell.ts";
 import { gamepads } from "./gamepads.ts";
 import { identify } from "./identify.ts";
 import type { Job } from "./download.ts";

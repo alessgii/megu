@@ -6,7 +6,7 @@ import { navigate, type Place } from "../route";
 import { reload } from "./kit";
 import { outside, shellIs } from "./outside";
 import { rest, type News } from "./pads";
-import type { Context } from "../kiosko-shell";
+import type { Context } from "../kiosko/kiosko-shell";
 import { hurry, session } from "./session";
 
 // Lo que la guía necesita saber de la página, y lo que le puede pedir.

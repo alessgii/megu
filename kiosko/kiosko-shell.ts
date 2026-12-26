@@ -5,7 +5,7 @@ import type { ServerResponse } from "node:http";
 import { createReadStream } from "node:fs";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { natives, type Native } from "./nativos.ts";
+import { natives, type Native } from "../nativos.ts";
 
 const socket = process.env.MEGU_SHELL;
 const who = z.enum(["pagina", "encima"]);

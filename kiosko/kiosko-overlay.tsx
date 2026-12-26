@@ -10,24 +10,24 @@ import "@fontsource/fredoka/latin-700.css";
 import "@fontsource/press-start-2p/latin-400.css";
 import "@fontsource/righteous/latin-400.css";
 import "@fontsource/vt323/latin-400.css";
-import "./styles/style.css";
+import "../styles/style.css";
 // Las portadas de Recientes y la vista previa del arranque usan los estilos del arcade.
-import "./arcade/arcade.css";
-import "./arcade/stand.css";
-import "./arcade/row.css";
-import "./arcade/covers.css";
+import "../arcade/arcade.css";
+import "../arcade/stand.css";
+import "../arcade/row.css";
+import "../arcade/covers.css";
 import "./kiosko-overlay.css";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { SkipForward, Volume2, VolumeX } from "lucide-react";
-import { Context, type App } from "./app";
-import { PadNews } from "./arcade/door";
-import Guide from "./arcade/guide";
-import { refreshRoms } from "./arcade/sistemas-arcade";
-import { reload } from "./arcade/kit";
-import type { Photo, Wish } from "./arcade/shell";
+import { Context, type App } from "../app";
+import { PadNews } from "../arcade/door";
+import Guide from "../arcade/guide";
+import { refreshRoms } from "../arcade/sistemas-arcade";
+import { reload } from "../arcade/kit";
+import type { Photo, Wish } from "../arcade/shell";
 import type { Context as Here } from "./kiosko-shell";
-import { useSession } from "./arcade/session";
+import { useSession } from "../arcade/session";
 
 // Lo que Shell sabe hacer: enseñar la ventana, quedarse con el mando y devolverlo todo.
 const shell = (what: object) =>
