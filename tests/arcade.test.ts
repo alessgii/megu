@@ -25,9 +25,9 @@ import { blunder, parse } from "../arcade/engine.ts";
 import { rolling, wheeling } from "../arcade/gestures.ts";
 import { translate } from "../arcade/pads.ts";
 import { drawn as scenes } from "../arcade/scenes.ts";
-import { match, shape } from "../boxart.ts";
+import { match, shape } from "../arcade/boxart.ts";
 import { arcade } from "../arcade/neogeo.ts";
-import { entries, proper, systemOf } from "../biblioteca-roms.ts";
+import { entries, proper, systemOf } from "../arcade/biblioteca-roms.ts";
 import type { Rom } from "../arcade/sistemas-arcade.ts";
 import { temporary } from "./temp.ts";
 

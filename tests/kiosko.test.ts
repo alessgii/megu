@@ -19,7 +19,7 @@ import test, { type TestContext } from "node:test";
 import { copy, isolate, move } from "../kiosko/datos.ts";
 import { connect, memory } from "../kiosko/medir.ts";
 import { output, profile } from "../kiosko/sesion/sonido.ts";
-import { saves } from "../saves.ts";
+import { saves } from "../arcade/saves.ts";
 import { launch } from "./browser.ts";
 import { temporary } from "./temp.ts";
 

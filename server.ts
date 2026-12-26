@@ -35,8 +35,8 @@ import {
 } from "./series.ts";
 import { discover, type Listing, type Offer } from "./providers.ts";
 import { backup } from "./backup.ts";
-import { saves } from "./saves.ts";
-import { consoles } from "./biblioteca-roms.ts";
+import { saves } from "./arcade/saves.ts";
+import { consoles } from "./arcade/biblioteca-roms.ts";
 import { volume } from "./volume.ts";
 import Fastify from "fastify";
 import statics from "@fastify/static";
