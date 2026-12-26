@@ -1,5 +1,5 @@
-import { profileOperations } from "./server/profiles.ts";
-import { downloadOperations } from "./server/downloads.ts";
+import { profileOperations } from "./server/routes/profiles.ts";
+import { downloadOperations } from "./server/routes/downloads.ts";
 import {
   explain,
   get as download,
@@ -7,14 +7,14 @@ import {
   online,
   probe as checkNetwork,
   watchNetwork,
-} from "./net.ts";
-import { playlist, type Queue, type Sleep } from "./queue.ts";
-import { aniskip, chapters, type Skip } from "./skips.ts";
-import { remote } from "./remote.ts";
-import { gateway } from "./streaming.ts";
-import { playback, safe, video } from "./server/playback.ts";
-import { streamResolver } from "./server/streaming.ts";
-import { jkCatalog } from "./jkanime.ts";
+} from "./server/net.ts";
+import { playlist, type Queue, type Sleep } from "./server/queue.ts";
+import { aniskip, chapters, type Skip } from "./server/skips.ts";
+import { remote } from "./server/remote.ts";
+import { gateway } from "./server/streaming.ts";
+import { playback, safe, video } from "./server/routes/playback.ts";
+import { streamResolver } from "./server/routes/streaming.ts";
+import { jkCatalog } from "./server/jkanime.ts";
 import {
   display,
   episodes,
@@ -33,14 +33,14 @@ import {
   resume,
   viewed,
 } from "./shared/series.ts";
-import { discover, type Listing, type Offer } from "./providers.ts";
-import { backup } from "./backup.ts";
+import { discover, type Listing, type Offer } from "./server/providers.ts";
+import { backup } from "./server/backup.ts";
 import { saves } from "./arcade/saves.ts";
 import { consoles } from "./arcade/biblioteca-roms.ts";
-import { volume } from "./volume.ts";
+import { volume } from "./server/volume.ts";
 import Fastify from "fastify";
 import statics from "@fastify/static";
-import { news, open } from "./store.ts";
+import { news, open } from "./server/store.ts";
 import { z } from "zod";
 import fs from "node:fs";
 import f from "node:fs/promises";
@@ -60,14 +60,14 @@ import {
   schedule,
 } from "./shared/catalog.ts";
 import { key, number, fresh, type Profile, today, upgrade } from "./shared/model.ts";
-import { browserData } from "./browser-data.ts";
-import { energy, kiosk } from "./energy.ts";
-import { consola } from "./ajustes-equipo.ts";
-import { copies } from "./copias.ts";
+import { browserData } from "./server/browser-data.ts";
+import { energy, kiosk } from "./server/energy.ts";
+import { consola } from "./server/ajustes-equipo.ts";
+import { copies } from "./server/copias.ts";
 import { shell } from "./kiosko/kiosko-shell.ts";
-import { gamepads } from "./gamepads.ts";
+import { gamepads } from "./server/gamepads.ts";
 import { identify } from "./shared/identify.ts";
-import type { Job } from "./download.ts";
+import type { Job } from "./server/download.ts";
 const port = Number(process.env.PORT || 4317);
 const localUrl = "http://127.0.0.1:" + port;
 async function existingMegu() {

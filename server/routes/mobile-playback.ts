@@ -3,7 +3,7 @@ import path from "node:path";
 import type { FastifyInstance } from "fastify";
 import statics from "@fastify/static";
 import { z } from "zod";
-import { key } from "../shared/model.ts";
+import { key } from "../../shared/model.ts";
 
 type Playback = {
   file: () => Promise<string>;

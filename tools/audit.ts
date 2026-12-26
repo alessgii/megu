@@ -12,7 +12,7 @@ import {
   atEpisode,
   aired,
 } from "../shared/series.ts";
-import { resolve, discover, mega, megaFile } from "../providers.ts";
+import { resolve, discover, mega, megaFile } from "../server/providers.ts";
 const tmp = mkdtempSync("/tmp/megu-audit-"),
   root = tmp + "/library";
 mkdirSync(root);

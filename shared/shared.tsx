@@ -3,7 +3,7 @@ import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { useApp } from "./app";
 import type { Anime, Season } from "./catalog";
 import { Cover } from "./cover";
-import type { Job } from "../download";
+import type { Job } from "../server/download";
 import type { Profile } from "./model";
 
 export type State = {

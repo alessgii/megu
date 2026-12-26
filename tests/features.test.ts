@@ -4,8 +4,8 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fresh, merge, today, upgrade } from "../shared/model.ts";
-import { playlist } from "../queue.ts";
-import { slugFor } from "../jkanime.ts";
+import { playlist } from "../server/queue.ts";
+import { slugFor } from "../server/jkanime.ts";
 import { searches } from "../shared/series.ts";
 import { server, until } from "./server.ts";
 

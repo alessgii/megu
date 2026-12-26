@@ -11,8 +11,8 @@ import {
   units,
   aired,
   type Index,
-} from "./shared/series.ts";
-import type { Anime } from "./shared/catalog.ts";
+} from "../shared/series.ts";
+import type { Anime } from "../shared/catalog.ts";
 import { setTimeout as delay } from "node:timers/promises";
 const origin = "https://jkanime.net";
 let blocked = 0;

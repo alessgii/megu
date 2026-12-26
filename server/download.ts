@@ -10,7 +10,7 @@ import path from "node:path";
 import { agent, mega, megaFile, Quota } from "./providers.ts";
 import { pipeline } from "node:stream/promises";
 import { spawn } from "node:child_process";
-import type { Source } from "./shared/model.ts";
+import type { Source } from "../shared/model.ts";
 export type Job = Source & {
   key: string;
   path: string;

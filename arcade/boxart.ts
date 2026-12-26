@@ -5,7 +5,7 @@ import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { arcade } from "./neogeo.ts";
 import type { System } from "./biblioteca-roms.ts";
-import { get, Offline } from "../net.ts";
+import { get, Offline } from "../server/net.ts";
 
 const repos: Record<string, string[]> = {
   ".sfc": ["Nintendo_-_Super_Nintendo_Entertainment_System"],

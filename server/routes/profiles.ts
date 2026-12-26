@@ -1,8 +1,8 @@
 import f from "node:fs/promises";
 import { z } from "zod";
-import { lower } from "../arcade/scores.ts";
+import { lower } from "../../arcade/scores.ts";
 import { backup, restored } from "../backup.ts";
-import { catalog, art, type Anime } from "../shared/catalog.ts";
+import { catalog, art, type Anime } from "../../shared/catalog.ts";
 import { addList, entry } from "../merge-list.ts";
 import {
   key,
@@ -17,8 +17,8 @@ import {
   merge,
   today,
   type Profile,
-} from "../shared/model.ts";
-import { legacy, aired } from "../shared/series.ts";
+} from "../../shared/model.ts";
+import { legacy, aired } from "../../shared/series.ts";
 import type { open } from "../store.ts";
 
 export function profileOperations({

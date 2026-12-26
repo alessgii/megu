@@ -22,7 +22,7 @@ const jump = (p: Page, at: number) =>
   }, at);
 
 test("conexión: un fallo suelto no deja a Megu sin conexión", async () => {
-  const net = await import("../net.ts"),
+  const net = await import("../server/net.ts"),
     real = globalThis.fetch;
   let calls = 0,
     bad = 0;

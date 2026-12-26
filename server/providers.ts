@@ -1,7 +1,7 @@
 import { API, File } from "megajs";
 import { Readable } from "node:stream";
 import { get } from "./net.ts";
-import type { Anime } from "./shared/catalog.ts";
+import type { Anime } from "../shared/catalog.ts";
 import {
   atEpisode,
   units,
@@ -11,8 +11,8 @@ import {
   numbering,
   episodeKey,
   aired,
-} from "./shared/series.ts";
-import { source, type Source } from "./shared/model.ts";
+} from "../shared/series.ts";
+import { source, type Source } from "../shared/model.ts";
 export type Offer = {
   provider: string;
   episode: number;

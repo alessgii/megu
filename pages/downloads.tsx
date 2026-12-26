@@ -9,7 +9,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import type { Anime } from "../shared/catalog";
-import type { Job } from "../download";
+import type { Job } from "../server/download";
 import { Cover } from "../shared/cover";
 import { Menu } from "../player/episodes";
 import { display } from "../shared/series";

@@ -1,7 +1,7 @@
-import { related } from "./shared/series.ts";
+import { related } from "../shared/series.ts";
 import { z } from "zod";
-import type { Anime } from "./shared/catalog.ts";
-import type { Profile } from "./shared/model.ts";
+import type { Anime } from "../shared/catalog.ts";
+import type { Profile } from "../shared/model.ts";
 const text = z
   .string()
   .max(100000)

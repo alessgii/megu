@@ -17,10 +17,10 @@ import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
 import { File, encrypt } from "megajs";
 import { launch } from "./browser.ts";
-import { transfer, verify } from "../download.ts";
+import { transfer, verify } from "../server/download.ts";
 import { parseList } from "../shared/list.ts";
-import { explain } from "../net.ts";
-import { chooseHost } from "../remote.ts";
+import { explain } from "../server/net.ts";
+import { chooseHost } from "../server/remote.ts";
 import { temporary } from "./temp.ts";
 
 async function until<T>(read: () => Promise<T>, ok: (v: T) => boolean) {

@@ -1,8 +1,8 @@
 import { z } from "zod";
-import type { Anime } from "./shared/catalog.ts";
-import type { Entry } from "./shared/list.ts";
-import { flag, type Profile } from "./shared/model.ts";
-import { episodeKey } from "./shared/series.ts";
+import type { Anime } from "../shared/catalog.ts";
+import type { Entry } from "../shared/list.ts";
+import { flag, type Profile } from "../shared/model.ts";
+import { episodeKey } from "../shared/series.ts";
 
 const status = z.enum([
   "",

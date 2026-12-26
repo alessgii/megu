@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { key } from "./shared/model.ts";
+import { key } from "../shared/model.ts";
 
 // Lo que se verá a continuación. La comparten esta pantalla y el control remoto.
 export type Queue = { keys: string[]; marathon: boolean };

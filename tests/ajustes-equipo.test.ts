@@ -12,8 +12,8 @@ import {
   sticks,
   usual,
   written,
-} from "../ajustes-equipo.ts";
-import { open } from "../store.ts";
+} from "../server/ajustes-equipo.ts";
+import { open } from "../server/store.ts";
 import { setTimeout as sleep } from "node:timers/promises";
 import { server, until } from "./server.ts";
 import { temporary } from "./temp.ts";

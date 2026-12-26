@@ -2,8 +2,8 @@
 // al ver un vídeo se escriben unos bytes cada cuatro segundos, no el perfil completo.
 import { createHash, randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
-import type { Anime } from "./shared/catalog.ts";
-import type { Profile } from "./shared/model.ts";
+import type { Anime } from "../shared/catalog.ts";
+import type { Profile } from "../shared/model.ts";
 
 type Items = Record<number, Anime>;
 export function open(file: string) {

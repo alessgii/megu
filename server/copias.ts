@@ -4,7 +4,7 @@ import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
-import { saves } from "./arcade/saves.ts";
+import { saves } from "../arcade/saves.ts";
 
 const safe = (name: string) =>
   name.replace(/[^\p{L}\d]+/gu, "-").slice(0, 40) || "perfil";

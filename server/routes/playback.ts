@@ -5,8 +5,8 @@ import path from "node:path";
 import { promisify } from "node:util";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { key, today, type Profile } from "../shared/model.ts";
-import { complete } from "../shared/series.ts";
+import { key, today, type Profile } from "../../shared/model.ts";
+import { complete } from "../../shared/series.ts";
 import { mpvPath } from "../streaming.ts";
 import type { open } from "../store.ts";
 

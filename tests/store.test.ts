@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { fresh, today } from "../shared/model.ts";
-import { news, open } from "../store.ts";
+import { news, open } from "../server/store.ts";
 import { temporary } from "./temp.ts";
 
 const card = (id: number, episodes = 12): any => ({ id, episodes });

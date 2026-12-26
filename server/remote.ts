@@ -5,8 +5,8 @@ import { addresses } from "./net.ts";
 import type { playlist, Sleep } from "./queue.ts";
 import { html, script } from "./remote-page.ts";
 import { z } from "zod";
-import { key } from "./shared/model.ts";
-import { mobilePlayback } from "./server/mobile-playback.ts";
+import { key } from "../shared/model.ts";
+import { mobilePlayback } from "./routes/mobile-playback.ts";
 
 const command = z.discriminatedUnion("action", [
   z.object({ action: z.literal("play"), key }),
@@ -165,7 +165,7 @@ export async function remote(app: FastifyInstance, screen: Screen) {
         .send(
           createReadStream(
             new URL(
-              "./node_modules/@fontsource-variable/manrope/files/manrope-" +
+              "../node_modules/@fontsource-variable/manrope/files/manrope-" +
                 subset +
                 "-wght-normal.woff2",
               import.meta.url,
