@@ -241,7 +241,9 @@ export function Player({
       ? Infinity
       : ending && !scene
         ? ending.start
-        : duration - 20;
+        : duration - 20,
+    // Sin un ending que saltarse se espera al final de verdad.
+    whole = !ending || scene;
   const offering =
     !!next && !over && !credits && at >= offerFrom && duration > 60;
   const label =
@@ -265,21 +267,24 @@ export function Player({
     const t = setTimeout(() => tell(undefined), 5000);
     return () => clearTimeout(t);
   }, [note]);
-  const [left, count] = useState(10);
+  const [ticks, count] = useState(10),
+    left = whole
+      ? Math.max(1, Math.ceil((duration - at) / (speed || 1)))
+      : ticks;
   const counting = offering && automatic && !paused && !loading;
   useEffect(() => {
     if (offering && next) prepare(next);
     count(endless ? 5 : 10);
   }, [offering, next]);
   useEffect(() => {
-    if (!counting) return;
-    if (left <= 0) {
+    if (!counting || whole) return;
+    if (ticks <= 0) {
       forward();
       return;
     }
-    const t = setTimeout(() => count(left - 1), 1000);
+    const t = setTimeout(() => count(ticks - 1), 1000);
     return () => clearTimeout(t);
-  }, [counting, left]);
+  }, [counting, ticks, whole]);
 
   // Temporizador para dormir.
   useEffect(() => {
