@@ -265,19 +265,23 @@ export async function remote(app: FastifyInstance, screen: Screen) {
     problem = text;
   }
   function listen(address: string) {
-    const failed = (error: NodeJS.ErrnoException) =>
-      report(
-        error.code === "EADDRINUSE"
-          ? "El puerto " + port + " está ocupado por otro programa."
-          : "No se pudo iniciar el control remoto (" + error.code + ").",
-      );
+    const failed = (error: NodeJS.ErrnoException) => {
+        lan.server.off("listening", ready);
+        report(
+          error.code === "EADDRINUSE"
+            ? "El puerto " + port + " está ocupado por otro programa."
+            : "No se pudo iniciar el control remoto (" + error.code + ").",
+        );
+      },
+      ready = () => {
+        lan.server.off("error", failed);
+        bound = address;
+        listening = true;
+        problem = "";
+      };
     lan.server.once("error", failed);
-    lan.server.listen({ host: address, port }, () => {
-      lan.server.off("error", failed);
-      bound = address;
-      listening = true;
-      problem = "";
-    });
+    lan.server.once("listening", ready);
+    lan.server.listen({ host: address, port });
   }
   // El router puede cambiar la dirección, y la red aparecer después que MEGU.
   function check() {
@@ -299,6 +303,6 @@ export async function remote(app: FastifyInstance, screen: Screen) {
   }
   return () => {
     check();
-    setInterval(check, 15000).unref();
+    setInterval(check, process.env.MEGU_TEST === "1" ? 300 : 15000).unref();
   };
 }
