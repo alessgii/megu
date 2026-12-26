@@ -59,8 +59,8 @@ import { Sources, Variants } from "./sources";
 const arcade = () => import("./arcade/index");
 const Arcade = lazy(arcade);
 
-type Playing = {
 type News = Partial<State> & { token: string; cards?: State["items"] };
+type Playing = {
   key: string;
   source?: Online;
   remote: boolean;
@@ -112,6 +112,7 @@ function App() {
         }));
       })
       .catch((e) => (e instanceof Down ? fell(true) : msg(e.message)));
+  };
   async function post(op: string, b: unknown) {
     try {
       await api(op, b);
@@ -218,9 +219,8 @@ function App() {
     const mine = ++attempt.current,
       { d } = now.current;
     report("");
-    if (!d) return "Megu aún no está listo";
     stumble(undefined);
-    const here = d.files.includes(key) || source?.local;
+    if (!d) return "Megu aún no está listo";
     // El reproductor ya lo cuenta en su pantalla; al control remoto le llega aparte.
     const failed = (why: string) => {
       report(why);
@@ -228,6 +228,7 @@ function App() {
       else stumble({ key, why, provider });
       return why;
     };
+    const here = d.files.includes(key) || source?.local;
     // Lo que se estuviera buscando ya no hace falta.
     wait("");
     if (!here && !source) {
@@ -775,8 +776,6 @@ function App() {
           </div>
         </Modal>
       )}
-      {playing && (
-        <Player
       {trouble && !playing && !opening && (
         <Modal label="No se pudo abrir" close={() => stumble(undefined)}>
           <h2>No se pudo abrir</h2>
@@ -806,6 +805,8 @@ function App() {
         </Modal>
       )}
       <Sofa />
+      {playing && (
+        <Player
           key={playing.key + playing.turn}
           k={playing.key}
           source={playing.source}
