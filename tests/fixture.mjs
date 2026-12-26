@@ -76,8 +76,12 @@ globalThis.fetch = async (input, init = {}) => {
           },
         },
       });
+    // Las pruebas estrenan un capítulo más creando este archivo.
+    const more = existsSync(process.env.MEGU_DATA + "/estreno") ? 1 : 0;
     const media = ids.length
-      ? list.filter((a) => ids.includes(a[field]))
+      ? list
+          .filter((a) => ids.includes(a[field]))
+          .map((a) => ({ ...a, episodes: a.episodes + more }))
       : list.filter((a) =>
           a.title.romaji.toLowerCase().includes(q.toLowerCase()),
         );

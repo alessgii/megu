@@ -359,9 +359,17 @@ if (relinkCli(items, files, profiles, durations)) {
 }
 migrate();
 const listings = get<Record<number, Listing>>("listings", {});
-const fetched = new Set<number>();
+// Cuándo se pidió cada ficha: con Megu encendido semanas, hay que volver a preguntar.
+const fetched = new Map<number, number>(),
+  stale = Number(process.env.MEGU_STALE) || 6 * 36e5,
+  current = (id: number) => Date.now() - (fetched.get(id) || 0) < stale;
 async function hydrate(id: number) {
-  if (fetched.has(id)) return;
+  if (current(id)) return;
+  // Lo que ya se sabía sigue valiendo si no se puede actualizar.
+  if (fetched.has(id)) return refetch(id).catch(() => {});
+  return refetch(id);
+}
+async function refetch(id: number) {
   const queue = new Set([id]);
   for (let depth = 0; queue.size && depth < 10; depth++) {
     const batch = [...queue].slice(0, 24);
@@ -369,14 +377,14 @@ async function hydrate(id: number) {
     const list = await catalog("", false, batch);
     for (const x of list) {
       items[x.id] = x;
-      fetched.add(x.id);
+      fetched.set(x.id, Date.now());
     }
     for (const x of list)
       for (const e of x.relations.edges)
         if (
           e.node.type === "ANIME" &&
           ["PREQUEL", "SEQUEL"].includes(e.relationType) &&
-          !fetched.has(e.node.id)
+          !current(e.node.id)
         )
           queue.add(e.node.id);
     save("items", items);
