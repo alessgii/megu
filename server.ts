@@ -30,6 +30,7 @@ import {
   serial,
   marathon,
   resume,
+  viewed,
 } from "./series.ts";
 import {
   discover,
@@ -1062,6 +1063,224 @@ setInterval(() => {
   for (const [url, v] of playable)
     if (v.until < Date.now()) playable.delete(url);
 }, 60000).unref();
+// Mezcla unos datos importados con el perfil de esa posición.
+function absorb(
+  at: number,
+  input: unknown,
+  mode: "latest" | "keep" | "replace",
+) {
+  const list = restored(input),
+    { name } = profiles[at];
+  profiles[at] = merge(profiles[at], input, mode);
+  // Se restauran los datos, no el nombre: podría repetirse con otro perfil.
+  profiles[at].name = name;
+  for (const a of list) items[a.id] ??= a;
+  migrate();
+  save("items", items);
+  save("profiles", profiles);
+  void (async () => {
+    for (const a of list) await art(a);
+  })();
+}
+// Pone en la cola lo elegido, o lo que ofrezca un proveedor.
+async function enqueue(b: Record<string, unknown>, auto: boolean) {
+  const id = number.parse(b.id),
+    a = items[id];
+  if (!a) throw Error("Ficha inexistente");
+  const season = numbering(a).season;
+  const pending: { k: string; s: Source; page?: string; sha1?: string }[] = [];
+  if (auto) {
+    const { offers, errors } =
+      b.provider === "JKAnime"
+        ? await jkCatalog(items, id)
+        : await availability(id);
+    const requested = b.key ? key.parse(b.key) : undefined;
+    for (const [k, o] of Object.entries(offers)) {
+      if (requested && requested !== k) continue;
+      pending.push({
+        k,
+        s: source.parse({ ...o, episode: +k.split(":")[2] }),
+        sha1: o.sha1,
+        page: ["AnimeAV1", "JKAnime"].includes(o.provider) ? o.url : undefined,
+      });
+    }
+    if (!pending.length)
+      throw Error(
+        errors.join(" · ") || "Sin descargas publicadas para esta selección",
+      );
+  } else {
+    const { rows, provider, quality } = z
+      .object({
+        rows: z.array(source).min(1).max(5000),
+        provider: z.string().max(40),
+        quality: z.int().nonnegative(),
+      })
+      .parse(b);
+    if (season !== b.season)
+      throw Error("La temporada no corresponde a la ficha");
+    for (const ep of new Set(rows.map((r) => r.episode))) {
+      const s = select(
+        rows.filter((r) => r.episode === ep),
+        quality,
+        provider,
+      );
+      const k = atEpisode(items, a, season, ep);
+      if (!k)
+        throw Error("Episodio fuera de la temporada o numeración ambigua");
+      if (s) pending.push({ s, k });
+    }
+  }
+  const server = z
+    .string()
+    .max(80)
+    .parse(b.server || "");
+  const requestedQuality = z
+    .int()
+    .min(0)
+    .max(16000)
+    .parse(b.quality ?? 0);
+  let added = 0;
+  for (const { s, k, page, sha1 } of pending) {
+    const [media, , ep] = k.split(":").map(Number),
+      unit = items[media];
+    if (!unit || aired(unit, ep) === false) continue;
+    const title =
+      unit.title.romaji
+        .replace(/[^\p{L}\d -]/gu, "")
+        .trim()
+        .slice(0, 55) || "Anime";
+    if (
+      !s ||
+      workers.has(k) ||
+      (files[k] && fs.existsSync(files[k])) ||
+      jobs.some(
+        (j) => j.key === k && !["Cancelada", "Completa"].includes(j.state),
+      )
+    )
+      continue;
+    const i = jobs.findIndex((j) => j.key === k);
+    if (i >= 0) jobs.splice(i, 1);
+    const ext = new URL(s.url).pathname.match(video)?.[0] || ".mp4";
+    const dest = path.join(
+      config.root,
+      title + " [AL" + media + "]",
+      "Temporada " + season,
+      "S" + season + "E" + ep + ext,
+    );
+    jobs.push({
+      ...s,
+      server,
+      requestedQuality,
+      episode: ep,
+      page,
+      sha1,
+      key: k,
+      path: dest,
+      partial: dest + "." + crypto.randomUUID() + ".part",
+      state: "En cola",
+      rate: 0,
+      total: 0,
+      bytes: 0,
+      error: "",
+      tries: 0,
+    });
+    added++;
+  }
+  commit();
+  if (!added) throw Error("Duplicado o proveedor sin episodios disponibles");
+}
+// Los capítulos nuevos de lo que se está viendo se bajan solos, si se pide en Configuración.
+const tried = get<Record<string, { at: number; done: boolean }>>("tried", {}),
+  // Lo que siempre se deja libre en el disco.
+  spare = Number(process.env.MEGU_TEST && process.env.MEGU_SPARE) || 5e9;
+const watching = (p: Profile, id: number) => {
+  const f = p.flags[id];
+  return (
+    !!f &&
+    !["Terminado", "Abandonado"].includes(f.status) &&
+    (f.status === "En emisión" ||
+      Object.keys(p.watch).some((k) => k.startsWith(id + ":")))
+  );
+};
+const room = async () => {
+  const disk = await f.statfs(config.root).catch(() => undefined);
+  return disk ? disk.bavail * disk.bsize : 0;
+};
+let following = false;
+async function follow() {
+  const hour = new Date().getHours(),
+    now = Date.now();
+  if (
+    following ||
+    !online() ||
+    !["night", "always"].includes(config.follow || "") ||
+    (config.follow === "night" && (hour < 1 || hour >= 8))
+  )
+    return;
+  following = true;
+  try {
+    for (const x of season?.week || []) {
+      const k = episodeKey(x.id, x.ep),
+        old = tried[k];
+      if (
+        x.at > now ||
+        x.at < now - 7 * 864e5 ||
+        !items[x.id] ||
+        files[k] ||
+        // Una vez pedido no se insiste: se pudo cancelar o borrar a propósito.
+        old?.done ||
+        (old && old.at > now - 3 * 36e5) ||
+        !profiles.some((p) => watching(p, x.id) && !p.watch[k]?.seen)
+      )
+        continue;
+      if ((await room()) < spare) return;
+      let done = jobs.some((j) => j.key === k);
+      if (!done)
+        try {
+          await enqueue({ id: x.id, key: k }, true);
+          done = true;
+        } catch {
+          // Aún no está publicado: se vuelve a mirar en unas horas.
+        }
+      tried[k] = { at: now, done };
+      save("tried", tried);
+    }
+    // Lo de hace un mes ya no sale en la semana.
+    for (const [k, v] of Object.entries(tried))
+      if (v.at < now - 30 * 864e5) delete tried[k];
+  } finally {
+    following = false;
+  }
+}
+// Episodios que ya vieron todos los que los empezaron, y no hoy mismo.
+async function spent() {
+  const list: { key: string; title: string; code: string; size: number }[] = [];
+  for (const [k, file] of Object.entries(files)) {
+    const id = +k.split(":")[0],
+      seen = profiles.filter((p) => viewed(p, durations).finished(k)),
+      last = Math.max(0, ...seen.map((p) => p.watch[k].at || 0));
+    if (
+      !items[id] ||
+      !seen.length ||
+      last > Date.now() - 864e5 ||
+      queue.q.keys.includes(k) ||
+      !inside(config.root, file) ||
+      profiles.some((p) => !seen.includes(p) && watching(p, id))
+    )
+      continue;
+    const info = await f.lstat(file).catch(() => undefined);
+    if (info?.isFile())
+      list.push({
+        key: k,
+        title: items[id].title.romaji,
+        code: display(items, k),
+        size: info.size,
+      });
+  }
+  return list.sort((a, b) =>
+    (a.title + a.code).localeCompare(b.title + b.code, "es", { numeric: true }),
+  );
+}
 app.post("/:op", async (req) => {
   const op = (req.params as any).op,
     b = z.record(z.string(), z.unknown()).parse(req.body),
@@ -1210,10 +1429,36 @@ app.post("/:op", async (req) => {
       (a) => a.id,
     );
   if (op === "config") {
-    const limit = z.int().min(1).max(6).parse(b.limit);
-    config.root = await directory(z.string().max(500).parse(b.root));
+    const limit = z.int().min(1).max(6).parse(b.limit),
+      root = z.string().max(500).parse(b.root),
+      wanted = z
+        .enum(["off", "night", "always"])
+        .default(config.follow || "off")
+        .parse(b.follow);
+    // Sin cambiar de carpeta no hace falta que su disco esté conectado.
+    if (root !== config.root) config.root = await directory(root);
     config.limit = limit;
+    config.follow = wanted;
     save("config", config);
+    void follow();
+  } else if (op === "spent") {
+    return { rows: await spent(), low: (await room()) < 2 * spare };
+  } else if (op === "clean") {
+    const wanted = z.array(key).min(1).max(5000).parse(b.keys),
+      allowed = new Set((await spent()).map((x) => x.key));
+    let freed = 0;
+    for (const k of wanted) {
+      // Se comprueba otra vez: pudo cambiar desde que se enseñó la lista.
+      if (!allowed.has(k)) continue;
+      const file = files[k];
+      if ((await f.realpath(file).catch(() => "")) !== file) continue;
+      const { size } = await f.stat(file);
+      await f.unlink(file);
+      delete files[k];
+      freed += size;
+    }
+    save("files", files);
+    return { freed };
   } else if (op === "scan") {
     if (!scanning) {
       scanning = true;
@@ -1257,21 +1502,11 @@ app.post("/:op", async (req) => {
     save("profiles", profiles);
     save("active", active);
   } else if (op === "import") {
-    const list = restored(b.input);
-    profiles[active] = merge(
-      p,
+    absorb(
+      active,
       b.input,
       z.enum(["latest", "keep", "replace"]).parse(b.mode),
     );
-    // Se restauran los datos, no el nombre: podría repetirse con otro perfil.
-    profiles[active].name = p.name;
-    for (const a of list) items[a.id] ??= a;
-    migrate();
-    save("items", items);
-    save("profiles", profiles);
-    void (async () => {
-      for (const a of list) await art(a);
-    })();
   } else if (op === "list") {
     const entries = z.array(entry).min(1).max(5000).parse(b.entries),
       seen = z.boolean().parse(b.seen);
@@ -1370,113 +1605,7 @@ app.post("/:op", async (req) => {
       };
     base.advance(profiles.indexOf(owner), owner, keys, today());
   } else if (op === "queue" || op === "auto") {
-    const id = number.parse(b.id),
-      a = items[id];
-    if (!a) throw Error("Ficha inexistente");
-    const season = numbering(a).season;
-    const pending: { k: string; s: Source; page?: string; sha1?: string }[] =
-      [];
-    if (op === "auto") {
-      const { offers, errors } =
-        b.provider === "JKAnime"
-          ? await jkCatalog(items, id)
-          : await availability(id);
-      const requested = b.key ? key.parse(b.key) : undefined;
-      for (const [k, o] of Object.entries(offers)) {
-        if (requested && requested !== k) continue;
-        pending.push({
-          k,
-          s: source.parse({ ...o, episode: +k.split(":")[2] }),
-          sha1: o.sha1,
-          page: ["AnimeAV1", "JKAnime"].includes(o.provider)
-            ? o.url
-            : undefined,
-        });
-      }
-      if (!pending.length)
-        throw Error(
-          errors.join(" · ") || "Sin descargas publicadas para esta selección",
-        );
-    } else {
-      const { rows, provider, quality } = z
-        .object({
-          rows: z.array(source).min(1).max(5000),
-          provider: z.string().max(40),
-          quality: z.int().nonnegative(),
-        })
-        .parse(b);
-      if (season !== b.season)
-        throw Error("La temporada no corresponde a la ficha");
-      for (const ep of new Set(rows.map((r) => r.episode))) {
-        const s = select(
-          rows.filter((r) => r.episode === ep),
-          quality,
-          provider,
-        );
-        const k = atEpisode(items, a, season, ep);
-        if (!k)
-          throw Error("Episodio fuera de la temporada o numeración ambigua");
-        if (s) pending.push({ s, k });
-      }
-    }
-    const server = z
-      .string()
-      .max(80)
-      .parse(b.server || "");
-    const requestedQuality = z
-      .int()
-      .min(0)
-      .max(16000)
-      .parse(b.quality ?? 0);
-    let added = 0;
-    for (const { s, k, page, sha1 } of pending) {
-      const [media, , ep] = k.split(":").map(Number),
-        unit = items[media];
-      if (!unit || aired(unit, ep) === false) continue;
-      const title =
-        unit.title.romaji
-          .replace(/[^\p{L}\d -]/gu, "")
-          .trim()
-          .slice(0, 55) || "Anime";
-      if (
-        !s ||
-        workers.has(k) ||
-        (files[k] && fs.existsSync(files[k])) ||
-        jobs.some(
-          (j) => j.key === k && !["Cancelada", "Completa"].includes(j.state),
-        )
-      )
-        continue;
-      const i = jobs.findIndex((j) => j.key === k);
-      if (i >= 0) jobs.splice(i, 1);
-      const ext = new URL(s.url).pathname.match(video)?.[0] || ".mp4";
-      const dest = path.join(
-        config.root,
-        title + " [AL" + media + "]",
-        "Temporada " + season,
-        "S" + season + "E" + ep + ext,
-      );
-      jobs.push({
-        ...s,
-        server,
-        requestedQuality,
-        episode: ep,
-        page,
-        sha1,
-        key: k,
-        path: dest,
-        partial: dest + "." + crypto.randomUUID() + ".part",
-        state: "En cola",
-        rate: 0,
-        total: 0,
-        bytes: 0,
-        error: "",
-        tries: 0,
-      });
-      added++;
-    }
-    commit();
-    if (!added) throw Error("Duplicado o proveedor sin episodios disponibles");
+    await enqueue(b, op === "auto");
   } else if (op === "task" || op === "tasks") {
     const keys =
       op === "task" ? [key.parse(b.key)] : z.array(key).min(1).parse(b.keys);
@@ -1702,6 +1831,7 @@ console.log("Megu " + localUrl);
 if (!process.env.MEGU_TEST || process.env.MEGU_SEASON) {
   void refreshSeason();
   setInterval(refreshSeason, 60000).unref();
+  setInterval(() => void follow(), 10 * 60000).unref();
 }
 watchNetwork(() => Date.now() - looked < 15000 || workers.size > 0);
 if (!process.env.MEGU_TEST) {

@@ -12,7 +12,11 @@ export type State = {
   p: Profile;
   files: string[];
   durations: Record<string, number>;
-  config: { root: string; limit: number };
+  config: {
+    root: string;
+    limit: number;
+    follow?: "off" | "night" | "always";
+  };
   profiles: string[];
   active: number;
   owner: number;

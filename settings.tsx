@@ -1,8 +1,15 @@
 import React, { useEffect, useState } from "react";
+import { Modal } from "./modal";
 import type { Profile } from "./model";
+import { api } from "./shared";
 
 type Post = (op: string, body: unknown) => Promise<boolean>;
-type Config = { root: string; limit: number };
+type Config = {
+  root: string;
+  limit: number;
+  follow?: "off" | "night" | "always";
+};
+type Row = { key: string; title: string; code: string; size: number };
 export type Disk = {
   available: boolean;
   size: number;
@@ -64,6 +71,77 @@ function Setting({
   );
 }
 
+// Nada se borra sin verlo antes en la lista.
+function Spent({
+  rows,
+  close,
+  clean,
+}: {
+  rows: Row[];
+  close: () => void;
+  clean: (keys: string[]) => Promise<void>;
+}) {
+  const [kept, keep] = useState(new Set<string>()),
+    [busy, wait] = useState(false),
+    [error, fail] = useState("");
+  const series = Object.entries(Object.groupBy(rows, (r) => r.title)) as [
+      string,
+      Row[],
+    ][],
+    chosen = rows.filter((r) => !kept.has(r.title));
+  return (
+    <Modal label="Episodios ya vistos" close={close}>
+      <h2>¿Borrar lo que ya viste?</h2>
+      <p>
+        Se borran los archivos del disco. Tu progreso y tus notas se quedan, y
+        se pueden volver a descargar.
+      </p>
+      <div className="spent">
+        {series.map(([title, list]) => (
+          <label className="setting" key={title}>
+            <div>
+              <strong>{title}</strong>
+              <small>
+                {list.length === 1 ? list[0].code : list.length + " episodios"}{" "}
+                · {size(list.reduce((n, r) => n + r.size, 0))}
+              </small>
+            </div>
+            <input
+              type="checkbox"
+              checked={!kept.has(title)}
+              onChange={() => {
+                const next = new Set(kept);
+                if (!next.delete(title)) next.add(title);
+                keep(next);
+              }}
+            />
+          </label>
+        ))}
+      </div>
+      {error && <p className="problem">{error}</p>}
+      <div className="row">
+        <button className="secondary" autoFocus onClick={close}>
+          Cancelar
+        </button>
+        <button
+          className="primary"
+          disabled={busy || !chosen.length}
+          onClick={() => {
+            wait(true);
+            clean(chosen.map((r) => r.key)).catch((e) => {
+              fail(e.message);
+              wait(false);
+            });
+          }}
+        >
+          Borrar {chosen.length} ({size(chosen.reduce((n, r) => n + r.size, 0))}
+          )
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
 export function SettingsPage({
   config,
   p,
@@ -82,9 +160,16 @@ export function SettingsPage({
   msg: (s: string) => void;
 }) {
   const [root, set] = useState(config.root),
-    [disk, show] = useState<Disk>();
+    [disk, show] = useState<Disk>(),
+    [spent, tally] = useState<{ rows: Row[]; low: boolean }>(),
+    [reviewing, review] = useState(false);
+  const count = () =>
+    api("spent", {})
+      .then(tally)
+      .catch(() => {});
   useEffect(() => {
     let stop = false;
+    void count();
     load()
       .then((x) => stop || show(x))
       .catch((e) => stop || msg(e.message));
@@ -99,6 +184,19 @@ export function SettingsPage({
   const choices = (value: string) => [...new Set(["jpn", "spa", "eng", value])];
   return (
     <div className="settings">
+      {reviewing && spent && (
+        <Spent
+          rows={spent.rows}
+          close={() => review(false)}
+          clean={async (keys) => {
+            const { freed } = await api("clean", { keys });
+            review(false);
+            msg(size(freed) + " liberados.");
+            await count();
+            show(await load());
+          }}
+        />
+      )}
       <section className="panel">
         <h2>Biblioteca</h2>
         <form
@@ -176,6 +274,23 @@ export function SettingsPage({
             Escanear
           </button>
         </div>
+        {!!spent?.rows.length && (
+          <div className="setting">
+            <div>
+              <strong>Episodios ya vistos</strong>
+              <small className={spent.low ? "problem" : ""}>
+                {spent.rows.length === 1
+                  ? "1 episodio ocupa "
+                  : spent.rows.length + " episodios ocupan "}
+                {size(spent.rows.reduce((n, r) => n + r.size, 0))}.
+                {spent.low && " Queda poco espacio."}
+              </small>
+            </div>
+            <button className="secondary" onClick={() => review(true)}>
+              Revisar
+            </button>
+          </div>
+        )}
       </section>
       <section className="panel">
         <h2>Descargas</h2>
@@ -192,6 +307,21 @@ export function SettingsPage({
             {[1, 2, 3, 4, 5, 6].map((n) => (
               <option key={n}>{n}</option>
             ))}
+          </select>
+        </Setting>
+        <Setting
+          label="Bajar solos los episodios nuevos"
+          help="De las series en emisión que estás viendo. Se detiene si quedan menos de 5 GB."
+        >
+          <select
+            value={config.follow || "off"}
+            onChange={(e) =>
+              post("config", { ...config, follow: e.target.value })
+            }
+          >
+            <option value="off">No</option>
+            <option value="night">De noche, de 1 a 8</option>
+            <option value="always">En cuanto salgan</option>
           </select>
         </Setting>
       </section>
