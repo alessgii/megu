@@ -17,7 +17,13 @@ export async function until(get: () => Promise<any>, ok: (v: any) => unknown) {
   assert.ok(ok(v), JSON.stringify(v)?.slice(0, 600));
   return v;
 }
-export async function server(t: TestContext, port: number, env: object = {}) {
+export async function server(
+  t: TestContext,
+  port: number,
+  env: object = {},
+  // Deja cosas en la carpeta de datos antes de abrir.
+  prepare: (tmp: string) => void = () => {},
+) {
   const tmp = temporary("features"),
     root = tmp + "/library",
     base = "http://127.0.0.1:" + port + "/";
@@ -32,6 +38,7 @@ export async function server(t: TestContext, port: number, env: object = {}) {
   ]);
   for (const n of [2, 3])
     copyFileSync(first, root + "/Naruto S01E0" + n + ".webm");
+  prepare(tmp);
   const child = spawn(
     process.execPath,
     ["--import", "./tests/fixture.mjs", "server.ts"],

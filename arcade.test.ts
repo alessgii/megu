@@ -1546,7 +1546,7 @@ test("menú guía: cambio en caliente, ida y vuelta", async (t) => {
   assert.deepEqual(errors, []);
 });
 test("arranques: se eligen, se saltan y dejan el logo en su sitio", async (t) => {
-  const { p, base, errors } = await open(t, 4378),
+  const { p, base, errors } = await open(t, 4417),
     intro = p.locator(".ma-intro"),
     set = (boot: string, span: string) =>
       p.evaluate(
