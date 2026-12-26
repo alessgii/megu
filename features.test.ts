@@ -1,85 +1,13 @@
-import test, { type TestContext } from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
-import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { once } from "node:events";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { launch } from "./tests/browser.ts";
 import { fresh, merge, today, upgrade } from "./model.ts";
 import { playlist } from "./queue.ts";
 import { slugFor } from "./jkanime.ts";
 import { searches } from "./series.ts";
-import { temporary } from "./tests/temp.ts";
-
-async function until(get: () => Promise<any>, ok: (v: any) => unknown) {
-  let v = await get();
-  for (let i = 0; i < 90 && !ok(v); i++) {
-    await sleep(150);
-    v = await get();
-  }
-  assert.ok(ok(v), JSON.stringify(v)?.slice(0, 600));
-  return v;
-}
-async function server(t: TestContext, port: number, env: object = {}) {
-  const tmp = temporary("features"),
-    root = tmp + "/library",
-    base = "http://127.0.0.1:" + port + "/";
-  mkdirSync(root);
-  copyFileSync("data/discover.json", tmp + "/discover.json");
-  const first = root + "/Naruto S01E01.webm";
-  execFileSync("ffmpeg", [
-    ..."-nostdin -loglevel error -f lavfi -i testsrc2=size=160x90:rate=5 -t 100 -g 5 -c:v libvpx -deadline realtime".split(
-      " ",
-    ),
-    first,
-  ]);
-  for (const n of [2, 3])
-    copyFileSync(first, root + "/Naruto S01E0" + n + ".webm");
-  const child = spawn(
-    process.execPath,
-    ["--import", "./tests/fixture.mjs", "server.ts"],
-    {
-      env: {
-        ...process.env,
-        MEGU_TEST: "1",
-        MEGU_DATA: tmp,
-        PORT: String(port),
-        ...env,
-      },
-      stdio: ["ignore", "pipe", "inherit"],
-    },
-  );
-  t.after(() => {
-    child.kill();
-  });
-  await once(child.stdout, "data");
-  const call = async (op: string, body?: object) => {
-    const r = await fetch(
-      base + op,
-      body && {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(body),
-      },
-    );
-    const v = (await r.json()) as any;
-    if (!r.ok) throw Error(v.error);
-    return v;
-  };
-  await call("config", { root, limit: 1 });
-  await call("scan", {});
-  await until(
-    () => call("state"),
-    (s) => !s.scanning,
-  );
-  const b = await launch();
-  t.after(() => b.close());
-  const p = await b.newPage({ viewport: { width: 1200, height: 700 } });
-  p.setDefaultTimeout(9000);
-  const errors: string[] = [];
-  p.on("pageerror", (e) => errors.push(e.message));
-  return { tmp, base, call, b, p, errors };
-}
+import { server, until } from "./tests/server.ts";
 
 test("cola, días y perfiles anteriores", () => {
   let saved: any;
