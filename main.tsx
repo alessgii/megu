@@ -42,6 +42,7 @@ import { useRemoteScreen } from "./screen";
 import { display, leader, marathon, numbering, resume, viewed } from "./series";
 import { Saver } from "./saver";
 import { SettingsPage } from "./settings";
+import { Sofa } from "./sofa";
 import {
   api,
   Down,
@@ -78,6 +79,12 @@ function App() {
     [playing, show] = useState<Playing>(),
     [opening, wait] = useState(""),
     [problem, report] = useState(""),
+    // Lo que no se pudo abrir desde una página, con su motivo.
+    [trouble, stumble] = useState<{
+      key: string;
+      why: string;
+      provider: string;
+    }>(),
     [intent, ask] = useState<Intent>(),
     [pairing, pair] = useState(false),
     // La guía, o qué hacer con el equipo.
@@ -212,15 +219,20 @@ function App() {
       { d } = now.current;
     report("");
     if (!d) return "Megu aún no está listo";
+    stumble(undefined);
     const here = d.files.includes(key) || source?.local;
+    // El reproductor ya lo cuenta en su pantalla; al control remoto le llega aparte.
+    const failed = (why: string) => {
+      report(why);
+      if (now.current.playing || remote) msg(why);
+      else stumble({ key, why, provider });
+      return why;
+    };
     // Lo que se estuviera buscando ya no hace falta.
     wait("");
     if (!here && !source) {
       if (!d.online) {
-        const why = "Ese capítulo no está descargado y no hay conexión";
-        report(why);
-        msg(why + ".");
-        return why;
+        return failed("Ese capítulo no está descargado y no hay conexión");
       }
       wait(key);
       const ready = early(key);
@@ -233,8 +245,7 @@ function App() {
       } catch (e: any) {
         if (mine === attempt.current) {
           wait("");
-          report(e.message);
-          msg(e.message);
+          failed(e.message);
         }
         return e.message || "No se pudo abrir";
       }
@@ -334,7 +345,7 @@ function App() {
     inside = page === "Arcade" && !id && !watching && !opening,
     kiosk = !!d?.kiosk;
   // En el arcade y en la pregunta para entrar, el mando ya tiene quien lo atienda.
-  useArrows(!inside && !asking, msg);
+  useArrows(!inside && !asking);
   useEffect(watchPads, []);
   useShell(!!d?.shell);
   // Qué hay en pantalla, para la guía de Shell. En el arcade lo cuenta él.
@@ -529,7 +540,13 @@ function App() {
       })),
   };
   const busy =
-    watching || !!opening || !!intent || pairing || advanced || !!asking;
+    watching ||
+    !!opening ||
+    !!intent ||
+    pairing ||
+    advanced ||
+    !!asking ||
+    !!trouble;
   const active = jobs.filter(pending).length;
   return (
     <Context value={app}>
@@ -760,6 +777,35 @@ function App() {
       )}
       {playing && (
         <Player
+      {trouble && !playing && !opening && (
+        <Modal label="No se pudo abrir" close={() => stumble(undefined)}>
+          <h2>No se pudo abrir</h2>
+          <p>
+            <strong>
+              {items[+trouble.key.split(":")[0]] &&
+                title(items[+trouble.key.split(":")[0]])}{" "}
+              · {display(items, trouble.key)}
+            </strong>
+          </p>
+          <p>
+            {trouble.why.replace(/\.$/, "")}.
+            {online &&
+              " Los servidores fallan a ratos: suele bastar con esperar un poco."}
+          </p>
+          <div className="row">
+            <button
+              className="primary"
+              onClick={() =>
+                void start(trouble.key, { provider: trouble.provider })
+              }
+            >
+              Reintentar
+            </button>
+            <button onClick={() => stumble(undefined)}>Cerrar</button>
+          </div>
+        </Modal>
+      )}
+      <Sofa />
           key={playing.key + playing.turn}
           k={playing.key}
           source={playing.source}

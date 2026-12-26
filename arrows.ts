@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { useGamepad } from "./arcade/gamepad";
 import { back } from "./route";
 
@@ -101,17 +101,7 @@ const press = (key: string, to: EventTarget) =>
   to.dispatchEvent(
     new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
   );
-// Un desplegable cerrado pasa a la opción siguiente: el del navegador no se maneja con mando.
-function turn(select: HTMLSelectElement) {
-  const some = [...select.options].filter((o) => !o.disabled),
-    next = some[(some.indexOf(select.selectedOptions[0]) + 1) % some.length];
-  if (!next || next.selected) return;
-  Object.getOwnPropertyDescriptor(
-    HTMLSelectElement.prototype,
-    "value",
-  )!.set!.call(select, next.value);
-  select.dispatchEvent(new Event("change", { bubbles: true }));
-}
+
 // Con LB y RB se cambia de sección; al arcade se entra con la guía o eligiéndolo.
 function section(by: 1 | -1) {
   const all = [
@@ -123,10 +113,8 @@ function section(by: 1 | -1) {
   to?.focus({ preventScroll: true });
 }
 
-export function useArrows(pad: boolean, say: (text: string) => void) {
+export function useArrows(pad: boolean) {
   useGamepad(map, pad);
-  const tell = useRef(say);
-  tell.current = say;
   useEffect(() => {
     // Al volver a una página se sigue desde el último elemento abierto.
     const last = new Map<string, { at: number; text: string }>();
@@ -191,13 +179,14 @@ export function useArrows(pad: boolean, say: (text: string) => void) {
         if (!focused || !reachable().includes(focused)) {
           // Aún no hay nada elegido: el primer toque lo elige.
           press("ArrowDown", window);
-        } else if (focused.matches("select"))
-          turn(focused as HTMLSelectElement);
-        else if (
-          focused.matches("textarea, input:not([type=checkbox], [type=radio])")
+        } else if (
+          // Ni los desplegables ni los campos del navegador se manejan con mando.
+          focused.matches(
+            "select, textarea, input:not([type=checkbox], [type=radio])",
+          )
         )
-          tell.current(
-            "Para escribir hace falta un teclado, o el control remoto del teléfono.",
+          window.dispatchEvent(
+            new CustomEvent("megu-field", { detail: focused }),
           );
         else {
           if (!box) remember();

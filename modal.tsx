@@ -22,7 +22,9 @@ export function Modal({
         box.querySelector<HTMLElement>("select, input, .primary, button") || box
       ).focus();
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") dismiss.current();
+      // Con una ventana sobre otra, solo se cierra la de encima.
+      const top = [...document.querySelectorAll("[role=dialog]")].at(-1);
+      if (e.key === "Escape" && top === box) dismiss.current();
     };
     window.addEventListener("keydown", key);
     return () => {
