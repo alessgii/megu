@@ -14,7 +14,7 @@ import "@fontsource/press-start-2p/latin-400.css";
 import "@fontsource/righteous/latin-400.css";
 import "@fontsource/vt323/latin-400.css";
 import "./stand.css";
-import { titleOf, type Rom, type System } from "./consolas";
+import { titleOf, type Rom, type System } from "./sistemas-arcade";
 import { devices, esc, logo } from "./devices.js";
 import { swiping, wheeling, type Way } from "./gestures";
 import { calm, remember, speaker } from "./kit";

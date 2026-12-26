@@ -1,0 +1,122 @@
+/* Protector de pantalla: nada se queda mucho tiempo en el mismo sitio. */
+.saver {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  background: linear-gradient(135deg, #2a0f18, #0b0c10 60%);
+  cursor: none;
+  animation: fade 1s;
+}
+.saver .scene {
+  position: absolute;
+  inset: -60px;
+  background: center / cover;
+  animation: fade 2.5s;
+}
+.saver.strong .scene {
+  filter: blur(16px) saturate(1.2);
+}
+.saver.soft .scene {
+  filter: blur(7px);
+}
+.saver:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#0b0c1099, #0b0c1066 50%, #0b0c1099);
+}
+.saver :is(.hour, .card, .sign) {
+  position: absolute;
+  z-index: 1;
+  animation: fade 2.5s;
+  text-shadow: 0 2px 18px #000a;
+}
+.hour {
+  left: 6vw;
+  top: 9vh;
+}
+.hour time {
+  font:
+    clamp(84px, 17vw, 300px)/1.1 Anton,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.hour p {
+  margin: 0;
+  font-size: clamp(20px, 2.4vw, 42px);
+  font-weight: 700;
+  color: #fffd;
+}
+.hour p:first-letter {
+  text-transform: uppercase;
+}
+.saver .card {
+  right: 6vw;
+  bottom: 9vh;
+  display: flex;
+  align-items: flex-end;
+  gap: 20px;
+  max-width: min(560px, 88vw);
+}
+.saver .card img {
+  flex: none;
+  width: clamp(84px, 9vw, 160px);
+  aspect-ratio: 0.7;
+  object-fit: cover;
+  border-radius: 10px;
+  box-shadow: 0 14px 40px #0009;
+}
+.saver .card small {
+  color: #ffa3ae;
+  font-size: clamp(15px, 1.1vw, 20px);
+  font-weight: 800;
+}
+.saver .card strong {
+  display: block;
+  font-size: clamp(18px, 1.7vw, 28px);
+  white-space: normal;
+}
+.saver .card p {
+  margin: 4px 0 0;
+  color: #fffc;
+}
+.saver .sign {
+  left: 6vw;
+  bottom: 9vh;
+  color: var(--accent);
+  font-size: 34px;
+  font-weight: 900;
+  letter-spacing: -0.06em;
+}
+.saver[data-spot="1"] .hour,
+.saver[data-spot="2"] .hour {
+  left: auto;
+  right: 6vw;
+  text-align: right;
+}
+.saver[data-spot="1"] .card,
+.saver[data-spot="2"] .card {
+  right: auto;
+  left: 6vw;
+}
+.saver[data-spot="1"] .sign,
+.saver[data-spot="2"] .sign {
+  left: auto;
+  right: 6vw;
+}
+.saver[data-spot="2"] .hour,
+.saver[data-spot="3"] .hour {
+  top: auto;
+  bottom: 8vh;
+}
+.saver[data-spot="2"] :is(.card, .sign),
+.saver[data-spot="3"] :is(.card, .sign) {
+  bottom: auto;
+  top: 9vh;
+}
+@media (max-width: 760px) {
+  .saver .sign {
+    display: none;
+  }
+}

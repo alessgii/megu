@@ -1,8 +1,8 @@
+import { waitForMegu } from "./tests/process.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
-import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
 import { plugged } from "./gamepads.ts";
 import { launch } from "./tests/browser.ts";
@@ -13,7 +13,7 @@ test("navegación, ventanas y capítulos vistos", async (t) => {
     root = tmp + "/library",
     base = "http://127.0.0.1:4384/";
   mkdirSync(root);
-  copyFileSync("data/discover.json", tmp + "/discover.json");
+  copyFileSync("tests/fixtures/catalog.json", tmp + "/discover.json");
   const first = root + "/Naruto S01E01.webm";
   execFileSync("ffmpeg", [
     ..."-nostdin -loglevel error -f lavfi -i testsrc2=size=160x90:rate=5 -t 100 -g 10 -c:v libvpx -deadline realtime".split(
@@ -34,7 +34,7 @@ test("navegación, ventanas y capítulos vistos", async (t) => {
   t.after(() => {
     child.kill();
   });
-  await once(child.stdout, "data");
+  await waitForMegu(child);
   const call = async (op: string, body?: object) => {
     const r = await fetch(
       base + op,
@@ -236,7 +236,7 @@ test("mando: se ve al enchufarlo y recorre el anime", async (t) => {
     list = tmp + "/mandos";
   mkdirSync(root);
   writeFileSync(list, mouse);
-  copyFileSync("data/discover.json", tmp + "/discover.json");
+  copyFileSync("tests/fixtures/catalog.json", tmp + "/discover.json");
   execFileSync("ffmpeg", [
     ..."-nostdin -loglevel error -f lavfi -i testsrc2=size=160x90:rate=5 -t 60 -g 10 -c:v libvpx -deadline realtime".split(
       " ",
@@ -260,7 +260,7 @@ test("mando: se ve al enchufarlo y recorre el anime", async (t) => {
   t.after(() => {
     child.kill();
   });
-  await once(child.stdout, "data");
+  await waitForMegu(child);
   const call = async (op: string, body?: object) =>
     (await (
       await fetch(

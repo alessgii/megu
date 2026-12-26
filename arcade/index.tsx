@@ -1,6 +1,6 @@
 import "./arcade.css";
 import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { isSystem, useRoms, type System } from "./consolas";
+import { isSystem, useRoms, type System } from "./sistemas-arcade";
 import Guide, { about, visit } from "./guide";
 import { outside } from "./outside";
 import { coverUrl } from "./covers";

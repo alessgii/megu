@@ -16,17 +16,17 @@ import "./arcade/arcade.css";
 import "./arcade/stand.css";
 import "./arcade/row.css";
 import "./arcade/covers.css";
-import "./encima.css";
+import "./kiosko-overlay.css";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { SkipForward, Volume2, VolumeX } from "lucide-react";
 import { Context, type App } from "./app";
 import { PadNews } from "./arcade/door";
 import Guide from "./arcade/guide";
-import { refreshRoms } from "./arcade/consolas";
+import { refreshRoms } from "./arcade/sistemas-arcade";
 import { reload } from "./arcade/kit";
 import type { Photo, Wish } from "./arcade/shell";
-import type { Context as Here } from "./shell";
+import type { Context as Here } from "./kiosko-shell";
 import { useSession } from "./arcade/session";
 
 // Lo que Shell sabe hacer: enseñar la ventana, quedarse con el mando y devolverlo todo.

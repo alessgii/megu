@@ -21,7 +21,7 @@ Sin Shell, como en la laptop, Megu funciona igual que hoy.
 ## Lo que ya está hecho y se aprovecha
 
 - Servidor en 127.0.0.1 que rechaza otros orígenes, con `PORT` y `MEGU_DATA` para usar otro puerto y otros datos.
-- Identificador de cada juego (`consola/archivo`), validado en `consoles.ts`.
+- Identificador de cada juego (`consola/archivo`), validado en `biblioteca-roms.ts`.
 - Volumen del equipo con `wpctl` (`volume.ts`).
 - Menú guía completo (`arcade/guide.tsx`) y sesión de juego con guardar, seguir y reiniciar (`arcade/session.ts`).
 - Motor web para Super, Advance y Neo Geo, con partidas en `data/roms/partidas`.
@@ -79,7 +79,7 @@ Los motores nativos son RetroArch, para PS1, y un programa por juego en Nintendo
 - **`xpad` no viene en un Fedora mínimo**: está en `kernel-modules-extra`, y el instalador lo pone.
 - Las partidas de todas las consolas se copian una vez al día, si cambiaron, en `data/copias/partidas/<fecha>/`, y quedan las siete últimas. Está en el mismo disco: para guardarlas fuera, Perfil → **Guardar partidas**. Para recuperar una, con el juego cerrado, se copia su archivo a la misma ruta dentro de `data/roms/partidas/`. `empacar` lleva las partidas, pero no `data/copias`.
 - `instalar` necesita internet, mejor por cable: el Wi-Fi puede no funcionar hasta que termine y se reinicie. Descarga hasta 2 GB y ocupa unos 4. Después, el Wi-Fi se conecta desde Configuración, o con `sudo nmcli --ask device wifi connect NOMBRE`. Con datos en el mini PC, repetirlo no lleva los juegos nuevos; actualizar desde la TV, sí. Los datos viajan en un solo archivo: si pasa de 4 GB, el USB no puede ser FAT32.
-- **Configuración → Esta consola**: Wi-Fi, mandos Bluetooth, memoria USB, tamaño, imagen y temperatura. Son órdenes fijas del servidor (`consola.ts`) a `nmcli`, `bluetoothctl`, `udisksctl` y `systemctl`, permitidas en `49-megu.rules`. En `kiosko/probar` son de mentira.
+- **Configuración → Esta consola**: Wi-Fi, mandos Bluetooth, memoria USB, tamaño, imagen y temperatura. Son órdenes fijas del servidor (`ajustes-equipo.ts`) a `nmcli`, `bluetoothctl`, `udisksctl` y `systemctl`, permitidas en `49-megu.rules`. En `kiosko/probar` son de mentira.
 - La pantalla sale a 1080p y un 25 % más grande. Lo elegido está en `datos/pantalla` y lo lee `sesion/navegador`; cambiarlo abre de nuevo el navegador.
 - **Memoria USB**: guarda perfiles y partidas en `Megu/<fecha>/`. Al recuperar, lo de antes queda en `datos/copias/antes-usb` (las cinco últimas).
 - **Actualizar desde la TV**: con el USB de `empacar`, Megu copia el programa y pide `megu-actualizar.service`, que corre como root desde `/usr/local/libexec`, fuera de lo que una versión nueva puede cambiar. Si en 90 segundos la página no responde, vuelve la versión de antes. Los juegos nuevos se agregan; los datos y partidas no se tocan. Si cambian los servicios o las herramientas de `kiosko/`, lo dice y hay que repetir `instalar`.
@@ -122,7 +122,7 @@ Sin probar:
 ## Fase 2: cómo funciona, probado y pendiente
 
 - `kiosko/shell/shell.py` lee los controles con evdev y tiene una ventana transparente en la capa de encima. Dentro carga `encima.html`: el mismo menú guía, no una copia.
-- El botón guía llega a Shell, que avisa a la página. Ella pausa y contesta con lo que hay abierto. Lo que se elige vuelve por el mismo camino (`shell.ts`), y guardar lo hace siempre la página, que tiene la partida.
+- El botón guía llega a Shell, que avisa a la página. Ella pausa y contesta con lo que hay abierto. Lo que se elige vuelve por el mismo camino (`kiosko-shell.ts`), y guardar lo hace siempre la página, que tiene la partida.
 - El control se captura y se suelta solo cuando no hay nada pulsado. Primero se suelta y después sigue el juego.
 - Si no hay guía ni aviso, la ventana está oculta. Un aviso no recibe toques ni teclas.
 - La guía dice qué hay en pantalla: título e imagen. Cada página abierta es una sesión y cuenta lo suyo; el servidor lo guarda aparte y lo borra al cerrarse. Shell solo ve la página que abre el kiosko, con `?pantalla=consola`; las demás usan su propia guía.

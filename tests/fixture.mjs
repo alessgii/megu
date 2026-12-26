@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { File } from "megajs";
 if (process.env.MEGU_TEST !== "1") throw Error("Fixture aislada");
-const list = JSON.parse(readFileSync("data/discover.json", "utf8")).map(
+const list = JSON.parse(readFileSync("tests/fixtures/catalog.json", "utf8")).map(
   (a) => ({
     ...a,
     idMal: a.id,
@@ -106,8 +106,12 @@ globalThis.fetch = async (input, init = {}) => {
         })
       : new Response(body);
   }
-  if (process.env.MEGU_SEASON && url.startsWith("https://s4.anilist.co/"))
-    return new Response("", { status: 404 });
+  if (url.startsWith("https://s4.anilist.co/"))
+    return process.env.MEGU_SEASON
+      ? new Response("", { status: 404 })
+      : new Response(readFileSync("tests/portada.png"), {
+          headers: { "Content-Type": "image/png" },
+        });
   // Portadas: un catálogo de dos, una de ellas cortada la primera vez.
   if (url.includes("libretro-thumbnails")) {
     if (url.startsWith("https://api.github.com/"))

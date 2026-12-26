@@ -1,9 +1,9 @@
+import { waitForMegu } from "./process.ts";
 // Un MEGU aislado, con la red simulada, para las pruebas.
 import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, mkdirSync } from "node:fs";
-import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
 import { launch } from "./browser.ts";
 import { temporary } from "./temp.ts";
@@ -28,7 +28,7 @@ export async function server(
     root = tmp + "/library",
     base = "http://127.0.0.1:" + port + "/";
   mkdirSync(root);
-  copyFileSync("data/discover.json", tmp + "/discover.json");
+  copyFileSync("tests/fixtures/catalog.json", tmp + "/discover.json");
   const first = root + "/Naruto S01E01.webm";
   execFileSync("ffmpeg", [
     ..."-nostdin -loglevel error -f lavfi -i testsrc2=size=160x90:rate=5 -t 100 -g 5 -c:v libvpx -deadline realtime".split(
@@ -61,7 +61,7 @@ export async function server(
     log += part;
     process.stderr.write(part);
   });
-  await once(child.stdout, "data");
+  await waitForMegu(child);
   const call = async (op: string, body?: object) => {
     const r = await fetch(
       base + op,

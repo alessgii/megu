@@ -1,0 +1,25 @@
+/* Ajustes de la consola y lo que se puede borrar. */
+.pick .net {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+.pick small {
+  color: #a7a8b1;
+  font-weight: 500;
+}
+.pick button:disabled {
+  opacity: 0.5;
+}
+.busy {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 24px;
+}
+.spent {
+  max-height: 46vh;
+  overflow: auto;
+}

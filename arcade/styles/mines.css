@@ -1,0 +1,587 @@
+/* Buscaminas: Megu PC. Medidas en puntos de una pantalla de 768 de alto. */
+.room.mines {
+  background: #0f7f80;
+  color: #111;
+  font:
+    600 calc(var(--q) * 20) / 1.2 Tahoma,
+    "DejaVu Sans",
+    Verdana,
+    sans-serif;
+  --up:
+    inset calc(var(--q) * 2) calc(var(--q) * 2) #fff,
+    inset calc(var(--q) * -2) calc(var(--q) * -2) #6f6f6f;
+  --in:
+    inset calc(var(--q) * 2) calc(var(--q) * 2) #6f6f6f,
+    inset calc(var(--q) * -2) calc(var(--q) * -2) #fff;
+}
+.arcade.mines button {
+  padding: 0;
+  min-height: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  box-shadow: none;
+  transition: none;
+  translate: none;
+  scale: none;
+}
+.mines .desk {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  overflow: clip;
+  background: #0f7f80;
+}
+.mines .tube {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.mines .crt {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.mines.effects .crt {
+  background:
+    linear-gradient(122deg, #ffffff2b, #fff0 34%),
+    repeating-linear-gradient(#0000001f 0 1px, #0000 1px 3px);
+}
+.mines.effects:not(.none) .crt {
+  box-shadow: inset 0 0 calc(var(--q) * 90) #00262673;
+}
+.mines .icons {
+  position: absolute;
+  left: calc(var(--q) * 44);
+  top: calc(var(--q) * 44);
+  display: grid;
+  gap: calc(var(--q) * 26);
+}
+.arcade.mines .icons button {
+  display: grid;
+  justify-items: center;
+  gap: calc(var(--q) * 7);
+  width: calc(var(--q) * 92);
+  color: #fff;
+}
+.mines .icons svg {
+  width: calc(var(--q) * 56);
+  height: auto;
+}
+.mines .icons span {
+  padding: 1px 5px;
+}
+.mines .icons button:hover span {
+  background: #14207e;
+}
+.mines .pane {
+  position: relative;
+  padding: calc(var(--q) * 4);
+  background: #c4c4c4;
+  box-shadow:
+    inset calc(var(--q) * 2) calc(var(--q) * 2) #fff,
+    inset calc(var(--q) * -2) calc(var(--q) * -2) #4d4d4d;
+}
+.mines .caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: calc(var(--q) * 30);
+  padding: 0 calc(var(--q) * 4) 0 calc(var(--q) * 8);
+  color: #fff;
+  background: #14207e;
+}
+.mines .caption b {
+  font-weight: 700;
+}
+.arcade.mines .caption button {
+  display: grid;
+  place-items: center;
+  width: calc(var(--q) * 26);
+  height: calc(var(--q) * 22);
+  background: #c4c4c4;
+  box-shadow: var(--up);
+}
+.mines .caption svg {
+  width: calc(var(--q) * 10);
+}
+.mines .menubar {
+  position: relative;
+  display: flex;
+  height: calc(var(--q) * 31);
+}
+.arcade.mines .menubar > button {
+  padding: 0 calc(var(--q) * 9);
+}
+.arcade.mines .menubar > [aria-expanded="true"] {
+  color: #fff;
+  background: #14207e;
+}
+.mines .menubar > span {
+  margin: auto calc(var(--q) * 8) auto auto;
+  color: #222;
+}
+.mines .drop {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  top: 100%;
+  width: calc(var(--q) * 280);
+  padding: calc(var(--q) * 4);
+  background: #c4c4c4;
+  box-shadow:
+    var(--up),
+    calc(var(--q) * 3) calc(var(--q) * 3) #0006;
+}
+.arcade.mines .drop .push {
+  display: flex;
+  gap: calc(var(--q) * 8);
+  width: 100%;
+  padding: calc(var(--q) * 6) calc(var(--q) * 10) calc(var(--q) * 6)
+    calc(var(--q) * 28);
+  text-align: left;
+}
+.arcade.mines .drop .push.on {
+  color: #fff;
+  background: #14207e;
+}
+.mines .drop .push[aria-current="true"]::before {
+  content: "✓";
+  width: 0;
+  translate: calc(var(--q) * -20);
+}
+.mines .counters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: calc(var(--q) * 42);
+  margin-bottom: calc(var(--q) * 3);
+  padding: 0 calc(var(--q) * 7);
+  box-shadow: var(--in);
+}
+.mines .counter {
+  position: relative;
+  padding: calc(var(--q) * 5) calc(var(--q) * 4) calc(var(--q) * 3)
+    calc(var(--q) * 7);
+  font:
+    400 calc(var(--q) * 24) / 1 "Press Start 2P",
+    monospace;
+  color: #ff2f45;
+  background: #1a0306;
+}
+.arcade.mines .face {
+  width: calc(var(--q) * 36);
+  height: calc(var(--q) * 36);
+  display: grid;
+  place-items: center;
+  box-shadow: var(--up);
+}
+.arcade.mines .face:active {
+  box-shadow: var(--in);
+}
+.mines .face svg {
+  width: calc(var(--q) * 31);
+}
+.mines .pan {
+  margin: 0 auto;
+  width: fit-content;
+  height: auto;
+  max-width: calc(100vw - 16px);
+  padding: calc(var(--q) * 3);
+  box-shadow: var(--in);
+}
+.mines .tiles-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--t));
+  grid-auto-rows: var(--t);
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.mines .tiles-grid.covered {
+  visibility: hidden;
+}
+.arcade.mines .tile {
+  --b: max(2px, calc(var(--t) * 0.09));
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--t);
+  height: var(--t);
+  background: #c4c4c4;
+  border: var(--b) solid;
+  border-color: #fff #7d7d7d #7d7d7d #fff;
+  font:
+    400 var(--digit) / 1 "Press Start 2P",
+    monospace;
+}
+@media (hover: hover) {
+  .mines .tile:hover {
+    background: #d2d2d2;
+  }
+}
+.mines .tiles-grid:not(.won, .lost) .tile:not(.open, .flag):active,
+.arcade.mines .tile:is(.open, .mine, .hit, .wrong) {
+  border: solid #8d8d8d;
+  border-width: 0 1px 1px 0;
+  background: #bababa;
+}
+.arcade.mines .tile.hit {
+  background: #e0142c;
+}
+.mines .waves .tile:is(.open, .mine) {
+  animation: tile-open 0.01s backwards;
+}
+@keyframes tile-open {
+  from {
+    color: #0000;
+    background: #c4c4c4;
+    border: var(--b) solid;
+    border-color: #fff #7d7d7d #7d7d7d #fff;
+  }
+}
+.mines .tile svg {
+  position: absolute;
+  width: calc(var(--t) * 0.8);
+  height: calc(var(--t) * 0.8);
+}
+.mines .tile.wrong::after {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  background:
+    linear-gradient(45deg, #0000 46%, #e0142c 46% 54%, #0000 54%),
+    linear-gradient(-45deg, #0000 46%, #e0142c 46% 54%, #0000 54%);
+}
+.mines .tile[data-n] {
+  padding: calc(var(--digit) / 8) 0 0 calc(var(--digit) / 8);
+}
+.arcade.mines .tile[data-n="1"] {
+  color: #1c3fd0;
+}
+.arcade.mines .tile[data-n="2"] {
+  color: #0b7a2c;
+}
+.arcade.mines .tile[data-n="3"] {
+  color: #d01f2f;
+}
+.arcade.mines .tile[data-n="4"] {
+  color: #5c1a9c;
+}
+.arcade.mines .tile[data-n="5"] {
+  color: #7a1410;
+}
+.arcade.mines .tile[data-n="6"] {
+  color: #0a6a73;
+}
+.arcade.mines .tile[data-n="7"] {
+  color: #111;
+}
+.arcade.mines .tile[data-n="8"] {
+  color: #595959;
+}
+.arcade.mines .tile:focus {
+  outline: none;
+}
+.mines .keyed .tile.here {
+  z-index: 1;
+  outline: max(3px, calc(var(--q) * 4)) solid #14207e;
+  outline-offset: -2px;
+  box-shadow: 0 0 0 calc(var(--q) * 5) #ffd23a;
+}
+.mines .dialog {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: calc(var(--q) * 400);
+  box-shadow:
+    inset calc(var(--q) * 2) calc(var(--q) * 2) #fff,
+    inset calc(var(--q) * -2) calc(var(--q) * -2) #4d4d4d,
+    calc(var(--q) * 5) calc(var(--q) * 5) #0006;
+}
+.mines .dialog .rows {
+  display: grid;
+  gap: calc(var(--q) * 9);
+  padding: calc(var(--q) * 18);
+}
+.arcade.mines .dialog .push {
+  display: grid;
+  place-items: center;
+  height: calc(var(--q) * 40);
+  box-shadow: var(--up);
+}
+.arcade.mines .dialog .push.on {
+  outline: calc(var(--q) * 2) solid #111;
+}
+.mines .dialog .push.on span {
+  padding: calc(var(--q) * 3) calc(var(--q) * 8);
+  outline: calc(var(--q) * 1.5) dotted #111;
+}
+.arcade.mines .push:active {
+  box-shadow: var(--in);
+}
+.mines .pick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: calc(var(--q) * 6);
+}
+.mines .pick.on > span {
+  padding: calc(var(--q) * 3) calc(var(--q) * 6);
+  margin-left: calc(var(--q) * -6);
+  color: #fff;
+  background: #14207e;
+}
+.arcade.mines .pick button {
+  display: flex;
+  align-items: center;
+  width: calc(var(--q) * 170);
+  height: calc(var(--q) * 38);
+  padding: calc(var(--q) * 3);
+  background: #fff;
+  box-shadow: var(--in);
+}
+.mines .pick em {
+  flex: 1;
+  padding-left: calc(var(--q) * 7);
+  text-align: left;
+  font-style: normal;
+}
+.mines .pick i {
+  display: grid;
+  place-items: center;
+  width: calc(var(--q) * 26);
+  height: 100%;
+  background: #c4c4c4;
+  box-shadow: var(--up);
+}
+.mines .pick i::after {
+  content: "";
+  border: calc(var(--q) * 6) solid #0000;
+  border-top-color: #111;
+  translate: 0 25%;
+}
+.mines .dialog table {
+  margin: calc(var(--q) * 16) calc(var(--q) * 18) 0;
+  border-spacing: 0 calc(var(--q) * 7);
+}
+.mines .dialog th {
+  padding-right: calc(var(--q) * 16);
+  text-align: left;
+}
+.mines .dialog td {
+  padding-right: calc(var(--q) * 12);
+  font-weight: 400;
+}
+.mines .dialog:has(table) {
+  width: calc(var(--q) * 480);
+}
+.mines .dialog.after {
+  left: auto;
+  top: auto;
+  right: calc(var(--q) * 34);
+  bottom: calc(var(--q) * 34);
+  translate: none;
+  width: calc(var(--q) * 316);
+}
+/* Si cabe, pegado a la ventana. */
+.mines .dialog.after.beside {
+  left: calc(50% + var(--t) * var(--cols) / 2 + var(--q) * 18);
+  right: auto;
+  top: 50%;
+  bottom: auto;
+  translate: 0 -50%;
+}
+.mines .told {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--q) * 14);
+  padding: calc(var(--q) * 18) calc(var(--q) * 18) 0;
+}
+.mines .told svg {
+  flex: none;
+  width: calc(var(--q) * 48);
+}
+.mines .told p {
+  color: inherit;
+  display: grid;
+  gap: calc(var(--q) * 5);
+  margin: 0;
+}
+.mines .told b {
+  font-size: calc(var(--q) * 23);
+}
+.mines .told span {
+  font-weight: 400;
+}
+.mines .tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding-top: 6px;
+}
+/* Tumbado, los botones van al lado y el tablero se desliza si no cabe. */
+@media (min-aspect-ratio: 1/1) {
+  .mines .tools {
+    position: absolute;
+    left: calc(100% + 14px);
+    top: 50%;
+    translate: 0 -50%;
+    grid-template-columns: 124px;
+    gap: 12px;
+    padding: 0;
+  }
+  .mines .tools button {
+    background: #c4c4c4;
+  }
+  .mines .pane:has(.tools) .pan {
+    max-width: calc(100vw - 300px);
+    max-height: var(--room);
+    overflow: auto;
+    scrollbar-width: none;
+  }
+}
+.arcade.mines .tools button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  box-shadow: var(--up);
+}
+.arcade.mines .tools [aria-pressed="true"] {
+  background: repeating-conic-gradient(#fff 0 25%, #c4c4c4 0 50%) 0 0/4px 4px;
+  box-shadow: var(--in);
+}
+.mines .tools svg {
+  width: 26px;
+}
+/* El aparato entero */
+.room.mines.console {
+  background: radial-gradient(75% 60% at 50% 42%, #147476, #04201f);
+}
+.mines .pc {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+}
+.mines .monitor {
+  position: relative;
+  padding: 1.6vh 1.6vh 0;
+  border-radius: 3vh;
+  background: linear-gradient(165deg, #f4ecd6, #ddd2b4 60%, #b3a684);
+  box-shadow: inset 0 0.4vh #fffdf2;
+}
+.mines .monitor .desk {
+  position: relative;
+  inset: auto;
+  width: 66vw;
+  height: 74vh;
+  border: 1.2vh solid #1a1d1b;
+  border-radius: 3.4vh;
+  outline: 0.9vh solid #a2967a;
+}
+.mines .maker {
+  display: flex;
+  align-items: center;
+  height: 4.6vh;
+  padding: 0.8vh 1vh 0;
+  font: 800 2vh/1 "Manrope Variable";
+  color: #7d7255;
+}
+.mines .maker i {
+  margin-left: auto;
+  width: 5vh;
+  height: 1.5vh;
+  border-radius: 0.4vh;
+  background: #a2967a;
+}
+.mines .maker u {
+  margin-left: 1.4vh;
+  width: 1.5vh;
+  height: 1.5vh;
+  border-radius: 50%;
+  background: #46e07a;
+}
+.mines .neck {
+  width: 32vh;
+  height: 2.4vh;
+  background: #8f8465;
+  clip-path: polygon(6% 0, 94% 0, 100% 100%, 0 100%);
+}
+.mines .case {
+  display: flex;
+  align-items: center;
+  gap: 4vh;
+  width: 74vw;
+  height: 11.5vh;
+  padding: 0 4vh;
+  border-radius: 1.6vh;
+  background: linear-gradient(175deg, #f4ecd6, #ddd2b4 60%, #b3a684);
+  box-shadow: inset 0 0.4vh #fffdf2;
+}
+.mines .case i {
+  flex: 1;
+  height: 5.4vh;
+  background: repeating-linear-gradient(#a2967a 0 0.5vh, #0000 0.5vh 1.6vh);
+}
+.mines .case u {
+  width: 26vh;
+  height: 4.4vh;
+  border-radius: 0.5vh;
+  background: linear-gradient(#29261d, #29261d) center/88% 0.9vh no-repeat
+    #a2967a;
+}
+.mines .case b {
+  width: 5vh;
+  height: 5vh;
+  border: 0.5vh solid #a2967a;
+  border-radius: 50%;
+  background: linear-gradient(#6b6249, #6b6249) center 30%/0.5vh 1.3vh no-repeat
+    #efe6cd;
+}
+@media (max-aspect-ratio: 1/1) {
+  .mines .main .caption {
+    height: 32px;
+  }
+  .mines .main .caption button {
+    width: 34px;
+    height: 26px;
+  }
+  .mines .menubar {
+    height: 42px;
+  }
+  .mines .counters {
+    height: 54px;
+  }
+  .arcade.mines .face {
+    width: 48px;
+    height: 48px;
+  }
+  .mines .face svg {
+    width: 40px;
+  }
+  .mines .pan {
+    max-height: calc(100dvh - 216px);
+    overflow: auto;
+    scrollbar-width: none;
+  }
+  .arcade.mines .drop .push {
+    padding-block: 12px;
+  }
+  .mines .dialog.after {
+    left: 50%;
+    right: auto;
+    bottom: 16px;
+    translate: -50%;
+  }
+}

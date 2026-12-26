@@ -1,6 +1,6 @@
 // Las portadas en pantalla: la imagen guardada o, si no hay ninguna segura, una dibujada aquí
 // con el título y el estilo de su consola.
-import { titleOf, type Rom, type System } from "./consolas";
+import { titleOf, type Rom, type System } from "./sistemas-arcade";
 
 // Proporción de una caja de cada consola, para las dibujadas.
 export const boxes: Record<System, number> = {

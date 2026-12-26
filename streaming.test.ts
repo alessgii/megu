@@ -1,3 +1,4 @@
+import { waitForMegu, stopMegu } from "./tests/process.ts";
 import { test } from "node:test";
 import { copyFileSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { execFileSync, spawn } from "node:child_process";
@@ -12,7 +13,7 @@ test(
   { timeout: 100000 },
   async (t) => {
     const tmp = temporary("stream");
-    copyFileSync("data/discover.json", tmp + "/discover.json");
+    copyFileSync("tests/fixtures/catalog.json", tmp + "/discover.json");
     function ff(...args: string[]) {
       execFileSync("ffmpeg", ["-loglevel", "error", ...args], { cwd: tmp });
     }
@@ -115,7 +116,7 @@ test(
           stdio: ["ignore", "pipe", "inherit"],
         },
       );
-      await once(child.stdout, "data");
+      await waitForMegu(child);
       return child;
     }
     let child = await start();
@@ -266,8 +267,7 @@ test(
     await p.getByText("Descargar disponibles").click();
     await action("Descargar temporada");
     await p.locator("aside").waitFor({ state: "hidden" });
-    child.kill();
-    await once(child, "exit");
+    await stopMegu(child);
     child = await start();
     await waitForFiles(12);
     const state = await api("state");

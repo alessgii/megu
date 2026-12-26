@@ -1,0 +1,352 @@
+/* Tetris: Megu Boy. Las medidas van en unidades de la portada, donde la pantalla mide 600. */
+.room.tetris {
+  --u: calc(var(--w) / 600);
+  --shell: linear-gradient(160deg, #7469c6, #5349a4 45%, #3c337f);
+  background: #2b2560;
+}
+.room.tetris.subtle {
+  background: var(--shell);
+}
+.room.tetris.console {
+  background: radial-gradient(75% 60% at 50% 42%, #4b3fa6, #130f30);
+}
+.boy {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.boy .stage {
+  width: var(--w);
+  height: var(--h);
+  background: var(--glass);
+}
+.effects .boy .stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(118deg, #ffffff1f, #fff0 34% 66%, #ffffff12);
+  box-shadow: inset calc(var(--u) * 10) calc(var(--u) * 10) 0 #0000001c;
+}
+.brandname {
+  display: none;
+}
+.boy :is(.dpad, .buttons, .pills, .speaker) {
+  display: none;
+}
+.plastic {
+  position: absolute;
+  left: calc(50% - var(--u) * 591);
+  top: calc(50% - var(--h) / 2 - var(--u) * 57);
+  width: calc(var(--u) * 1182);
+  overflow: visible;
+}
+/* La pantalla va centrada en la ventana; el bisel se sale por donde haga falta. */
+.room.tetris.subtle .bezel {
+  position: absolute;
+  left: calc(50% - var(--u) * 342);
+  top: calc(50% - var(--h) / 2 - var(--u) * 30);
+}
+.subtle .bezel {
+  display: grid;
+  justify-items: center;
+  padding: calc(var(--u) * 30) calc(var(--u) * 42) calc(var(--u) * 36);
+  border-radius: calc(var(--u) * 24);
+  background: #17161c;
+  box-shadow: inset 0 0 0 calc(var(--u) * 2) #7a70c473;
+}
+.tetris.subtle .brandname {
+  display: block;
+  height: 0;
+  margin-top: calc(var(--u) * 8);
+  font: italic 700 calc(var(--u) * 18) / 1 "Manrope Variable";
+  letter-spacing: 0.08em;
+  color: #8f8ca6;
+}
+
+/* El aparato entero */
+.console .boy {
+  inset: auto;
+  left: calc(50% - var(--u) * 591);
+  top: calc(50% - var(--u) * 332);
+  width: calc(var(--u) * 1182);
+  height: calc(var(--u) * 664);
+  display: block;
+  border-radius: calc(var(--u) * 112) / calc(var(--u) * 160);
+  background: var(--shell);
+  box-shadow:
+    inset 0 calc(var(--u) * 4) calc(var(--u) * 2) #a79ef0b3,
+    0 calc(var(--u) * 34) calc(var(--u) * 60) calc(var(--u) * -20) #000;
+}
+.console .bezel {
+  position: absolute;
+  left: calc(var(--u) * 249);
+  top: calc(var(--u) * 27);
+  width: calc(var(--u) * 685);
+  height: calc(var(--u) * 606);
+  padding: calc(var(--u) * 30) calc(var(--u) * 42) 0;
+  border-radius: calc(var(--u) * 24);
+  background: #17161c;
+  box-shadow: inset 0 0 0 1px #7a70c473;
+}
+.console .brandname {
+  display: block;
+  margin-top: calc(var(--u) * 8);
+  text-align: center;
+  font: italic 700 calc(var(--u) * 18) / 1 "Manrope Variable";
+  letter-spacing: 0.08em;
+  color: #8f8ca6;
+}
+.console .boy :is(.dpad, .buttons, .pills, .speaker) {
+  position: absolute;
+  display: block;
+}
+.boy .dpad {
+  --arm: calc(var(--u) * 50);
+  left: calc(var(--u) * 49);
+  top: calc(var(--u) * 254);
+  width: calc(var(--arm) * 3);
+  height: calc(var(--arm) * 3);
+}
+.dpad button,
+.dpad i {
+  position: absolute;
+  width: var(--arm);
+  height: var(--arm);
+  padding: 0;
+  background: #2b2a33;
+}
+.arcade .dpad button {
+  touch-action: none;
+  transition: none;
+}
+.arcade .dpad button:hover {
+  background: #2b2a33;
+}
+.arcade .dpad button.on {
+  background: #17161c;
+}
+.dpad button::after {
+  content: "";
+  position: absolute;
+  inset: 34%;
+  background: #55535f;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.dpad .up {
+  top: 0;
+  left: var(--arm);
+  border-radius: 18% 18% 0 0;
+}
+.dpad .down {
+  bottom: 0;
+  left: var(--arm);
+  border-radius: 0 0 18% 18%;
+  box-shadow: 0 calc(var(--arm) / 10) #17161c;
+}
+.dpad .left {
+  top: var(--arm);
+  left: 0;
+  border-radius: 18% 0 0 18%;
+  box-shadow: 0 calc(var(--arm) / 10) #17161c;
+}
+.dpad .right {
+  top: var(--arm);
+  right: 0;
+  border-radius: 0 18% 18% 0;
+  box-shadow: 0 calc(var(--arm) / 10) #17161c;
+}
+.dpad .down::after {
+  rotate: 180deg;
+}
+.dpad .left::after {
+  rotate: -90deg;
+}
+.dpad .right::after {
+  rotate: 90deg;
+}
+.dpad i {
+  top: var(--arm);
+  left: var(--arm);
+  background: radial-gradient(#17161c 38%, #2b2a33 42%);
+  pointer-events: none;
+}
+.boy .buttons {
+  --round: calc(var(--u) * 78);
+  left: calc(var(--u) * 973);
+  top: calc(var(--u) * 276);
+  width: calc(var(--round) * 2.18);
+  height: calc(var(--round) * 1.4);
+}
+.arcade .buttons button {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: var(--round);
+  height: var(--round);
+  padding: 0;
+  border-radius: 50%;
+  font-size: calc(var(--round) * 0.31);
+  font-weight: 800;
+  color: #63627a;
+  background: radial-gradient(circle at 35% 30%, #fff, #c9c8d6);
+  box-shadow: 0 calc(var(--round) / 14) #2a245c;
+  touch-action: none;
+  transition: none;
+}
+.arcade .buttons .b {
+  left: 0;
+  bottom: 0;
+}
+.arcade .buttons .a {
+  right: 0;
+  top: 0;
+}
+.arcade .buttons button.on {
+  translate: 0 calc(var(--round) / 18);
+  box-shadow: 0 1px #2a245c;
+}
+.boy .pills {
+  left: calc(var(--u) * 50);
+  top: calc(var(--u) * 560);
+}
+.console .boy .pills {
+  display: flex;
+  gap: calc(var(--u) * 18);
+}
+.pills div {
+  text-align: center;
+}
+.arcade .pills button {
+  display: block;
+  width: calc(var(--u) * 56);
+  height: calc(var(--u) * 20);
+  padding: 0;
+  margin: 0 auto calc(var(--u) * 9);
+  border-radius: 99px;
+  background: #d5d3e2;
+  box-shadow: 0 calc(var(--u) * 4) #2a245c;
+  touch-action: none;
+  transition: none;
+}
+.arcade .pills button.on {
+  translate: 0 2px;
+  box-shadow: none;
+}
+.arcade .pills small {
+  font-size: calc(var(--u) * 13);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #b9b3e6;
+}
+.boy .speaker {
+  right: calc(var(--u) * 82);
+  bottom: calc(var(--u) * 48);
+  width: calc(var(--u) * 92);
+  height: calc(var(--u) * 42);
+  rotate: -17deg;
+  background: repeating-linear-gradient(
+    90deg,
+    #241e55 0 calc(var(--u) * 5),
+    #0000 0 calc(var(--u) * 15.5)
+  );
+}
+
+/* En vertical los mandos van debajo de la pantalla, como en la consola de siempre. */
+@media (max-aspect-ratio: 1/1) {
+  .room.tetris .boy {
+    --arm: 56px;
+    position: absolute;
+    inset: 0;
+    width: auto;
+    height: auto;
+    display: grid;
+    grid-template:
+      "lcd lcd" auto
+      "dpad buttons" 1fr
+      "pills pills" auto / 1fr 1fr;
+    gap: 26px 0;
+    place-items: center;
+    top: 0;
+    padding: 14px 0 34px;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .room.tetris .boy .bezel {
+    grid-area: lcd;
+    position: static;
+    width: 100%;
+    height: auto;
+    padding: 8px;
+    display: grid;
+    justify-items: center;
+    border-radius: 0 0 26px 26px;
+  }
+  .room.tetris:not(.none) .bezel {
+    align-self: start;
+    margin-top: -14px;
+    padding: 20px 8px 12px;
+    background: #17161c;
+    box-shadow: 0 2px #7a70c4;
+  }
+  .room.tetris:not(.none) .brandname {
+    display: block;
+    height: auto;
+    margin-top: 10px;
+    font: italic 700 13px/1 "Manrope Variable";
+    letter-spacing: 0.08em;
+    color: #8f8ca6;
+  }
+  .room.tetris .dpad {
+    --arm: min(56px, 7vh);
+    grid-area: dpad;
+    display: block;
+    position: relative;
+    inset: auto;
+  }
+  .room.tetris .buttons {
+    --round: min(74px, 9vh);
+    grid-area: buttons;
+    display: block;
+    position: relative;
+    inset: auto;
+  }
+  .room.tetris .boy .pills {
+    grid-area: pills;
+    display: flex;
+    gap: 26px;
+    position: static;
+  }
+  .arcade.room.tetris .pills button {
+    width: 58px;
+    height: 19px;
+    margin-bottom: 7px;
+  }
+  .arcade.room.tetris .pills small {
+    font-size: 11px;
+  }
+}
+/* Pantalla táctil en horizontal: los mandos, a los lados. */
+@media (pointer: coarse) and (min-aspect-ratio: 1/1) {
+  .room.tetris:not(.console) :is(.dpad, .buttons, .pills) {
+    position: absolute;
+    display: block;
+  }
+  .room.tetris:not(.console) .dpad {
+    --arm: min(48px, 5.4vw);
+    left: 16px;
+    top: calc(50% - var(--arm) * 1.5);
+  }
+  .room.tetris:not(.console) .buttons {
+    --round: min(62px, 6.6vw);
+    left: auto;
+    right: 16px;
+    top: calc(50% - var(--round) * 0.7);
+  }
+  .room.tetris:not(.console) .pills {
+    left: 24px;
+    top: auto;
+    bottom: 14px;
+  }
+}

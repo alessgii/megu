@@ -1,3 +1,4 @@
+import { waitForMegu, stopMegu } from "./tests/process.ts";
 import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -10,7 +11,6 @@ import {
   utimesSync,
   writeFileSync,
 } from "node:fs";
-import { once } from "node:events";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Page } from "playwright";
@@ -27,8 +27,8 @@ import { translate } from "./arcade/pads.ts";
 import { drawn as scenes } from "./arcade/scenes.ts";
 import { match, shape } from "./boxart.ts";
 import { arcade } from "./arcade/neogeo.ts";
-import { entries, proper, systemOf } from "./consoles.ts";
-import type { Rom } from "./arcade/consolas.ts";
+import { entries, proper, systemOf } from "./biblioteca-roms.ts";
+import type { Rom } from "./arcade/sistemas-arcade.ts";
 import { temporary } from "./tests/temp.ts";
 
 test("snake: avanza, crece, choca y cruza bordes", () => {
@@ -495,7 +495,7 @@ test("portadas: se descargan, se guardan y sirven sin internet", async (t) => {
 async function open(t: TestContext, port: number) {
   const tmp = temporary("arcade"),
     base = "http://127.0.0.1:" + port + "/";
-  copyFileSync("data/discover.json", tmp + "/discover.json");
+  copyFileSync("tests/fixtures/catalog.json", tmp + "/discover.json");
   const child = spawn(
     process.execPath,
     ["--import", "./tests/fixture.mjs", "server.ts"],
@@ -511,13 +511,10 @@ async function open(t: TestContext, port: number) {
       stdio: ["ignore", "pipe", "inherit"],
     },
   );
+  t.after(() => stopMegu(child));
+  await waitForMegu(child);
   const b = await launch();
-  t.after(async () => {
-    await b.close();
-    child.kill();
-    await once(child, "exit");
-  });
-  await once(child.stdout, "data");
+  t.after(() => b.close());
   const errors: string[] = [],
     p = await b.newPage({
       viewport: { width: 1366, height: 768 },
@@ -1842,5 +1839,43 @@ test("consolas en el navegador: agregar, elegir, quitar y partidas", async (t) =
   await sleep(1200);
   await p.keyboard.press("Enter");
   await p.locator(".ma.vis[data-scene=neo]").waitFor();
+  assert.deepEqual(errors, []);
+});
+
+test("arcade: volver cancela la entrada mientras se carga el ajedrez", async (t) => {
+  const { p, base, errors } = await open(t, 4431);
+  let requested!: () => void;
+  let release!: () => void;
+  const loading = new Promise<void>((resolve) => {
+    requested = resolve;
+  });
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await p.route("**/assets/play-chess-*.js", async (route) => {
+    requested();
+    await gate;
+    await route.continue();
+  });
+  try {
+    await p.goto(base + "#/arcade");
+    await p.locator(".ma.vis").waitFor();
+    await p.locator(".ma-intro").waitFor({ state: "detached" });
+    await p.evaluate(() => {
+      location.hash = "#/arcade/ajedrez";
+    });
+    await Promise.race([
+      loading,
+      sleep(5000).then(() => assert.fail("No se pidió el módulo de ajedrez")),
+    ]);
+    await p.locator(".room").waitFor();
+    await p.goBack();
+    await p.locator(".room").waitFor({ state: "detached", timeout: 2000 });
+    await p.locator(".ma.vis").waitFor();
+    assert.match(p.url(), /#\/arcade$/);
+  } finally {
+    release();
+  }
+  assert.equal(await p.locator(".room").count(), 0);
   assert.deepEqual(errors, []);
 });

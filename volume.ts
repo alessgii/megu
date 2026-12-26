@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { announce } from "./shell.ts";
+import { announce } from "./kiosko-shell.ts";
 
 const exec = promisify(execFile);
 // Sin terminal de por medio: programa y argumentos sueltos, y respuestas siempre en inglés.

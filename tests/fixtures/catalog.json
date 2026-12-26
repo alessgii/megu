@@ -1,0 +1,3805 @@
+[
+  {
+    "id": 154587,
+    "title": {
+      "romaji": "Sousou no Frieren",
+      "english": "Frieren: Beyond Journey’s End",
+      "native": "葬送のフリーレン"
+    },
+    "synonyms": [
+      "Frieren at the Funeral",
+      "장송의 프리렌",
+      "Frieren - Oltre la Fine del Viaggio",
+      "คำอธิษฐานในวันที่จากลา Frieren",
+      "Frieren e a Jornada para o Além",
+      "Frieren – Nach dem Ende der Reise",
+      "葬送的芙莉蓮",
+      "Frieren: Más allá del final del viaje",
+      "Frieren en el funeral",
+      "Sōsō no Furīren",
+      "Frieren. U kresu drogi",
+      "Frieren - Pháp sư tiễn táng",
+      "Фрирен, провожающая в последний путь",
+      "فريرن: ما وراء نهاية الرحلة",
+      "Frieren: Tras finalizar el viaje"
+    ],
+    "genres": [
+      "Adventure",
+      "Drama",
+      "Fantasy"
+    ],
+    "episodes": 28,
+    "status": "FINISHED",
+    "startDate": {
+      "year": 2023,
+      "month": 9,
+      "day": 29
+    },
+    "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/154587-ivXNJ23SM1xB.jpg",
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587-qQTzQnEJJ3oB.jpg"
+    },
+    "averageScore": 90,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 118586,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Sousou no Frieren"
+            }
+          }
+        },
+        {
+          "relationType": "CHARACTER",
+          "node": {
+            "id": 169811,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Yuusha"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 170068,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Sousou no Frieren: ●● no Mahou"
+            }
+          }
+        },
+        {
+          "relationType": "OTHER",
+          "node": {
+            "id": 175691,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Haru"
+            }
+          }
+        },
+        {
+          "relationType": "SEQUEL",
+          "node": {
+            "id": 182255,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Sousou no Frieren 2nd Season"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 189513,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Sousou no Frieren: ●● no Mahou Part 2"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para Sousou no Frieren."
+  },
+  {
+    "id": 16498,
+    "title": {
+      "romaji": "Shingeki no Kyojin",
+      "english": "Attack on Titan",
+      "native": "進撃の巨人"
+    },
+    "synonyms": [
+      "SnK",
+      "AoT",
+      "Ataque a los Titanes",
+      "Ataque dos Titãs",
+      "L'Attacco dei Giganti",
+      "מתקפת הטיטאנים",
+      "进击的巨人",
+      "L’Attaque des Titans",
+      "الهجوم على العمالقة",
+      "ผ่าพิภพไททัน",
+      "حمله به تایتان",
+      "Ataque de Titãs",
+      "Atak Tytanów",
+      "Атака титанов",
+      "Đại Chiến Titan"
+    ],
+    "genres": [
+      "Action",
+      "Drama",
+      "Fantasy",
+      "Mystery"
+    ],
+    "episodes": 25,
+    "status": "FINISHED",
+    "startDate": {
+      "year": 2013,
+      "month": 4,
+      "day": 7
+    },
+    "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/16498-8jpFCOcDmneX.jpg",
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx16498-buvcRTBx4NSm.jpg"
+    },
+    "averageScore": 85,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 53390,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Shingeki no Kyojin"
+            }
+          }
+        },
+        {
+          "relationType": "ALTERNATIVE",
+          "node": {
+            "id": 20691,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Shingeki no Kyojin Zenpen: Guren no Yumiya"
+            }
+          }
+        },
+        {
+          "relationType": "ALTERNATIVE",
+          "node": {
+            "id": 20692,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Shingeki no Kyojin Kouhen: Jiyuu no Tsubasa"
+            }
+          }
+        },
+        {
+          "relationType": "SEQUEL",
+          "node": {
+            "id": 20958,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Shingeki no Kyojin Season 2"
+            }
+          }
+        },
+        {
+          "relationType": "SPIN_OFF",
+          "node": {
+            "id": 21281,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Shingeki! Kyojin Chuugakkou"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 18397,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Shingeki no Kyojin OVA"
+            }
+          }
+        },
+        {
+          "relationType": "SUMMARY",
+          "node": {
+            "id": 119113,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Shingeki no Kyojin: Chronicle"
+            }
+          }
+        },
+        {
+          "relationType": "PREQUEL",
+          "node": {
+            "id": 20811,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Shingeki no Kyojin Gaiden: Kuinaki Sentaku"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 99634,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Shingeki no Kyojin: LOST GIRLS"
+            }
+          }
+        },
+        {
+          "relationType": "OTHER",
+          "node": {
+            "id": 19391,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Shingeki no Kyojin: Chimi Kyara Gekijou - Tondeke! Kunren Heidan"
+            }
+          }
+        },
+        {
+          "relationType": "CHARACTER",
+          "node": {
+            "id": 143391,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Chiyuki no Fashion Check"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para Shingeki no Kyojin."
+  },
+  {
+    "id": 101922,
+    "title": {
+      "romaji": "Kimetsu no Yaiba",
+      "english": "Demon Slayer: Kimetsu no Yaiba",
+      "native": "鬼滅の刃"
+    },
+    "synonyms": [
+      "KnY",
+      "Kimetsu no Yaiba: Kyoudai no Kizuna",
+      "Demon Slayer: Kimetsu no Yaiba: Bonds of Siblings",
+      "鬼滅の刃-兄妹の絆-",
+      "鬼灭之刃",
+      "הלהב קוטל השדים",
+      "قاتل الشياطين",
+      "ดาบพิฆาตอสูร",
+      "Miecz zabójcy demonów – Kimetsu no Yaiba",
+      " Guardians de la nit: Kimetsu no Yaiba",
+      "İblis Keser",
+      "ΚΥΝΗΓΟΣ ΔΑΙΜΟΝΩΝ: KIMETSU NO YAIBA",
+      "Zabiják démonů",
+      "شیطان کش",
+      "귀멸의 칼날",
+      "Истребитель демонов",
+      "Клинок, рассекающий демонов"
+    ],
+    "genres": [
+      "Action",
+      "Adventure",
+      "Drama",
+      "Fantasy",
+      "Supernatural"
+    ],
+    "episodes": 26,
+    "status": "FINISHED",
+    "startDate": {
+      "year": 2019,
+      "month": 4,
+      "day": 6
+    },
+    "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/101922-33MtJGsUSxga.jpg",
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx101922-WBsBl0ClmgYL.jpg"
+    },
+    "averageScore": 82,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 87216,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Kimetsu no Yaiba"
+            }
+          }
+        },
+        {
+          "relationType": "SEQUEL",
+          "node": {
+            "id": 112151,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Kimetsu no Yaiba: Mugen Ressha-hen"
+            }
+          }
+        },
+        {
+          "relationType": "CHARACTER",
+          "node": {
+            "id": 129627,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Chuukou Ikkan!! Kimetsu Gakuen Monogatari: Valentine-hen"
+            }
+          }
+        },
+        {
+          "relationType": "SEQUEL",
+          "node": {
+            "id": 129874,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Kimetsu no Yaiba: Mugen Ressha-hen (TV)"
+            }
+          }
+        },
+        {
+          "relationType": "CHARACTER",
+          "node": {
+            "id": 154541,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Chuukou Ikkan!! Kimetsu Gakuen Monogatari: Kimetsu no Utage Tokubetsu-hen"
+            }
+          }
+        },
+        {
+          "relationType": "CHARACTER",
+          "node": {
+            "id": 187383,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Kimetsu no Yaiba × MLB Tokyo Series presented by Guggenheim"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para Kimetsu no Yaiba."
+  },
+  {
+    "id": 113415,
+    "title": {
+      "romaji": "Jujutsu Kaisen",
+      "english": "JUJUTSU KAISEN",
+      "native": "呪術廻戦"
+    },
+    "synonyms": [
+      "JJK",
+      "Sorcery Fight",
+      "咒术回战",
+      "주술회전",
+      "มหาเวทย์ผนึกมาร",
+      "جوجوتسو كايسن",
+      "Магическая битва",
+      "咒術迴戰",
+      "Chú Thuật Hồi Chiến"
+    ],
+    "genres": [
+      "Action",
+      "Drama",
+      "Supernatural"
+    ],
+    "episodes": 24,
+    "status": "FINISHED",
+    "startDate": {
+      "year": 2020,
+      "month": 10,
+      "day": 3
+    },
+    "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/113415-jQBSkxWAAk83.jpg",
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx113415-LHBAeoZDIsnF.jpg"
+    },
+    "averageScore": 84,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 101517,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Jujutsu Kaisen"
+            }
+          }
+        },
+        {
+          "relationType": "PREQUEL",
+          "node": {
+            "id": 131573,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Jujutsu Kaisen 0"
+            }
+          }
+        },
+        {
+          "relationType": "SEQUEL",
+          "node": {
+            "id": 145064,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Jujutsu Kaisen 2nd Season"
+            }
+          }
+        },
+        {
+          "relationType": "OTHER",
+          "node": {
+            "id": 147463,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Jujutsu Kaisen PV"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para Jujutsu Kaisen."
+  },
+  {
+    "id": 1535,
+    "title": {
+      "romaji": "DEATH NOTE",
+      "english": "Death Note",
+      "native": "DEATH NOTE"
+    },
+    "synonyms": [
+      "デスノート",
+      "死亡笔记",
+      "מחברת המוות",
+      "Notatnik śmierci",
+      "Carnet de la Mort",
+      "สมุดโน้ตกระชากวิญญาณ",
+      "مذكرة الموت",
+      "Тетрадь смерти"
+    ],
+    "genres": [
+      "Mystery",
+      "Psychological",
+      "Supernatural",
+      "Thriller"
+    ],
+    "episodes": 37,
+    "status": "FINISHED",
+    "startDate": {
+      "year": 2006,
+      "month": 10,
+      "day": 4
+    },
+    "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1535.jpg",
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1535-kUgkcrfOrkUM.jpg"
+    },
+    "averageScore": 84,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 30021,
+            "type": "MANGA",
+            "title": {
+              "romaji": "DEATH NOTE"
+            }
+          }
+        },
+        {
+          "relationType": "SUMMARY",
+          "node": {
+            "id": 2994,
+            "type": "ANIME",
+            "title": {
+              "romaji": "DEATH NOTE Rewrite"
+            }
+          }
+        },
+        {
+          "relationType": "CHARACTER",
+          "node": {
+            "id": 20931,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Death Parade"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para DEATH NOTE."
+  },
+  {
+    "id": 21459,
+    "title": {
+      "romaji": "Boku no Hero Academia",
+      "english": "My Hero Academia",
+      "native": "僕のヒーローアカデミア"
+    },
+    "synonyms": [
+      "BNHA",
+      "MHA",
+      "나의 히어로 아카데미아 1기",
+      "나히아 1기",
+      "אקדמיית הגיבורים שלי",
+      "我的英雄学院",
+      "มายฮีโร่ อคาเดเมีย",
+      "أكاديميتي للأبطال",
+      "Η Δική Μου Ακαδημία Ηρώων",
+      "Akademia bohaterów",
+      "Моя геройская академия",
+      "Hősakadémia",
+      "Học Viện Anh Hùng"
+    ],
+    "genres": [
+      "Action",
+      "Adventure",
+      "Comedy"
+    ],
+    "episodes": 13,
+    "status": "FINISHED",
+    "startDate": {
+      "year": 2016,
+      "month": 4,
+      "day": 3
+    },
+    "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/21459-yeVkolGKdGUV.jpg",
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21459-nYh85uj2Fuwr.jpg"
+    },
+    "averageScore": 76,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 85486,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Boku no Hero Academia"
+            }
+          }
+        },
+        {
+          "relationType": "SEQUEL",
+          "node": {
+            "id": 21856,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Boku no Hero Academia 2"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 87486,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Boku no Hero Academia: Sukue! Kyuujo Kunren!"
+            }
+          }
+        },
+        {
+          "relationType": "SPIN_OFF",
+          "node": {
+            "id": 185736,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Vigilante: Boku no Hero Academia ILLEGALS"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para Boku no Hero Academia."
+  },
+  {
+    "id": 11061,
+    "title": {
+      "romaji": "HUNTER×HUNTER (2011)",
+      "english": "Hunter x Hunter (2011)",
+      "native": "HUNTER×HUNTER (2011)"
+    },
+    "synonyms": [
+      "ハンター×ハンター",
+      "HxH",
+      "全职猎人",
+      "האנטר האנטר",
+      "ฮันเตอร์ x ฮันเตอร์",
+      "القناص ",
+      "Мисливець X Мисливець"
+    ],
+    "genres": [
+      "Action",
+      "Adventure",
+      "Fantasy"
+    ],
+    "episodes": 148,
+    "status": "FINISHED",
+    "startDate": {
+      "year": 2011,
+      "month": 10,
+      "day": 2
+    },
+    "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/11061-8WkkTZ6duKpq.jpg",
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx11061-y5gsT1hoHuHw.png"
+    },
+    "averageScore": 89,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 13271,
+            "type": "ANIME",
+            "title": {
+              "romaji": "HUNTER×HUNTER: Phantom Rouge"
+            }
+          }
+        },
+        {
+          "relationType": "ALTERNATIVE",
+          "node": {
+            "id": 136,
+            "type": "ANIME",
+            "title": {
+              "romaji": "HUNTER×HUNTER"
+            }
+          }
+        },
+        {
+          "relationType": "ALTERNATIVE",
+          "node": {
+            "id": 137,
+            "type": "ANIME",
+            "title": {
+              "romaji": "HUNTER×HUNTER OVA"
+            }
+          }
+        },
+        {
+          "relationType": "ALTERNATIVE",
+          "node": {
+            "id": 138,
+            "type": "ANIME",
+            "title": {
+              "romaji": "HUNTER×HUNTER: Greed Island"
+            }
+          }
+        },
+        {
+          "relationType": "ALTERNATIVE",
+          "node": {
+            "id": 139,
+            "type": "ANIME",
+            "title": {
+              "romaji": "HUNTER×HUNTER: Greed Island Final"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 19951,
+            "type": "ANIME",
+            "title": {
+              "romaji": "HUNTER×HUNTER: THE LAST MISSION"
+            }
+          }
+        },
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 30026,
+            "type": "MANGA",
+            "title": {
+              "romaji": "HUNTER×HUNTER"
+            }
+          }
+        },
+        {
+          "relationType": "OTHER",
+          "node": {
+            "id": 99530,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Just Awake"
+            }
+          }
+        },
+        {
+          "relationType": "CHARACTER",
+          "node": {
+            "id": 9834,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Level E"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para HUNTER×HUNTER (2011)."
+  },
+  {
+    "id": 21087,
+    "title": {
+      "romaji": "One Punch Man",
+      "english": "One-Punch Man",
+      "native": "ワンパンマン"
+    },
+    "synonyms": [
+      "OPM",
+      "Wanpanman",
+      "איש האגרוף הבודד",
+      "一拳超人",
+      "วันพันช์แมน",
+      "Jagoan Sekali Pukul S1",
+      "رجل اللكمة الواحدة",
+      "ون بنش مان",
+      "Ванпанчмен",
+      "Nhất Quyền Nhân"
+    ],
+    "genres": [
+      "Action",
+      "Comedy",
+      "Sci-Fi",
+      "Supernatural"
+    ],
+    "episodes": 12,
+    "status": "FINISHED",
+    "startDate": {
+      "year": 2015,
+      "month": 10,
+      "day": 5
+    },
+    "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/21087-sHb9zUZFsHe1.jpg",
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21087-B5DHjqZ3kW4b.jpg"
+    },
+    "averageScore": 82,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 74347,
+            "type": "MANGA",
+            "title": {
+              "romaji": "One Punch-Man"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 21416,
+            "type": "ANIME",
+            "title": {
+              "romaji": "One Punch Man OVA"
+            }
+          }
+        },
+        {
+          "relationType": "SEQUEL",
+          "node": {
+            "id": 97668,
+            "type": "ANIME",
+            "title": {
+              "romaji": "One Punch Man 2"
+            }
+          }
+        },
+        {
+          "relationType": "PREQUEL",
+          "node": {
+            "id": 21386,
+            "type": "ANIME",
+            "title": {
+              "romaji": "One Punch Man: Road to Hero"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para One Punch Man."
+  },
+  {
+    "id": 21,
+    "title": {
+      "romaji": "ONE PIECE",
+      "english": "ONE PIECE",
+      "native": "ONE PIECE"
+    },
+    "synonyms": [
+      "ワンピース",
+      "海贼王",
+      "וואן פיס",
+      "ون بيس",
+      "วันพีซ",
+      "Vua Hải Tặc",
+      "All'arrembaggio!",
+      "Tutti all'arrembaggio!",
+      "Ντρέηκ, το Κυνήγι του Θησαυρού",
+      "OP",
+      "Ван-Пис"
+    ],
+    "genres": [
+      "Action",
+      "Adventure",
+      "Comedy",
+      "Drama",
+      "Fantasy"
+    ],
+    "episodes": null,
+    "status": "RELEASING",
+    "startDate": {
+      "year": 1999,
+      "month": 10,
+      "day": 20
+    },
+    "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/21-wf37VakJmZqs.jpg",
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21-ELSYx3yMPcKM.jpg"
+    },
+    "averageScore": 87,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 466,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE: Taose! Kaizoku Ganzack"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 1094,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE TV Special: Umi no Heso no Daibouken-hen"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 1237,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE: Oounabara ni Hirake! Dekkai Dekkai Chichi no Yume!"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 1238,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE: Mamore! Saigo no Oobutai"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 2020,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE: Nenmatsu Tokubetsu Kikaku! Mugiwara no Luffy Oyabun Torimonochou"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 2386,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE: Yume no Soccer Ou!"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 2490,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE: Mezase! Kaizoku Yakyuu Ou"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 12001,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE 3D: Gekisou! Trap Coaster"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 16239,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE: Episode of Luffy - Hand Island no Bouken"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 16468,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE FILM: Z - GLORIOUS ISLAND"
+            }
+          }
+        },
+        {
+          "relationType": "SUMMARY",
+          "node": {
+            "id": 15323,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE: Episode of Nami - Koukaishi no Namida to Nakama no Kizuna"
+            }
+          }
+        },
+        {
+          "relationType": "SUMMARY",
+          "node": {
+            "id": 19123,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE: Episode of Merry - Mou Hitori no Nakama no Monogatari"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 20835,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE \"3D2Y\": Ace no shi wo Koete! Luffy Nakama to no Chikai"
+            }
+          }
+        },
+        {
+          "relationType": "SUMMARY",
+          "node": {
+            "id": 21230,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE: Episode of Sabo - 3-Kyoudai no Kizuna Kiseki no Saikai to Uketsugareru Ishi"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 21485,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE: Adventure of Nebulandia"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 21831,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE: Heart of Gold"
+            }
+          }
+        },
+        {
+          "relationType": "SUMMARY",
+          "node": {
+            "id": 99302,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE: Episode of East Blue - Luffy to 4-nin no Nakama no Daibouken"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 459,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE (Movie)"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 460,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE: Nejimaki-jima no Bouken"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 461,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE: Chinjuu-jima no Chopper Oukoku"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 462,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE THE MOVIE: Dead End no Bouken"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 463,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE: Norowareta Seiken"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 464,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE THE MOVIE: Omatsuri Danshaku to Himitsu no Shima"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 465,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE THE MOVIE: Karakuri-jou no Mecha Kyohei"
+            }
+          }
+        },
+        {
+          "relationType": "SUMMARY",
+          "node": {
+            "id": 2107,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE: Episode of Alabasta - Sabaku no Oujo to Kaizoku-tachi"
+            }
+          }
+        },
+        {
+          "relationType": "SUMMARY",
+          "node": {
+            "id": 3848,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE THE MOVIE: Episode of Chopper Plus - Fuyu ni Saku, Kiseki no Sakura"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 4155,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE FILM: STRONG WORLD"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 9999,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE 3D: Mugiwara Chase"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 12859,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE FILM: Z"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 21335,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE FILM: GOLD"
+            }
+          }
+        },
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 96427,
+            "type": "MANGA",
+            "title": {
+              "romaji": "ONE PIECE: Loguetown-hen"
+            }
+          }
+        },
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 30013,
+            "type": "MANGA",
+            "title": {
+              "romaji": "ONE PIECE"
+            }
+          }
+        },
+        {
+          "relationType": "SUMMARY",
+          "node": {
+            "id": 101918,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE: Episode of Sorajima"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 8740,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE FILM: STRONG WORLD - EPISODE:0"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 105143,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE STAMPEDE"
+            }
+          }
+        },
+        {
+          "relationType": "CHARACTER",
+          "node": {
+            "id": 102639,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Nissan SERENA × One Piece: Sennyuu Sauzando Sanii-gou"
+            }
+          }
+        },
+        {
+          "relationType": "CHARACTER",
+          "node": {
+            "id": 106492,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Kyutai Panic Adventure!"
+            }
+          }
+        },
+        {
+          "relationType": "SUMMARY",
+          "node": {
+            "id": 106572,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE: Episode of Alabasta - Sabaku no Oujo to Kaizoku-tachi"
+            }
+          }
+        },
+        {
+          "relationType": "OTHER",
+          "node": {
+            "id": 107110,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE: Cry heart"
+            }
+          }
+        },
+        {
+          "relationType": "CHARACTER",
+          "node": {
+            "id": 107256,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Kyutai Panic Adventure Returns!!!"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 2385,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE: Nejimaki-jima no Bouken - Jango no Dance Carnival"
+            }
+          }
+        },
+        {
+          "relationType": "CHARACTER",
+          "node": {
+            "id": 101099,
+            "type": "ANIME",
+            "title": {
+              "romaji": "HUNGRY DAYS: Aoharu ka yo."
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 21880,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE FILM: GOLD - episode 0 711ver."
+            }
+          }
+        },
+        {
+          "relationType": "ALTERNATIVE",
+          "node": {
+            "id": 5252,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE: ROMANCE DAWN STORY"
+            }
+          }
+        },
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 30793,
+            "type": "MANGA",
+            "title": {
+              "romaji": "WANTED! Oda Eiichiro Tanpenshuu"
+            }
+          }
+        },
+        {
+          "relationType": "CHARACTER",
+          "node": {
+            "id": 113308,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Kinen Satsuei"
+            }
+          }
+        },
+        {
+          "relationType": "CHARACTER",
+          "node": {
+            "id": 114761,
+            "type": "ANIME",
+            "title": {
+              "romaji": "A-RA-SHI : Reborn"
+            }
+          }
+        },
+        {
+          "relationType": "CHARACTER",
+          "node": {
+            "id": 10033,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Toriko"
+            }
+          }
+        },
+        {
+          "relationType": "CHARACTER",
+          "node": {
+            "id": 813,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Dragon Ball Z"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 126649,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Tokyo One Piece Tower: Tongari Shima no Dai Hihou"
+            }
+          }
+        },
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 134184,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Romance Dawn"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 141902,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE FILM: RED"
+            }
+          }
+        },
+        {
+          "relationType": "OTHER",
+          "node": {
+            "id": 143293,
+            "type": "ANIME",
+            "title": {
+              "romaji": "One Piece: Annecy Festival 60th Anniversary"
+            }
+          }
+        },
+        {
+          "relationType": "PREQUEL",
+          "node": {
+            "id": 167404,
+            "type": "ANIME",
+            "title": {
+              "romaji": "MONSTERS: Ippaku Sanjou Hiryuu Jigoku"
+            }
+          }
+        },
+        {
+          "relationType": "ALTERNATIVE",
+          "node": {
+            "id": 171630,
+            "type": "ANIME",
+            "title": {
+              "romaji": "THE ONE PIECE"
+            }
+          }
+        },
+        {
+          "relationType": "OTHER",
+          "node": {
+            "id": 177475,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE×KAWAISOUNI! Kono Boushi wo Omae ni Azukeru"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 182469,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE FAN LETTER"
+            }
+          }
+        },
+        {
+          "relationType": "SUMMARY",
+          "node": {
+            "id": 183423,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE: Gyojin Tou-hen"
+            }
+          }
+        },
+        {
+          "relationType": "CHARACTER",
+          "node": {
+            "id": 187225,
+            "type": "ANIME",
+            "title": {
+              "romaji": "LOS ANGELES LAKERS x ONE PIECE"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 188668,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Koisuru ONE PIECE"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 197178,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE HEROINES"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 187380,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE: Original Episode/Luffy, Law"
+            }
+          }
+        },
+        {
+          "relationType": "SPIN_OFF",
+          "node": {
+            "id": 204432,
+            "type": "ANIME",
+            "title": {
+              "romaji": "CHOPPER's"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 215855,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE FILM: GOD VALLEY"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 215856,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ONE PIECE FILM: BAAD"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para ONE PIECE."
+  },
+  {
+    "id": 20605,
+    "title": {
+      "romaji": "Tokyo Ghoul",
+      "english": "Tokyo Ghoul",
+      "native": "東京喰種 トーキョーグール"
+    },
+    "synonyms": [
+      "Tokyo Kushu",
+      "שדי טוקיו",
+      "东京食种",
+      "طوكيو غول",
+      "Токийский гуль"
+    ],
+    "genres": [
+      "Action",
+      "Drama",
+      "Horror",
+      "Mystery",
+      "Psychological",
+      "Supernatural"
+    ],
+    "episodes": 12,
+    "status": "FINISHED",
+    "startDate": {
+      "year": 2014,
+      "month": 7,
+      "day": 4
+    },
+    "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20605-RCJ7M71zLmrh.jpg",
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b20605-k665mVkSug8D.jpg"
+    },
+    "averageScore": 76,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 63327,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Tokyo Ghoul"
+            }
+          }
+        },
+        {
+          "relationType": "PREQUEL",
+          "node": {
+            "id": 21326,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Tokyo Ghoul: [PINTO]"
+            }
+          }
+        },
+        {
+          "relationType": "SEQUEL",
+          "node": {
+            "id": 20850,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Tokyo Ghoul √A"
+            }
+          }
+        },
+        {
+          "relationType": "PREQUEL",
+          "node": {
+            "id": 21132,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Tokyo Ghoul: [JACK]"
+            }
+          }
+        },
+        {
+          "relationType": "OTHER",
+          "node": {
+            "id": 195457,
+            "type": "ANIME",
+            "title": {
+              "romaji": "「unravel」×『Tokyo Ghoul』TV Animation 10th Anniversary Collaboration MV"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para Tokyo Ghoul."
+  },
+  {
+    "id": 20958,
+    "title": {
+      "romaji": "Shingeki no Kyojin Season 2",
+      "english": "Attack on Titan Season 2",
+      "native": "進撃の巨人 Season２"
+    },
+    "synonyms": [
+      "SnK 2",
+      "AoT 2",
+      "+מתקפת הטיטאנים עונה 2",
+      "L'Attacco dei Giganti 2",
+      "L'Attacco dei Giganti - Seconda Stagione",
+      "ผ่าพิภพไททัน ภาค 2",
+      "حمله به تایتان فصل 2",
+      "Атака титанов 2"
+    ],
+    "genres": [
+      "Action",
+      "Drama",
+      "Fantasy",
+      "Mystery"
+    ],
+    "episodes": 12,
+    "status": "FINISHED",
+    "startDate": {
+      "year": 2017,
+      "month": 4,
+      "day": 1
+    },
+    "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20958-Y7eQdz9VENBD.jpg",
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20958-HuFJyr54Mmir.jpg"
+    },
+    "averageScore": 85,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "PREQUEL",
+          "node": {
+            "id": 16498,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Shingeki no Kyojin"
+            }
+          }
+        },
+        {
+          "relationType": "SEQUEL",
+          "node": {
+            "id": 99147,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Shingeki no Kyojin Season 3"
+            }
+          }
+        },
+        {
+          "relationType": "SUMMARY",
+          "node": {
+            "id": 100465,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Shingeki no Kyojin Season 2: Kakusei no Houkou"
+            }
+          }
+        },
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 53390,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Shingeki no Kyojin"
+            }
+          }
+        },
+        {
+          "relationType": "OTHER",
+          "node": {
+            "id": 110640,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Shingeki no Kyotou"
+            }
+          }
+        },
+        {
+          "relationType": "SUMMARY",
+          "node": {
+            "id": 119113,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Shingeki no Kyojin: Chronicle"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para Shingeki no Kyojin Season 2."
+  },
+  {
+    "id": 5114,
+    "title": {
+      "romaji": "Hagane no Renkinjutsushi: FULLMETAL ALCHEMIST",
+      "english": "Fullmetal Alchemist: Brotherhood",
+      "native": "鋼の錬金術師 FULLMETAL ALCHEMIST"
+    },
+    "synonyms": [
+      "FMA",
+      "FMAB",
+      "Hagaren",
+      "الخيميائي الفولاذي",
+      "אלכימאי המתכת: אחוות אחים",
+      "Full Metal Alchemist: Brotherhood",
+      "钢之炼金术师 FULLMETAL ALCHEMIST",
+      "แขนกล คนแปรธาตุ: บราเธอร์ฮูด",
+      "Stalowy alchemik: Misja braci",
+      "Сталевий алхімік. Братерство",
+      "Стальной алхимик: Братство"
+    ],
+    "genres": [
+      "Action",
+      "Adventure",
+      "Drama",
+      "Fantasy"
+    ],
+    "episodes": 64,
+    "status": "FINISHED",
+    "startDate": {
+      "year": 2009,
+      "month": 4,
+      "day": 5
+    },
+    "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/5114-q0V5URebphSG.jpg",
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx5114-nSWCgQlmOMtj.jpg"
+    },
+    "averageScore": 90,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 30025,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Hagane no Renkinjutsushi"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 6421,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Hagane no Renkinjutsushi: FULLMETAL ALCHEMIST Mihousou Episode"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 9135,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Hagane no Renkinjutsushi: Milos no Seinaru Hoshi"
+            }
+          }
+        },
+        {
+          "relationType": "ALTERNATIVE",
+          "node": {
+            "id": 121,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Hagane no Renkinjutsushi"
+            }
+          }
+        },
+        {
+          "relationType": "SPIN_OFF",
+          "node": {
+            "id": 7902,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Hagane no Renkinjutsushi: FULLMETAL ALCHEMIST - Arakawa Hiromu Kaki Oroshi 4-koma Gekijou"
+            }
+          }
+        },
+        {
+          "relationType": "CHARACTER",
+          "node": {
+            "id": 195600,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Yomi no Tsugai"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para Hagane no Renkinjutsushi: FULLMETAL ALCHEMIST."
+  },
+  {
+    "id": 20,
+    "title": {
+      "romaji": "NARUTO",
+      "english": "Naruto",
+      "native": "NARUTO -ナルト-"
+    },
+    "synonyms": [
+      "נארוטו",
+      "ناروتو",
+      "火影忍者",
+      "นารูโตะ นินจาจอมคาถา",
+      "Наруто"
+    ],
+    "genres": [
+      "Action",
+      "Adventure",
+      "Comedy",
+      "Drama",
+      "Fantasy",
+      "Supernatural"
+    ],
+    "episodes": 220,
+    "status": "FINISHED",
+    "startDate": {
+      "year": 2002,
+      "month": 10,
+      "day": 3
+    },
+    "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20-HHxhPj5JD13a.jpg",
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20-dE6UHbFFg1A5.jpg"
+    },
+    "averageScore": 80,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "SEQUEL",
+          "node": {
+            "id": 1735,
+            "type": "ANIME",
+            "title": {
+              "romaji": "NARUTO: Shippuuden"
+            }
+          }
+        },
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 30011,
+            "type": "MANGA",
+            "title": {
+              "romaji": "NARUTO"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 442,
+            "type": "ANIME",
+            "title": {
+              "romaji": "NARUTO: Dai Katsugeki! Yuki Hime Ninpouchou Dattebayo!!"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 594,
+            "type": "ANIME",
+            "title": {
+              "romaji": "NARUTO: Takigakure no Shitou - Ore ga Eiyuu Dattebayo!"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 761,
+            "type": "ANIME",
+            "title": {
+              "romaji": "NARUTO: Akaki Yotsuba no Clover wo Sagase"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 936,
+            "type": "ANIME",
+            "title": {
+              "romaji": "NARUTO: Dai Gekitotsu! Maboroshi no Chitei Iseki Dattebayo"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 1074,
+            "type": "ANIME",
+            "title": {
+              "romaji": "NARUTO: Narutimate Hero 3: Tsui ni Gekitotsu! Jounin VS Genin!! Musabetsu Dairansen Taikai Kaisai!!"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 2144,
+            "type": "ANIME",
+            "title": {
+              "romaji": "NARUTO: Dai Koufun! Mikazukijima no Animal Panic Dattebayo!"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 7367,
+            "type": "ANIME",
+            "title": {
+              "romaji": "NARUTO: THE CROSS ROADS"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 10659,
+            "type": "ANIME",
+            "title": {
+              "romaji": "NARUTO: Soyokazeden - Naruto to Mashin to Mitsu no Onegai Dattebayo!!"
+            }
+          }
+        },
+        {
+          "relationType": "SUMMARY",
+          "node": {
+            "id": 155348,
+            "type": "ANIME",
+            "title": {
+              "romaji": "ROAD OF NARUTO"
+            }
+          }
+        },
+        {
+          "relationType": "CHARACTER",
+          "node": {
+            "id": 162561,
+            "type": "ANIME",
+            "title": {
+              "romaji": "NARUTO×NINKU"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para NARUTO."
+  },
+  {
+    "id": 20954,
+    "title": {
+      "romaji": "Koe no Katachi",
+      "english": "A Silent Voice",
+      "native": "聲の形"
+    },
+    "synonyms": [
+      "The Shape of Voice",
+      "A Voz do Silêncio",
+      "A Forma da Voz",
+      "La Forma della Voce",
+      "צורתו של קול",
+      "声之形",
+      "الحزن الصامت",
+      "Una voz silenciosa",
+      "La Forme de la voix",
+      "Форма голоса",
+      "Форма голосу",
+      "Tylus balsas",
+      "Balss forma",
+      "Дауыс пішіні",
+      "Sakit səs",
+      "รักไร้เสียง",
+      "Dáng hình thanh âm"
+    ],
+    "genres": [
+      "Drama",
+      "Romance",
+      "Slice of Life"
+    ],
+    "episodes": 1,
+    "status": "FINISHED",
+    "startDate": {
+      "year": 2016,
+      "month": 9,
+      "day": 17
+    },
+    "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20954-f30bHMXa5Qoe.jpg",
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20954-sYRfE5jQRtSB.jpg"
+    },
+    "averageScore": 88,
+    "format": "MOVIE",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 85135,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Koe no Katachi"
+            }
+          }
+        },
+        {
+          "relationType": "OTHER",
+          "node": {
+            "id": 107764,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Koe no Katachi Specials"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para Koe no Katachi."
+  },
+  {
+    "id": 11757,
+    "title": {
+      "romaji": "Sword Art Online",
+      "english": "Sword Art Online",
+      "native": "ソードアート・オンライン"
+    },
+    "synonyms": [
+      "S.A.O",
+      "SAO",
+      "אומנות החרב אונליין",
+      "刀剑神域",
+      "ซอร์ดอาร์ตออนไลน์",
+      "Мастера меча онлайн"
+    ],
+    "genres": [
+      "Action",
+      "Adventure",
+      "Fantasy",
+      "Romance"
+    ],
+    "episodes": 25,
+    "status": "FINISHED",
+    "startDate": {
+      "year": 2012,
+      "month": 7,
+      "day": 8
+    },
+    "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/11757-TlEEV9weG4Ag.jpg",
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx11757-SxYDUzdr9rh2.jpg"
+    },
+    "averageScore": 70,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 51479,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Sword Art Online"
+            }
+          }
+        },
+        {
+          "relationType": "SEQUEL",
+          "node": {
+            "id": 20021,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Sword Art Online: Extra Edition"
+            }
+          }
+        },
+        {
+          "relationType": "SEQUEL",
+          "node": {
+            "id": 20594,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Sword Art Online II"
+            }
+          }
+        },
+        {
+          "relationType": "ALTERNATIVE",
+          "node": {
+            "id": 124140,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Sword Art Online: Progressive - Hoshinaki Yoru no Aria"
+            }
+          }
+        },
+        {
+          "relationType": "OTHER",
+          "node": {
+            "id": 16099,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Sword Art Offline"
+            }
+          }
+        },
+        {
+          "relationType": "ALTERNATIVE",
+          "node": {
+            "id": 53718,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Sword Art Online: Aincrad"
+            }
+          }
+        },
+        {
+          "relationType": "ALTERNATIVE",
+          "node": {
+            "id": 74733,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Sword Art Online: Fairy Dance"
+            }
+          }
+        },
+        {
+          "relationType": "ALTERNATIVE",
+          "node": {
+            "id": 141165,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Sword Art Online: Re:Aincrad"
+            }
+          }
+        },
+        {
+          "relationType": "CHARACTER",
+          "node": {
+            "id": 21685,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Eromanga Sensei"
+            }
+          }
+        },
+        {
+          "relationType": "CHARACTER",
+          "node": {
+            "id": 157058,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Sword Art Online: FULLDIVE - Opening Eizou"
+            }
+          }
+        },
+        {
+          "relationType": "ALTERNATIVE",
+          "node": {
+            "id": 208754,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Unanswered//butterfly: Sword Art Online"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para Sword Art Online."
+  },
+  {
+    "id": 21519,
+    "title": {
+      "romaji": "Kimi no Na wa.",
+      "english": "Your Name.",
+      "native": "君の名は。"
+    },
+    "synonyms": [
+      "Your Name. - Gestern, heute und für immer",
+      "Mi a Neved?",
+      "你的名字。",
+      "너의 이름은.",
+      "Tu nombre",
+      "Твоё имя",
+      "หลับตาฝันถึงชื่อเธอ",
+      "Il tuo nome",
+      "השם שלך.",
+      "Twoje imię",
+      "Tên cậu là gì",
+      "Tvoje meno.",
+      "Tvoje jméno."
+    ],
+    "genres": [
+      "Drama",
+      "Romance",
+      "Supernatural"
+    ],
+    "episodes": 1,
+    "status": "FINISHED",
+    "startDate": {
+      "year": 2016,
+      "month": 8,
+      "day": 26
+    },
+    "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/21519-1ayMXgNlmByb.jpg",
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21519-SUo3ZQuCbYhJ.png"
+    },
+    "averageScore": 85,
+    "format": "MOVIE",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "CHARACTER",
+          "node": {
+            "id": 97962,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Suntory Minami Alps no Tennen Mizu"
+            }
+          }
+        },
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 97337,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Kimi no Na wa."
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 97789,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Kimi no Na wa. Another Side: Earthbound"
+            }
+          }
+        },
+        {
+          "relationType": "CHARACTER",
+          "node": {
+            "id": 106286,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Tenki no Ko"
+            }
+          }
+        },
+        {
+          "relationType": "CHARACTER",
+          "node": {
+            "id": 16782,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Kotonoha no Niwa"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para Kimi no Na wa.."
+  },
+  {
+    "id": 99147,
+    "title": {
+      "romaji": "Shingeki no Kyojin Season 3",
+      "english": "Attack on Titan Season 3",
+      "native": "進撃の巨人 Season３"
+    },
+    "synonyms": [
+      "SnK 3",
+      "AoT 3",
+      "מתקפת הטיטאנים עונה 3",
+      "L'Attacco dei Giganti 3",
+      "L'Attacco dei Giganti - Terza Stagione",
+      "ผ่าพิภพไททัน ภาค 3",
+      "حمله به تایتان فصل 3",
+      "ผ่าพิภพไททัน ภาค 3 Part 1",
+      "Атака титанов 3"
+    ],
+    "genres": [
+      "Action",
+      "Drama",
+      "Fantasy",
+      "Mystery"
+    ],
+    "episodes": 12,
+    "status": "FINISHED",
+    "startDate": {
+      "year": 2018,
+      "month": 7,
+      "day": 23
+    },
+    "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/99147-HACsFVrynFf5.jpg",
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx99147-AiPDD8cwlCfi.jpg"
+    },
+    "averageScore": 86,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "PREQUEL",
+          "node": {
+            "id": 20958,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Shingeki no Kyojin Season 2"
+            }
+          }
+        },
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 53390,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Shingeki no Kyojin"
+            }
+          }
+        },
+        {
+          "relationType": "SEQUEL",
+          "node": {
+            "id": 104578,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Shingeki no Kyojin Season 3 Part 2"
+            }
+          }
+        },
+        {
+          "relationType": "OTHER",
+          "node": {
+            "id": 108942,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Shingeki no Kyojin: Chimi Kyara Gekijou - Rivai-han"
+            }
+          }
+        },
+        {
+          "relationType": "SUMMARY",
+          "node": {
+            "id": 119113,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Shingeki no Kyojin: Chronicle"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 99634,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Shingeki no Kyojin: LOST GIRLS"
+            }
+          }
+        },
+        {
+          "relationType": "OTHER",
+          "node": {
+            "id": 150005,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Akatsuki no Requiem"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para Shingeki no Kyojin Season 3."
+  },
+  {
+    "id": 21856,
+    "title": {
+      "romaji": "Boku no Hero Academia 2",
+      "english": "My Hero Academia Season 2",
+      "native": "僕のヒーローアカデミア２"
+    },
+    "synonyms": [
+      "BNHA 2",
+      "MHA 2",
+      "나의 히어로 아카데미아 2기",
+      "나히아 2기",
+      "我的英雄学院 2",
+      "我的英雄学院第二季",
+      "มายฮีโร่ อคาเดเมีย ภาค 2",
+      "أكاديميتي للأبطال2",
+      "Моя геройская академия 2"
+    ],
+    "genres": [
+      "Action",
+      "Adventure",
+      "Comedy"
+    ],
+    "episodes": 25,
+    "status": "FINISHED",
+    "startDate": {
+      "year": 2017,
+      "month": 4,
+      "day": 1
+    },
+    "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/21856-wtSHgeHFmzdG.jpg",
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21856-gutauxhWAwn6.png"
+    },
+    "averageScore": 79,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "SEQUEL",
+          "node": {
+            "id": 100166,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Boku no Hero Academia 3"
+            }
+          }
+        },
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 85486,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Boku no Hero Academia"
+            }
+          }
+        },
+        {
+          "relationType": "PREQUEL",
+          "node": {
+            "id": 21459,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Boku no Hero Academia"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 130183,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Boku no Hero Academia: Training of the Dead"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para Boku no Hero Academia 2."
+  },
+  {
+    "id": 110277,
+    "title": {
+      "romaji": "Shingeki no Kyojin: The Final Season",
+      "english": "Attack on Titan Final Season",
+      "native": "進撃の巨人 The Final Season"
+    },
+    "synonyms": [
+      "SnK 4",
+      "AoT 4",
+      "Shingeki no Kyojin 4",
+      "進撃の巨人4",
+      "Attack on Titan Season 4",
+      "진격의 거인 더 파이널 시즌",
+      "מתקפת הטיטאנים העונה האחרונה",
+      "L'Attaque des Titans Saison Finale",
+      "L'Attacco dei Giganti 4",
+      "L'Attacco dei Giganti - La Stagione Finale",
+      "حمله به تایتان فصل 4 ",
+      " ผ่าพิภพไททัน ไฟนอล ซีซั่น",
+      "ผ่าพิภพไททัน Final Season",
+      "ผ่าพิภพไททัน ภาค 4",
+      "هجوم العملاقة الجزء الأخير",
+      "Атака Титанов: Финал"
+    ],
+    "genres": [
+      "Action",
+      "Drama",
+      "Fantasy",
+      "Mystery"
+    ],
+    "episodes": 16,
+    "status": "FINISHED",
+    "startDate": {
+      "year": 2020,
+      "month": 12,
+      "day": 7
+    },
+    "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/110277-iuGn6F5bK1U1.jpg",
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx110277-sKUNXAsWMNFw.jpg"
+    },
+    "averageScore": 87,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "PREQUEL",
+          "node": {
+            "id": 104578,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Shingeki no Kyojin Season 3 Part 2"
+            }
+          }
+        },
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 53390,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Shingeki no Kyojin"
+            }
+          }
+        },
+        {
+          "relationType": "SEQUEL",
+          "node": {
+            "id": 131681,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Shingeki no Kyojin: The Final Season Part 2"
+            }
+          }
+        },
+        {
+          "relationType": "OTHER",
+          "node": {
+            "id": 139754,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Shingeki no Kyojin: Chimi Kyara Gekijou - Final"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para Shingeki no Kyojin: The Final Season."
+  },
+  {
+    "id": 127230,
+    "title": {
+      "romaji": "Chainsaw Man",
+      "english": "Chainsaw Man",
+      "native": "チェンソーマン"
+    },
+    "synonyms": [
+      "CSM",
+      "رجل المنشار",
+      "链锯人",
+      "Человек-бензопила",
+      "체인소 맨",
+      "Thợ Săn Quỷ"
+    ],
+    "genres": [
+      "Action",
+      "Drama",
+      "Horror",
+      "Supernatural"
+    ],
+    "episodes": 12,
+    "status": "FINISHED",
+    "startDate": {
+      "year": 2022,
+      "month": 10,
+      "day": 12
+    },
+    "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/127230-o8IRwCGVr9KW.jpg",
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx127230-DdP4vAdssLoz.png"
+    },
+    "averageScore": 83,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 105778,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Chainsaw Man"
+            }
+          }
+        },
+        {
+          "relationType": "OTHER",
+          "node": {
+            "id": 155884,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Zanki"
+            }
+          }
+        },
+        {
+          "relationType": "OTHER",
+          "node": {
+            "id": 156809,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Jouzai"
+            }
+          }
+        },
+        {
+          "relationType": "OTHER",
+          "node": {
+            "id": 157173,
+            "type": "ANIME",
+            "title": {
+              "romaji": "In the Back Room"
+            }
+          }
+        },
+        {
+          "relationType": "OTHER",
+          "node": {
+            "id": 157349,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Dainouteki na Rendezvous"
+            }
+          }
+        },
+        {
+          "relationType": "OTHER",
+          "node": {
+            "id": 159110,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Fight Song"
+            }
+          }
+        },
+        {
+          "relationType": "SEQUEL",
+          "node": {
+            "id": 171627,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Chainsaw Man: Reze-hen"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 198726,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Chainsaw Biyori"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para Chainsaw Man."
+  },
+  {
+    "id": 101759,
+    "title": {
+      "romaji": "Yakusoku no Neverland",
+      "english": "The Promised Neverland",
+      "native": "約束のネバーランド"
+    },
+    "synonyms": [
+      "YakuNeba",
+      "TPN",
+      "نيفرلاند الموعودة",
+      "约定的梦幻岛",
+      "พันธสัญญาเนเวอร์แลนด์",
+      "約定的夢幻島"
+    ],
+    "genres": [
+      "Drama",
+      "Fantasy",
+      "Horror",
+      "Mystery",
+      "Psychological",
+      "Thriller"
+    ],
+    "episodes": 12,
+    "status": "FINISHED",
+    "startDate": {
+      "year": 2019,
+      "month": 1,
+      "day": 10
+    },
+    "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/101759-MhlCoeqnODso.jpg",
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx101759-8UR7r9MNVpz2.jpg"
+    },
+    "averageScore": 83,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 87423,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Yakusoku no Neverland"
+            }
+          }
+        },
+        {
+          "relationType": "SEQUEL",
+          "node": {
+            "id": 108725,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Yakusoku no Neverland 2"
+            }
+          }
+        },
+        {
+          "relationType": "OTHER",
+          "node": {
+            "id": 184876,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Oyakusoku no Neverland: Tokubetsu no Bangai-hen"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para Yakusoku no Neverland."
+  },
+  {
+    "id": 21355,
+    "title": {
+      "romaji": "Re:Zero kara Hajimeru Isekai Seikatsu",
+      "english": "Re:ZERO -Starting Life in Another World-",
+      "native": "Re:ゼロから始める異世界生活"
+    },
+    "synonyms": [
+      "Re: Life in a different world from zero",
+      "ReZero",
+      "Re Zero",
+      "Re：从零开始的异世界生活",
+      "Re:Zero รีเซทชีวิต ฝ่าวิกฤตต่างโลก",
+      "Re:Zero — жизнь с нуля в другом мире",
+      "Re:Zero Empezar de cero en un mundo diferente",
+      "Re:Zero – Bắt đầu lại ở thế giới khác",
+      "Re: Zero - Życie w innym świecie od zera"
+    ],
+    "genres": [
+      "Action",
+      "Adventure",
+      "Drama",
+      "Fantasy",
+      "Psychological",
+      "Romance",
+      "Thriller"
+    ],
+    "episodes": 25,
+    "status": "FINISHED",
+    "startDate": {
+      "year": 2016,
+      "month": 4,
+      "day": 4
+    },
+    "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/21355-f9SjOfEJMk5P.jpg",
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21355-wRVUrGxpvIQQ.jpg"
+    },
+    "averageScore": 81,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 85737,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Re:Zero kara Hajimeru Isekai Seikatsu"
+            }
+          }
+        },
+        {
+          "relationType": "SPIN_OFF",
+          "node": {
+            "id": 21780,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Re:Zero kara Hajimeru Kyuukei Jikan (Break Time)"
+            }
+          }
+        },
+        {
+          "relationType": "SPIN_OFF",
+          "node": {
+            "id": 21891,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Re:Petit kara Hajimeru Isekai Seikatsu"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 100049,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Re:Zero kara Hajimeru Isekai Seikatsu OVA"
+            }
+          }
+        },
+        {
+          "relationType": "CHARACTER",
+          "node": {
+            "id": 104454,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Isekai Quartet"
+            }
+          }
+        },
+        {
+          "relationType": "SEQUEL",
+          "node": {
+            "id": 108632,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Re:Zero kara Hajimeru Isekai Seikatsu 2nd Season"
+            }
+          }
+        },
+        {
+          "relationType": "CHARACTER",
+          "node": {
+            "id": 110178,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Isekai Quartet 2"
+            }
+          }
+        },
+        {
+          "relationType": "ALTERNATIVE",
+          "node": {
+            "id": 87259,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Re:Zero kara Hajimeru Isekai Seikatsu: Dai-3 Shou - Truth of Zero"
+            }
+          }
+        },
+        {
+          "relationType": "ALTERNATIVE",
+          "node": {
+            "id": 85736,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Re:Zero kara Hajimeru Isekai Seikatsu: Dai-1 Shou - Outo no Ichinichi-hen"
+            }
+          }
+        },
+        {
+          "relationType": "ALTERNATIVE",
+          "node": {
+            "id": 85814,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Re:Zero kara Hajimeru Isekai Seikatsu: Dai-2 Shou - Yashiki no Isshuukan-hen"
+            }
+          }
+        },
+        {
+          "relationType": "CHARACTER",
+          "node": {
+            "id": 117074,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Isekai Quartet: Another World"
+            }
+          }
+        },
+        {
+          "relationType": "CHARACTER",
+          "node": {
+            "id": 166093,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Snack Basue"
+            }
+          }
+        },
+        {
+          "relationType": "CHARACTER",
+          "node": {
+            "id": 194447,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Isekai Quartet 3"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para Re:Zero kara Hajimeru Isekai Seikatsu."
+  },
+  {
+    "id": 21507,
+    "title": {
+      "romaji": "Mob Psycho 100",
+      "english": "Mob Psycho 100",
+      "native": "モブサイコ100"
+    },
+    "synonyms": [
+      "מוב פסיכו 100",
+      "ม็อบไซโค 100 คนพลังจิต",
+      "Моб Психо 100"
+    ],
+    "genres": [
+      "Action",
+      "Comedy",
+      "Drama",
+      "Psychological",
+      "Slice of Life",
+      "Supernatural"
+    ],
+    "episodes": 12,
+    "status": "FINISHED",
+    "startDate": {
+      "year": 2016,
+      "month": 7,
+      "day": 12
+    },
+    "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/21507-Qx8bGsLXUgLo.jpg",
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21507-6YUSbh2m0N1p.jpg"
+    },
+    "averageScore": 84,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 85189,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Mob Psycho 100"
+            }
+          }
+        },
+        {
+          "relationType": "SEQUEL",
+          "node": {
+            "id": 101338,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Mob Psycho 100 II"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 102449,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Mob Psycho mini"
+            }
+          }
+        },
+        {
+          "relationType": "SUMMARY",
+          "node": {
+            "id": 100353,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Mob Psycho 100 REIGEN: Shirarezaru Kiseki Reinouryokusha"
+            }
+          }
+        },
+        {
+          "relationType": "OTHER",
+          "node": {
+            "id": 214031,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Mob Psycho 100: 10 Shuunen Kinen Tokubetsu Eizou"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para Mob Psycho 100."
+  },
+  {
+    "id": 20755,
+    "title": {
+      "romaji": "Ansatsu Kyoushitsu",
+      "english": "Assassination Classroom",
+      "native": "暗殺教室"
+    },
+    "synonyms": [
+      "כיתת ההתנקשות",
+      "فصل الاغتيال",
+      "Klasa skrytobójców",
+      "Lớp học ám sát",
+      "Клас убивць"
+    ],
+    "genres": [
+      "Action",
+      "Comedy",
+      "Drama",
+      "Supernatural"
+    ],
+    "episodes": 22,
+    "status": "FINISHED",
+    "startDate": {
+      "year": 2015,
+      "month": 1,
+      "day": 10
+    },
+    "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20755-D4ipww9U8YkC.jpg",
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20755-dWrhs569YGUO.jpg"
+    },
+    "averageScore": 79,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 69883,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Ansatsu Kyoushitsu"
+            }
+          }
+        },
+        {
+          "relationType": "SEQUEL",
+          "node": {
+            "id": 21170,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Ansatsu Kyoushitsu 2nd Season"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 21303,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Ansatsu Kyoushitsu: episode:0 Deai no Jikan"
+            }
+          }
+        },
+        {
+          "relationType": "SPIN_OFF",
+          "node": {
+            "id": 21864,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Koro-sensei Q!"
+            }
+          }
+        },
+        {
+          "relationType": "SUMMARY",
+          "node": {
+            "id": 101102,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Ansatsu Kyoushitsu Movie: 365-Nichi no Jikan"
+            }
+          }
+        },
+        {
+          "relationType": "SPIN_OFF",
+          "node": {
+            "id": 97985,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Koro-sensei Q! (ONA)"
+            }
+          }
+        },
+        {
+          "relationType": "ALTERNATIVE",
+          "node": {
+            "id": 19759,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Ansatsu Kyoushitsu: Jump Festa 2013 Special"
+            }
+          }
+        },
+        {
+          "relationType": "SIDE_STORY",
+          "node": {
+            "id": 198373,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Ansatsu Kyoushitsu: Minna no Jikan"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para Ansatsu Kyoushitsu."
+  },
+  {
+    "id": 20665,
+    "title": {
+      "romaji": "Shigatsu wa Kimi no Uso",
+      "english": "Your lie in April",
+      "native": "四月は君の嘘"
+    },
+    "synonyms": [
+      "KimiUso",
+      "השקר שלך באפריל",
+      "Bugie d'aprile",
+      "四月是你的谎言",
+      "YLIA",
+      "Sekunden in Moll",
+      "Твоя апрельская ложь",
+      "Tháng Tư Là Lời Nói Dối Của Em"
+    ],
+    "genres": [
+      "Drama",
+      "Music",
+      "Romance",
+      "Slice of Life"
+    ],
+    "episodes": 22,
+    "status": "FINISHED",
+    "startDate": {
+      "year": 2014,
+      "month": 10,
+      "day": 10
+    },
+    "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20665-j4kSsfhfkM24.jpg",
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20665-TLgkL8T8IRFd.png"
+    },
+    "averageScore": 84,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 67707,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Shigatsu wa Kimi no Uso"
+            }
+          }
+        },
+        {
+          "relationType": "PREQUEL",
+          "node": {
+            "id": 21039,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Shigatsu wa Kimi no Uso: MOMENTS"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para Shigatsu wa Kimi no Uso."
+  },
+  {
+    "id": 198966,
+    "title": {
+      "romaji": "Dandadan 3rd Season",
+      "english": null,
+      "native": "ダンダダン 第3期"
+    },
+    "synonyms": [
+      "DAN DA DAN Season 3"
+    ],
+    "genres": [
+      "Action",
+      "Comedy",
+      "Drama",
+      "Fantasy",
+      "Sci-Fi",
+      "Supernatural"
+    ],
+    "episodes": null,
+    "status": "NOT_YET_RELEASED",
+    "startDate": {
+      "year": 2027,
+      "month": null,
+      "day": null
+    },
+    "bannerImage": null,
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx198966-9Ji1GwIyRiiu.jpg"
+    },
+    "averageScore": null,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 132029,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Dandadan"
+            }
+          }
+        },
+        {
+          "relationType": "PREQUEL",
+          "node": {
+            "id": 185660,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Dandadan 2nd Season"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para Dandadan 3rd Season."
+  },
+  {
+    "id": 171952,
+    "title": {
+      "romaji": "Kage no Jitsuryokusha ni Naritakute!: Zankyou-hen",
+      "english": "The Eminence in Shadow: Lost Echoes",
+      "native": "劇場版 陰の実力者になりたくて！ 残響編"
+    },
+    "synonyms": [],
+    "genres": [
+      "Action",
+      "Comedy",
+      "Fantasy"
+    ],
+    "episodes": 1,
+    "status": "NOT_YET_RELEASED",
+    "startDate": {
+      "year": 2027,
+      "month": 5,
+      "day": null
+    },
+    "bannerImage": null,
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx171952-BJFSnfUfmlc0.png"
+    },
+    "averageScore": null,
+    "format": "MOVIE",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "PREQUEL",
+          "node": {
+            "id": 161964,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Kage no Jitsuryokusha ni Naritakute! 2nd season"
+            }
+          }
+        },
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 108428,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Kage no Jitsuryokusha ni Naritakute!"
+            }
+          }
+        },
+        {
+          "relationType": "ALTERNATIVE",
+          "node": {
+            "id": 106758,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Kage no Jitsuryokusha ni Naritakute!"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para Kage no Jitsuryokusha ni Naritakute!: Zankyou-hen."
+  },
+  {
+    "id": 181641,
+    "title": {
+      "romaji": "Tokidoki Bosotto Rossiya-go de Dereru Tonari no Alya-san Season 2",
+      "english": null,
+      "native": "時々ボソッとロシア語でデレる隣のアーリャさん Season 2"
+    },
+    "synonyms": [
+      "Alya Sometimes Hides Her Feelings in Russian Season 2",
+      "時々ボソッとロシア語でデレる隣のアーリャさん 第2期",
+      "ロシデレ 2",
+      "Roshidere 2"
+    ],
+    "genres": [
+      "Comedy",
+      "Romance",
+      "Slice of Life"
+    ],
+    "episodes": null,
+    "status": "NOT_YET_RELEASED",
+    "startDate": {
+      "year": 2027,
+      "month": null,
+      "day": null
+    },
+    "bannerImage": null,
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx181641-4BnzXGnA7CJL.jpg"
+    },
+    "averageScore": null,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "ALTERNATIVE",
+          "node": {
+            "id": 152404,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Tokidoki Bosotto Rossiya-go de Dereru Tonari no Alya-san"
+            }
+          }
+        },
+        {
+          "relationType": "PREQUEL",
+          "node": {
+            "id": 162804,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Tokidoki Bosotto Rossiya-go de Dereru Tonari no Alya-san"
+            }
+          }
+        },
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 130687,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Tokidoki Bosotto Rossiya-go de Dereru Tonari no Alya-san"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para Tokidoki Bosotto Rossiya-go de Dereru Tonari no Alya-san Season 2."
+  },
+  {
+    "id": 209939,
+    "title": {
+      "romaji": "Sousou no Frieren 3rd Season",
+      "english": null,
+      "native": "葬送のフリーレン 第3期"
+    },
+    "synonyms": [
+      "Frieren: Beyond Journey’s End Season 3 Golden Land Arc",
+      "葬送のフリーレン 第3期【黄金郷編】",
+      "Sousou no Frieren 3rd Season [Ougonkyou-hen]"
+    ],
+    "genres": [
+      "Adventure",
+      "Drama",
+      "Fantasy"
+    ],
+    "episodes": null,
+    "status": "NOT_YET_RELEASED",
+    "startDate": {
+      "year": 2027,
+      "month": 10,
+      "day": null
+    },
+    "bannerImage": null,
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx209939-g2Njkml1rheG.jpg"
+    },
+    "averageScore": null,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "PREQUEL",
+          "node": {
+            "id": 182255,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Sousou no Frieren 2nd Season"
+            }
+          }
+        },
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 118586,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Sousou no Frieren"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para Sousou no Frieren 3rd Season."
+  },
+  {
+    "id": 177704,
+    "title": {
+      "romaji": "MASHLE: Sanma Taisou Shinkakusha Saishuu Shiken-hen",
+      "english": "MASHLE: MAGIC AND MUSCLES The Tri-Magicathlon Divine Visionary Final Exam Arc",
+      "native": "マッシュル-MASHLE- 三魔対争神覚者最終試験編"
+    },
+    "synonyms": [
+      "MASHLE: MAGIC AND MUSCLES Season 3",
+      "MASHLE 3rd Season",
+      "マッシュル-MASHLE- 第3期"
+    ],
+    "genres": [
+      "Action",
+      "Comedy",
+      "Fantasy"
+    ],
+    "episodes": null,
+    "status": "NOT_YET_RELEASED",
+    "startDate": {
+      "year": 2027,
+      "month": 1,
+      "day": 10
+    },
+    "bannerImage": null,
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx177704-f2TBC7j9d7ug.png"
+    },
+    "averageScore": null,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "PREQUEL",
+          "node": {
+            "id": 166610,
+            "type": "ANIME",
+            "title": {
+              "romaji": "MASHLE: Kami Shinkakusha Kouho Senbatsu Shiken-hen"
+            }
+          }
+        },
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 114960,
+            "type": "MANGA",
+            "title": {
+              "romaji": "MASHLE"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para MASHLE: Sanma Taisou Shinkakusha Saishuu Shiken-hen."
+  },
+  {
+    "id": 178031,
+    "title": {
+      "romaji": "Dungeon Meshi 2nd Season",
+      "english": "Delicious in Dungeon Season 2",
+      "native": "ダンジョン飯 第２期"
+    },
+    "synonyms": [
+      "Dungeon Meshi Season 2",
+      "Delicious in Dungeon Season 2"
+    ],
+    "genres": [
+      "Adventure",
+      "Comedy",
+      "Fantasy"
+    ],
+    "episodes": null,
+    "status": "NOT_YET_RELEASED",
+    "startDate": {
+      "year": 2027,
+      "month": 10,
+      "day": null
+    },
+    "bannerImage": null,
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx178031-XNWYP6Qf18bB.png"
+    },
+    "averageScore": null,
+    "format": "ONA",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 86082,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Dungeon Meshi"
+            }
+          }
+        },
+        {
+          "relationType": "PREQUEL",
+          "node": {
+            "id": 153518,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Dungeon Meshi"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para Dungeon Meshi 2nd Season."
+  },
+  {
+    "id": 189323,
+    "title": {
+      "romaji": "Shangri-La Frontier 3rd Season",
+      "english": "Shangri-La Frontier Season 3",
+      "native": "シャングリラ・フロンティア 3rd season"
+    },
+    "synonyms": [
+      "シャンフロ３",
+      "シャングリラ・フロンティア〜クソゲーハンター, 神ゲーに挑まんとす〜 3rd season",
+      "Shangri-La Frontier: Kusoge Hunter, Kamige ni Idoman to su 3rd Season",
+      "Thợ săn Game rác thách thức Game cấp thánh, Mùa 3"
+    ],
+    "genres": [
+      "Action",
+      "Adventure",
+      "Comedy",
+      "Fantasy",
+      "Sci-Fi"
+    ],
+    "episodes": null,
+    "status": "NOT_YET_RELEASED",
+    "startDate": {
+      "year": 2027,
+      "month": 1,
+      "day": 10
+    },
+    "bannerImage": null,
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx189323-gHXhqIOBUY8F.jpg"
+    },
+    "averageScore": null,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 122063,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Shangri-La Frontier: Kusoge Hunter, Kami ge ni Idoman to su"
+            }
+          }
+        },
+        {
+          "relationType": "PREQUEL",
+          "node": {
+            "id": 176508,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Shangri-La Frontier 2nd Season"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para Shangri-La Frontier 3rd Season."
+  },
+  {
+    "id": 186712,
+    "title": {
+      "romaji": "Bocchi the Rock! 2nd Season",
+      "english": null,
+      "native": "ぼっち・ざ・ろっく！ 2期"
+    },
+    "synonyms": [
+      "BTR2"
+    ],
+    "genres": [
+      "Comedy",
+      "Music",
+      "Slice of Life"
+    ],
+    "episodes": null,
+    "status": "NOT_YET_RELEASED",
+    "startDate": {
+      "year": null,
+      "month": null,
+      "day": null
+    },
+    "bannerImage": null,
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx186712-d5I2TjUQcHuI.jpg"
+    },
+    "averageScore": null,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "PREQUEL",
+          "node": {
+            "id": 130003,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Bocchi the Rock!"
+            }
+          }
+        },
+        {
+          "relationType": "PREQUEL",
+          "node": {
+            "id": 171099,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Bocchi the Rock! Re:Re:"
+            }
+          }
+        },
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 111258,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Bocchi the Rock!"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para Bocchi the Rock! 2nd Season."
+  },
+  {
+    "id": 186822,
+    "title": {
+      "romaji": "Ki ni Natteru Hito ga Otoko ja Nakatta",
+      "english": "The Guy She Was Interested In Wasn't a Guy At All",
+      "native": "気になってる人が男じゃなかった"
+    },
+    "synonyms": [
+      "The Person She Fell For Wasn't A Boy",
+      "TGSWIIWAGAA",
+      "Kinioto",
+      "きにおと",
+      "Chłopak, który jej się spodobał wcale nie jest chłopakiem",
+      "O cara que estou a fim não é um cara?!"
+    ],
+    "genres": [
+      "Music",
+      "Romance"
+    ],
+    "episodes": null,
+    "status": "NOT_YET_RELEASED",
+    "startDate": {
+      "year": 2027,
+      "month": 1,
+      "day": 8
+    },
+    "bannerImage": null,
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx186822-B2zr3LYps5Zh.png"
+    },
+    "averageScore": null,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 149544,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Ki ni Natteru Hito ga Otoko ja Nakatta"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para Ki ni Natteru Hito ga Otoko ja Nakatta."
+  },
+  {
+    "id": 213702,
+    "title": {
+      "romaji": "Tongari Boushi no Atelier 2nd Season",
+      "english": "Witch Hat Atelier Season 2",
+      "native": "とんがり帽子のアトリエ 第2期"
+    },
+    "synonyms": [],
+    "genres": [
+      "Action",
+      "Drama",
+      "Fantasy"
+    ],
+    "episodes": null,
+    "status": "NOT_YET_RELEASED",
+    "startDate": {
+      "year": null,
+      "month": null,
+      "day": null
+    },
+    "bannerImage": null,
+    "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx213702-vCWQFcAfDF8c.jpg"
+    },
+    "averageScore": null,
+    "format": "TV",
+    "relations": {
+      "edges": [
+        {
+          "relationType": "PREQUEL",
+          "node": {
+            "id": 147105,
+            "type": "ANIME",
+            "title": {
+              "romaji": "Tongari Boushi no Atelier"
+            }
+          }
+        },
+        {
+          "relationType": "ADAPTATION",
+          "node": {
+            "id": 98263,
+            "type": "MANGA",
+            "title": {
+              "romaji": "Tongari Boushi no Atelier"
+            }
+          }
+        }
+      ]
+    },
+    "description": "Ficha de prueba para Tongari Boushi no Atelier 2nd Season."
+  }
+]

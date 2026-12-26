@@ -1,0 +1,49 @@
+/* Megu Arcade: el estante y, encima, el juego a pantalla completa. */
+.arcade button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Sala: el juego a pantalla completa, por encima del estante. */
+.arcade.room,
+main.room {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  padding: 0;
+  margin: 0;
+  min-height: 0;
+  max-width: none;
+  overflow: clip;
+  background: #0b0c10;
+  transform-origin: 0 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.arriving .room {
+  visibility: hidden;
+}
+.stage {
+  position: relative;
+  touch-action: none;
+}
+.stage > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.arcade .spot {
+  position: absolute;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  transition: none;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

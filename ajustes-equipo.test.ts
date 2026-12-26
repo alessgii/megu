@@ -12,7 +12,7 @@ import {
   sticks,
   usual,
   written,
-} from "./consola.ts";
+} from "./ajustes-equipo.ts";
 import { open } from "./store.ts";
 import { setTimeout as sleep } from "node:timers/promises";
 import { server, until } from "./tests/server.ts";
@@ -371,7 +371,7 @@ test("limpiar: solo lo que vieron todos, ni de hoy ni fuera de la lista", async 
 });
 
 test("seguir: baja solo lo nuevo de lo que se ve, y una sola vez", async (t) => {
-  const [a, b] = JSON.parse(fs.readFileSync("data/discover.json", "utf8")),
+  const [a, b] = JSON.parse(fs.readFileSync("tests/fixtures/catalog.json", "utf8")),
     // Emitido hace una hora: con su enlace ya conocido, sin buscar en internet.
     card = (x: any) => ({
       ...x,

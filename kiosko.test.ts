@@ -1,3 +1,4 @@
+import { waitForMegu, stopMegu } from "./tests/process.ts";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
@@ -30,7 +31,7 @@ async function megu(
 ) {
   const tmp = temporary("kiosko"),
     base = "http://127.0.0.1:" + port + "/";
-  copyFileSync("data/discover.json", tmp + "/discover.json");
+  copyFileSync("tests/fixtures/catalog.json", tmp + "/discover.json");
   // Un systemctl de mentira: si algo intentara apagar, solo dejaría constancia.
   mkdirSync(tmp + "/bin");
   writeFileSync(
@@ -60,10 +61,9 @@ async function megu(
     },
   );
   t.after(async () => {
-    child.kill();
-    await once(child, "exit");
+    await stopMegu(child);
   });
-  await once(child.stdout, "data");
+  await waitForMegu(child);
   const order = (action: string, headers = {}) =>
     fetch(base + "energia", {
       method: "POST",

@@ -1,4 +1,5 @@
 import "@fontsource/press-start-2p/latin-400.css";
+import { Chess } from "chess.js";
 import React, {
   useCallback,
   useEffect,
@@ -6,9 +7,22 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { Chess, type Move } from "chess.js";
+import {
+  ending,
+  files,
+  lan,
+  names,
+  pgn,
+  replay,
+  rivalName,
+  spanish,
+  step,
+  strength,
+  worth,
+  type Setup,
+} from "./chess-match";
+import { Lines } from "./chess-menu";
 import { useApp } from "../app";
-import type { ChessGame } from "../model";
 import { Men } from "./board";
 import { caps } from "./caps";
 import { place, setup, trace } from "./position";
@@ -19,7 +33,6 @@ import {
   Engine,
   label,
   levels,
-  type Limit,
   type Score,
 } from "./engine";
 import { play, useKeys, useRecords, useSetting } from "./kit";
@@ -31,87 +44,9 @@ import {
   useGamepad,
   useLook,
   useMenu,
-  pointed,
   type Row,
 } from "./room";
 import { useSession } from "./session";
-
-type Setup = Omit<ChessGame, "moves" | "at">;
-const pad = (n: number) => String(n).padStart(2, "0");
-export function pgn(
-  moves: string[],
-  g: Setup,
-  player: string,
-  end?: { winner: string; why: string },
-) {
-  const c = replay(moves),
-    day = new Date(g.began || Date.now()),
-    bot =
-      g.level === custom
-        ? "Stockfish (a medida)"
-        : `Stockfish (${levels[g.level - 1].name})`,
-    elo = g.level === custom ? g.elo : levels[g.level - 1].elo,
-    friend = g.rival === "friend";
-  c.setHeader("Event", friend ? "Dos personas" : "Contra Stockfish");
-  c.setHeader("Site", "Megu Arcade");
-  c.setHeader(
-    "Date",
-    [day.getFullYear(), pad(day.getMonth() + 1), pad(day.getDate())].join("."),
-  );
-  c.setHeader("White", friend ? "Blancas" : g.side === "w" ? player : bot);
-  c.setHeader("Black", friend ? "Negras" : g.side === "b" ? player : bot);
-  c.setHeader(
-    "Result",
-    !end
-      ? "*"
-      : end.winner === "w"
-        ? "1-0"
-        : end.winner === "b"
-          ? "0-1"
-          : "1/2-1/2",
-  );
-  if (!friend && elo)
-    c.setHeader(g.side === "w" ? "BlackElo" : "WhiteElo", String(elo));
-  if (end) c.setHeader("Termination", end.why);
-  return c.pgn();
-}
-const names: Record<string, string> = {
-  p: "peón",
-  n: "caballo",
-  b: "alfil",
-  r: "torre",
-  q: "dama",
-  k: "rey",
-};
-const worth: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
-const files = [..."abcdefgh"];
-// Iniciales en español: rey, dama, torre, alfil y caballo.
-const spanish = (san: string) =>
-  san.replace(/[KQRBN]/g, (c) => "RDTAC"["KQRBN".indexOf(c)]);
-const lan = (m: Move) => m.from + m.to + (m.promotion || "");
-const step = (c: Chess, m: string) =>
-  c.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] });
-export function replay(moves: string[]) {
-  const c = new Chess();
-  for (const m of moves) step(c, m);
-  return c;
-}
-function ending(c: Chess, resigned: "" | "w" | "b") {
-  if (resigned)
-    return { winner: resigned === "w" ? "b" : "w", why: "por abandono" };
-  if (c.isCheckmate())
-    return { winner: c.turn() === "w" ? "b" : "w", why: "por jaque mate" };
-  if (c.isStalemate()) return { winner: "", why: "por ahogado" };
-  if (c.isInsufficientMaterial())
-    return { winner: "", why: "por falta de piezas" };
-  if (c.isThreefoldRepetition()) return { winner: "", why: "por repetición" };
-  if (c.isDrawByFiftyMoves())
-    return { winner: "", why: "por cincuenta jugadas sin avance" };
-}
-const strength = (g: Setup): Limit =>
-  g.level === custom ? { elo: g.elo, think: g.think } : levels[g.level - 1];
-const rivalName = (g: Setup) =>
-  g.level === custom ? "A medida · " + g.elo : levels[g.level - 1].name;
 
 // De qué está hecho el panel de al lado.
 type Skin = "lcd" | "wood" | "paper";
@@ -122,71 +57,6 @@ const skins: Record<Skin, string> = {
 };
 type Panel = "" | "pause" | "options" | "setup" | "over";
 const thoughts = [100, 300, 500, 1000, 2000, 5000, 10000];
-
-// Los menús salen en la pantalla lateral, como en los tableros electrónicos.
-function Lines({
-  title,
-  rows,
-  menu,
-  note,
-  say,
-}: {
-  say: (s: string) => string;
-  title: string;
-  rows: Row[];
-  menu: ReturnType<typeof useMenu>;
-  note?: string;
-}) {
-  const here = useRef<HTMLButtonElement>(null);
-  // Si la lista no cabe entera, sigue a la fila elegida.
-  useEffect(() => {
-    here.current?.scrollIntoView({ block: "nearest" });
-  }, [menu.cursor]);
-  return (
-    <div
-      className={"lines" + (rows.length > 7 ? " many" : "")}
-      role="group"
-      aria-label={title}
-    >
-      <h2>{say(title)}</h2>
-      {rows.map((r, i) => (
-        <button
-          type="button"
-          key={r.id}
-          tabIndex={-1}
-          aria-label={
-            r.text +
-            (!r.value || r.value === "○"
-              ? ""
-              : ": " + r.value.replace("●", "elegido"))
-          }
-          ref={i === menu.cursor ? here : undefined}
-          className={i === menu.cursor ? "on" : undefined}
-          onPointerMove={(e) => pointed(e) && menu.point(i)}
-          onClick={(e) => {
-            // La mitad izquierda del valor lo baja y la derecha lo sube.
-            const v = e.currentTarget
-              .querySelector("em")
-              ?.getBoundingClientRect();
-            menu.run(
-              i,
-              v &&
-                r.turn &&
-                e.clientX > v.left &&
-                e.clientX < v.left + v.width / 2
-                ? -1
-                : 1,
-            );
-          }}
-        >
-          <span>{say(r.text)}</span>
-          {r.value && <em>{say(r.value)}</em>}
-        </button>
-      ))}
-      {note && <p>{say(note)}</p>}
-    </div>
-  );
-}
 
 export default function ChessGameView({
   active,

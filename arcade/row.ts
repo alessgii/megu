@@ -5,7 +5,7 @@
 import "./row.css";
 import "./covers.css";
 import { boxes, face } from "./covers";
-import { titleOf, type Rom, type System } from "./consolas";
+import { titleOf, type Rom, type System } from "./sistemas-arcade";
 import { calm } from "./kit";
 
 export type Row = {

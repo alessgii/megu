@@ -1,0 +1,192 @@
+/* Descargas */
+.tools {
+  display: flex;
+  gap: 10px;
+}
+.count {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: #e92e49;
+  color: white;
+  font-size: 12px;
+  text-align: center;
+}
+nav .count {
+  margin-left: -4px;
+}
+.batch {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+  padding: 16px;
+}
+.batches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.batches .batch {
+  margin: 0;
+}
+.cover {
+  display: block;
+  padding: 0;
+}
+.cover img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 0.7;
+  object-fit: cover;
+  border-radius: 7px;
+  background: #1d1e26;
+}
+h3 {
+  margin: 4px 0;
+  font-size: 16px;
+  line-height: 1.35;
+}
+.job {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #ffffff17;
+}
+.job strong {
+  margin-bottom: 3px;
+}
+.job strong small {
+  margin-left: 6px;
+  font-weight: 500;
+}
+.job .secondary {
+  min-height: 44px;
+  padding: 0 16px;
+  backdrop-filter: none;
+}
+.job progress {
+  grid-column: 1 / -1;
+  margin: 2px 0;
+}
+progress {
+  height: 6px;
+  appearance: none;
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #ffffff1c;
+}
+progress::-webkit-progress-bar {
+  background: #ffffff1c;
+}
+progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 6px;
+  transition: width 0.4s;
+}
+progress::-moz-progress-bar {
+  background: var(--accent);
+  border-radius: 6px;
+}
+progress:indeterminate {
+  background: linear-gradient(90deg, #ffffff1c 30%, #ff4059 50%, #ffffff1c 70%)
+    0 / 250% 100%;
+  animation: slide 1.6s linear infinite;
+}
+progress:indeterminate::-webkit-progress-bar {
+  background: none;
+}
+progress:indeterminate::-moz-progress-bar {
+  background: none;
+}
+@keyframes slide {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+progress.paused::-webkit-progress-value {
+  background: #8b8c96;
+}
+progress.paused::-moz-progress-bar {
+  background: #8b8c96;
+}
+.problem {
+  color: #ff8b97;
+}
+.fine {
+  color: #50df87;
+}
+.batch details {
+  margin-top: 10px;
+}
+.batch summary {
+  width: fit-content;
+  padding: 8px 0;
+  color: #d5d5dc;
+  font-size: 14px;
+  cursor: pointer;
+}
+.batch ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(125px, 1fr));
+  gap: 7px 14px;
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+.blank {
+  display: grid;
+  justify-items: center;
+  padding: 9vh 0;
+  text-align: center;
+}
+.blank svg {
+  width: 44px;
+  height: 44px;
+  color: #a7a8b1;
+}
+.blank h2 {
+  margin: 16px 0 0;
+}
+@media (max-width: 760px) {
+  .batch {
+    grid-template-columns: 52px minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px;
+  }
+  .batch .top {
+    min-height: 66px;
+  }
+  /* Las filas usan todo el ancho de la tarjeta, por debajo de la portada. */
+  .batch .job {
+    margin-left: -64px;
+  }
+  .batch .job strong {
+    white-space: normal;
+  }
+  .job .secondary {
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+  .job .secondary b {
+    display: none;
+  }
+  .job small {
+    overflow-wrap: anywhere;
+  }
+  nav .count {
+    position: absolute;
+    top: -5px;
+    right: -3px;
+    margin: 0;
+  }
+}

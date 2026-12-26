@@ -2,25 +2,18 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   Infinity as Endless,
-  ListVideo,
   LoaderCircle,
-  Maximize,
-  Minimize,
   Moon,
-  Pause,
   Play,
-  RotateCcw,
-  RotateCw,
-  Settings2,
   SkipForward,
   Star,
-  Volume2,
-  VolumeX,
   X,
 } from "lucide-react";
 import { useApp } from "./app";
 import { Cover } from "./cover";
-import { Menu, type Action } from "./episodes";
+import type { Action } from "./episodes";
+import { PlayerControls, segmentNames as names } from "./player-controls";
+import { useSubtitleDelay } from "./player-subtitles";
 import { aired, complete, display, episodeMeta, episodes } from "./series";
 import { language } from "./settings";
 import { api, clock, empty, picture, time, title, type Online } from "./shared";
@@ -36,7 +29,7 @@ type Skip = {
   end: number;
   length: number;
 };
-const names = { op: "opening", ed: "ending", recap: "resumen" };
+
 const store = (k: string, v?: string) => {
   try {
     if (v !== undefined) localStorage.setItem(k, v);
@@ -373,36 +366,11 @@ export function Player({
     for (let i = 0; i < list.length; i++)
       list[i].mode = shown[i]?.index === sub ? "showing" : "disabled";
   }, [sub, tracks, audio]);
-  // Un archivo con los subtítulos corridos suele traerlos igual en toda la serie.
-  const slip = "megu-sub-" + id,
-    [offset, delay] = useState(() => Number(sessionStorage.getItem(slip)) || 0),
-    late = useRef(offset);
-  // Lo ya movido en cada pista, para no moverlo dos veces.
-  const moved = useRef(new WeakMap<TextTrack, number>());
-  const move = (list: TextTrackList) => {
-    for (const t of list) {
-      const by = late.current - (moved.current.get(t) || 0);
-      if (!t.cues?.length || !by) continue;
-      for (const c of t.cues) {
-        c.startTime += by;
-        c.endTime += by;
-      }
-      moved.current.set(t, late.current);
-    }
-  };
-  const shift = (by: number) => {
-    late.current = by && Math.round((offset + by) * 100) / 100;
-    delay(late.current);
-    sessionStorage.setItem(slip, String(late.current));
-    move(ref.current!.textTracks);
-    tell({
-      text: late.current
-        ? "Subtítulos " +
-          Math.abs(late.current).toLocaleString("es") +
-          (late.current > 0 ? " s más tarde" : " s antes")
-        : "Subtítulos en su sitio",
-    });
-  };
+  const {
+    offset,
+    shift,
+    load: subtitleLoaded,
+  } = useSubtitleDelay(id, ref, tell);
   useEffect(() => {
     ref.current!.playbackRate = speed;
   }, [speed]);
@@ -726,10 +694,7 @@ export function Player({
             label={called(t, 0)}
             srcLang={t.tags?.language || "und"}
             src={"/sub/" + k + "/" + t.index}
-            onLoad={(e) => {
-              moved.current.delete(e.currentTarget.track);
-              move(ref.current!.textTracks);
-            }}
+            onLoad={(e) => subtitleLoaded(e.currentTarget.track)}
           />
         ))}
       </video>
@@ -762,124 +727,29 @@ export function Player({
           </em>
         )}
       </div>
-      <div className="deck">
-        <div className="seek">
-          <input
-            type="range"
-            aria-label="Posición"
-            aria-valuetext={time(at) + " de " + time(duration)}
-            min={0}
-            max={duration || 1}
-            step={0.1}
-            value={at}
-            tabIndex={-1}
-            onChange={(e) => seek(+e.target.value)}
-          />
-          <div aria-hidden="true">
-            <i
-              className="ready"
-              style={{ width: (buffered / (duration || 1)) * 100 + "%" }}
-            />
-            {segments.map((s) => (
-              <i
-                key={s.type}
-                className="part"
-                title={names[s.type]}
-                style={{
-                  left: (s.start / duration) * 100 + "%",
-                  width: ((s.end - s.start) / duration) * 100 + "%",
-                }}
-              />
-            ))}
-            <i
-              className="now"
-              style={{ width: (at / (duration || 1)) * 100 + "%" }}
-            />
-          </div>
-        </div>
-        <div className="keys">
-          <button
-            aria-label={paused ? "Reproducir" : "Pausar"}
-            title={(paused ? "Reproducir" : "Pausar") + " (Espacio)"}
-            onClick={toggle}
-          >
-            {paused ? (
-              <Play fill="currentColor" />
-            ) : (
-              <Pause fill="currentColor" />
-            )}
-          </button>
-          <button
-            aria-label="Retroceder 10 segundos"
-            title="Retroceder 10 s (←)"
-            onClick={() => seek(at - 10)}
-          >
-            <RotateCcw />
-          </button>
-          <button
-            aria-label="Avanzar 10 segundos"
-            title="Avanzar 10 s (→)"
-            onClick={() => seek(at + 10)}
-          >
-            <RotateCw />
-          </button>
-          {next && (
-            <button
-              aria-label="Siguiente"
-              title={"Siguiente: " + display(items, next) + " (N)"}
-              onClick={() => forward()}
-            >
-              <SkipForward fill="currentColor" />
-            </button>
-          )}
-          <button
-            aria-label={muted ? "Activar sonido" : "Silenciar"}
-            title="Silenciar (M)"
-            onClick={() => (ref.current!.muted = !muted)}
-          >
-            {muted || !volume ? <VolumeX /> : <Volume2 />}
-          </button>
-          <input
-            className="volume"
-            type="range"
-            aria-label="Volumen"
-            min={0}
-            max={1}
-            step={0.01}
-            tabIndex={-1}
-            value={muted ? 0 : volume}
-            onChange={(e) => loud(+e.target.value)}
-          />
-          <span className="clock">
-            {time(at)} <small>/ {time(duration)}</small>
-          </span>
-          <span />
-          {!!upcoming.length && (
-            <button
-              aria-label="A continuación"
-              title="A continuación"
-              aria-pressed={panel}
-              onClick={() => togglePanel(!panel)}
-            >
-              <ListVideo />
-            </button>
-          )}
-          <Menu
-            label="Opciones de reproducción"
-            icon={<Settings2 />}
-            actions={options}
-          />
-          {document.fullscreenEnabled && (
-            <button
-              aria-label="Pantalla completa"
-              title="Pantalla completa (F)"
-              onClick={toggleFullscreen}
-            >
-              {full ? <Minimize /> : <Maximize />}
-            </button>
-          )}
-        </div>
-      </div>
+      <PlayerControls
+        {...{
+          at,
+          duration,
+          buffered,
+          segments,
+          paused,
+          toggle,
+          seek,
+          muted,
+          volume,
+          loud,
+          panel,
+          options,
+          full,
+          toggleFullscreen,
+        }}
+        next={next ? display(items, next) : undefined}
+        forward={() => forward()}
+        toggleMute={() => (ref.current!.muted = !muted)}
+        hasUpcoming={!!upcoming.length}
+        togglePanel={() => togglePanel(!panel)}
+      />
       {!failed && !over && !panel && (
         <div className="offers">
           {note && (

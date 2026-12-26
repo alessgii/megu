@@ -1,3 +1,4 @@
+import { waitForMegu } from "./tests/process.ts";
 import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
@@ -36,7 +37,7 @@ async function server(t: TestContext, port: number, env: object = {}) {
     root = tmp + "/library",
     base = "http://127.0.0.1:" + port + "/";
   mkdirSync(root);
-  copyFileSync("data/discover.json", tmp + "/discover.json");
+  copyFileSync("tests/fixtures/catalog.json", tmp + "/discover.json");
   const child = spawn(
     process.execPath,
     ["--import", "./tests/fixture.mjs", "server.ts"],
@@ -54,7 +55,7 @@ async function server(t: TestContext, port: number, env: object = {}) {
   t.after(() => {
     child.kill();
   });
-  await once(child.stdout, "data");
+  await waitForMegu(child);
   async function raw(op: string, body?: object) {
     const r = await fetch(
       base + op,

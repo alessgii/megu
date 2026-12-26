@@ -11,7 +11,7 @@ import {
   titleOf,
   useRoms,
   type System,
-} from "./consolas";
+} from "./sistemas-arcade";
 import {
   bootNames,
   boots,
@@ -21,7 +21,8 @@ import {
   type Boot,
   type Span,
 } from "./boot";
-import { icons } from "./guide-icons";
+import { GuideRow, Picture, Run } from "./guide-row";
+import { useSystem } from "./guide-volume";
 import {
   calm,
   hushed,
@@ -114,7 +115,7 @@ const looks = {
 };
 type Style = keyof typeof looks;
 const lookNames = Object.keys(looks) as Style[];
-type Item = Row & {
+export type Item = Row & {
   part?: Part;
   game?: Played;
   level?: number;
@@ -129,51 +130,6 @@ type Item = Row & {
   // Fija al pie del menú.
   foot?: boolean;
 };
-// El volumen del equipo, si el servidor sabe cambiarlo. Al arrastrar solo se manda lo último.
-type Sound = { level: number | null; muted?: boolean };
-function useSystem() {
-  const [sound, hear] = useState<Sound>({ level: null }),
-    next = useRef<Partial<Sound>>(undefined),
-    sending = useRef(false);
-  useEffect(() => {
-    void fetch("/volumen")
-      .then((r) => (r.ok ? r.json() : { level: null }))
-      .then(hear, () => {});
-  }, []);
-  async function send() {
-    if (sending.current) return;
-    sending.current = true;
-    try {
-      while (next.current) {
-        const body = JSON.stringify(next.current);
-        next.current = undefined;
-        const r = await fetch("/volumen", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body,
-        });
-        // Lo que ha quedado de verdad, si no hay otro cambio en camino.
-        if (r.ok && !next.current) hear(await r.json());
-      }
-    } catch {
-    } finally {
-      sending.current = false;
-    }
-  }
-  return {
-    ...sound,
-    change(w: { level?: number; muted?: boolean }) {
-      if (w.level !== undefined) {
-        w.level = Math.min(100, Math.max(0, w.level));
-        // Subir o bajar quita el silencio, como en una tele.
-        w.muted = false;
-      }
-      next.current = { ...next.current, ...w };
-      hear((s) => ({ ...s, ...w }));
-      void send();
-    },
-  };
-}
 const next = <T,>(all: T[], one: T, by: 1 | -1) =>
   all[(all.indexOf(one) + by + all.length) % all.length];
 // La lista se desvanece por el lado donde quedan filas sin ver.
@@ -197,24 +153,6 @@ type Ask =
   | "off"
   | "quit"
   | undefined;
-
-// Cuánto se lleva visto.
-const Run = ({ of }: { of: number }) => (
-  <s
-    className="mg-run"
-    style={{ "--v": Math.min(100, of * 100) + "%" } as React.CSSProperties}
-  />
-);
-// Si la imagen no llega, el título ocupa su sitio.
-function Picture({ src, run }: { src: string; run?: number }) {
-  const [lost, lose] = useState(false);
-  return lost ? null : (
-    <span className="mg-face">
-      <img src={src} alt="" draggable={false} onError={() => lose(true)} />
-      {!!run && <Run of={run} />}
-    </span>
-  );
-}
 
 export default function Guide({
   shown,
@@ -975,75 +913,28 @@ export default function Guide({
           ? []
           : [[padded ? ["LB", "RB"] : ["Q", "E"], "Sección"]]),
       ];
-  const cell = (r: Item, i: number) => {
-    const on = i === menu.cursor && !aside,
-      Icon = icons[r.id];
-    return (
-      <React.Fragment key={(r.foot ? "foot" : r.part || "") + r.id}>
-        {r.lead && <h3 className="lead">{r.lead}</h3>}
-        {r.part && !r.foot && r.part !== rows[i - 1]?.part && (
-          <h3 className={r.part}>{parts[r.part]}</h3>
-        )}
-        <button
-          ref={on ? here : undefined}
-          type="button"
-          tabIndex={-1}
-          className={
-            [
-              on && "on",
-              r.level !== undefined && "dial",
-              (r.game || r.image) && "game",
-              r.brief && "brief",
-              grab === r.id && "held",
-            ]
-              .filter(Boolean)
-              .join(" ") || undefined
-          }
-          aria-current={on || undefined}
-          onPointerMove={(e) => {
-            if (!pointed(e)) return;
-            step(false);
-            if (i !== menu.cursor) hold("");
-            menu.point(i);
-          }}
-          onClick={(e) => {
-            step(false);
-            const bar = e.currentTarget.querySelector("i");
-            if (!bar || !r.set) return menu.run(i);
-            // En una barra cuenta dónde se toca.
-            const b = bar.getBoundingClientRect();
-            menu.point(i);
-            if (e.clientY >= b.top - 14)
-              r.set(Math.round(((e.clientX - b.left) / b.width) * 20) * 5);
-          }}
-        >
-          {r.game ? (
-            <Face id={r.id} />
-          ) : r.image ? (
-            <Picture src={r.image} run={r.run} key={r.image} />
-          ) : (
-            style === "ribbon" && Icon && <Icon aria-hidden="true" />
-          )}
-          <span>
-            {r.text}
-            {r.game && (!r.brief || style === "ribbon") && (
-              <small>
-                {half(r.id) && <em>A medias </em>}
-                {[about(r.id).on, ago(r.game.at)].filter(Boolean).join(" · ")}
-              </small>
-            )}
-          </span>
-          {r.level !== undefined && (
-            <i
-              className={r.off ? "off" : undefined}
-              style={{ "--v": r.level + "%" } as React.CSSProperties}
-            />
-          )}
-          {r.value && <b>{r.value}</b>}
-        </button>
-      </React.Fragment>
-    );
-  };
+  const cell = (r: Item, i: number) => (
+    <GuideRow
+      key={(r.foot ? "foot" : r.part || "") + r.id}
+      r={r}
+      on={i === menu.cursor && !aside}
+      previousPart={rows[i - 1]?.part}
+      partLabel={r.part && parts[r.part]}
+      here={here}
+      held={grab === r.id}
+      ribbon={style === "ribbon"}
+      unfinished={!!r.game && half(r.id)}
+      system={r.game ? about(r.id).on : ""}
+      onPoint={() => {
+        step(false);
+        if (i !== menu.cursor) hold("");
+        menu.point(i);
+      }}
+      onAction={() => step(false)}
+      onChoose={() => menu.run(i)}
+      point={() => menu.point(i)}
+    />
+  );
   return createPortal(
     <div
       className={["mg", style, watching && "away"].filter(Boolean).join(" ")}

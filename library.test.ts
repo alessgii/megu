@@ -1,3 +1,4 @@
+import { waitForMegu, stopMegu } from "./tests/process.ts";
 import { relinkCli } from "./series.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -38,7 +39,7 @@ test("HTTP, SQLite, FFmpeg y Chromium", async (t) => {
   const tmp = temporary("test"),
     root = tmp + "/library";
   mkdirSync(root);
-  copyFileSync("data/discover.json", tmp + "/discover.json");
+  copyFileSync("tests/fixtures/catalog.json", tmp + "/discover.json");
   execFileSync("ffmpeg", [
     "-loglevel",
     "error",
@@ -92,7 +93,7 @@ test("HTTP, SQLite, FFmpeg y Chromium", async (t) => {
         stdio: ["ignore", "pipe", "inherit"],
       },
     );
-    await once(proc.stdout, "data");
+    await waitForMegu(proc);
     return proc;
   };
   let proc = await start();
@@ -186,8 +187,7 @@ test("HTTP, SQLite, FFmpeg y Chromium", async (t) => {
   await click("Pausar");
   await until("Pausada");
   await sleep(300);
-  proc.kill();
-  await once(proc, "exit");
+  await stopMegu(proc);
   proc = await start();
   await click("Reanudar");
   await until("Completa");
@@ -199,8 +199,7 @@ test("HTTP, SQLite, FFmpeg y Chromium", async (t) => {
   await call("mpv", { key: "20:1:1" });
   await sleep(3000);
   assert.ok((await call("state")).p.watch["20:1:1"].pos > 0);
-  proc.kill();
-  await once(proc, "exit");
+  await stopMegu(proc);
   home = temporary("restore");
   proc = await start();
   await call("import", { input: exported, mode: "replace" });
@@ -227,7 +226,7 @@ test("temporada automática con caché de proveedor, disco y reintento sin dupli
   const tmp = temporary("season"),
     root = tmp + "/library";
   mkdirSync(root);
-  copyFileSync("data/discover.json", tmp + "/discover.json");
+  copyFileSync("tests/fixtures/catalog.json", tmp + "/discover.json");
   const local = root + "/One Punch Man S01E03.webm";
   execFileSync("ffmpeg", [
     "-loglevel",
@@ -284,7 +283,7 @@ test("temporada automática con caché de proveedor, disco y reintento sin dupli
   t.after(() => {
     proc.kill();
   });
-  await once(proc.stdout, "data");
+  await waitForMegu(proc);
   async function call(op: string, body?: object) {
     const r = await fetch(
       base + op,
@@ -320,7 +319,7 @@ test("temporada automática con caché de proveedor, disco y reintento sin dupli
 
 test("ani-cli-mx conserva el número del título y reubica solo el progreso reproducido", () => {
   const a = {
-    ...JSON.parse(readFileSync("data/discover.json", "utf8"))[0],
+    ...JSON.parse(readFileSync("tests/fixtures/catalog.json", "utf8"))[0],
     id: 166613,
     title: { romaji: "Jigokuraku 2nd Season" },
     episodes: 12,
@@ -344,4 +343,17 @@ test("ani-cli-mx conserva el número del título y reubica solo el progreso repr
     identify("Cyberpunk Edgerunners 2Episode 1.mp4").title,
     "Cyberpunk Edgerunners 2",
   );
+});
+
+test("una instancia ajena no cuenta como servidor de prueba", async () => {
+  const child = spawn(
+    process.execPath,
+    ["-e", 'console.log("MEGU ya está en ejecución en http://127.0.0.1:4317")'],
+    { stdio: ["ignore", "pipe", "inherit"] },
+  );
+  await assert.rejects(
+    waitForMegu(child),
+    /salió antes de arrancar.*MEGU ya está en ejecución/,
+  );
+  await stopMegu(child);
 });

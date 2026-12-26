@@ -1,0 +1,8 @@
+/* Lo que se enfoca con el teclado no queda bajo la cabecera. */
+html {
+  scroll-padding: 90px 0 30px;
+}
+/* En el arcade, llegar al borde de algo tampoco es «atrás». */
+html:has(> body > .ma) {
+  overscroll-behavior-x: none;
+}

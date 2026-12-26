@@ -1,0 +1,27 @@
+/* Control remoto */
+.pair {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  margin: 18px 0;
+}
+.qr {
+  width: min(230px, 60vw);
+  border-radius: 12px;
+}
+
+/* Menús con grupos */
+[role="menu"] {
+  max-height: min(60vh, 460px);
+  overflow-y: auto;
+}
+[role="menu"] small {
+  padding: 10px 12px 3px;
+}
+[role="menuitem"] {
+  justify-content: space-between;
+}
+[role="menuitem"] svg {
+  width: 17px;
+  color: var(--accent);
+}

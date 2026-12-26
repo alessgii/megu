@@ -1,0 +1,193 @@
+/* Snake: Megu Fono. En la portada la pantalla mide 252. */
+.room.snake {
+  --u: calc(var(--w) / 252);
+  --body: linear-gradient(100deg, #ffd35c, #f0ab1f 55%, #b87708);
+  background: #55600f;
+}
+.room.snake.none {
+  background: #333d17;
+}
+.room.snake.subtle {
+  background: #f0ab1f;
+}
+.room.snake.console {
+  background: radial-gradient(75% 60% at 50% 42%, #a86a08, #2a1702);
+}
+.snake .plastic {
+  left: calc(50% - var(--u) * 192);
+  top: calc(50% - var(--h) / 2 - var(--u) * 136);
+  width: calc(var(--u) * 384);
+}
+.fono {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+}
+.fono .stage {
+  width: var(--w);
+  height: var(--h);
+  background: #a9c26a;
+}
+.effects .fono .stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(118deg, #ffffff24, #fff0 32% 70%, #ffffff10);
+  box-shadow: inset calc(var(--u) * 2) calc(var(--u) * 2) 0 #0000001f;
+}
+.console .fono,
+.keyed .fono {
+  inset: auto;
+}
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  justify-items: center;
+}
+.arcade .keypad button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  width: var(--key);
+  height: calc(var(--key) * 0.5);
+  border-radius: 99px;
+  font-size: calc(var(--key) * 0.3);
+  font-weight: 800;
+  color: #5d3f08;
+  background: #fff6df;
+  box-shadow: 0 calc(var(--key) * 0.05) #8a5a05;
+  touch-action: none;
+  transition: none;
+}
+.arcade .keypad button:nth-child(3n + 2):not(.call) {
+  translate: 0 calc(var(--key) * 0.09);
+}
+.arcade .keypad button.on {
+  translate: 0 3px;
+  box-shadow: none;
+}
+.arcade .keypad .call {
+  width: calc(var(--key) * 1.45);
+}
+.keypad .call i {
+  width: 46%;
+  height: calc(var(--key) * 0.07);
+  border-radius: 9px;
+  background: #e92f4a;
+}
+.arcade .keypad :is(.up, .down) {
+  background: none;
+  box-shadow: none;
+}
+.keypad :is(.up, .down)::after {
+  content: "";
+  width: calc(var(--key) * 0.2);
+  height: calc(var(--key) * 0.2);
+  border: solid #5d3f08;
+  border-width: calc(var(--key) * 0.08) calc(var(--key) * 0.08) 0 0;
+  rotate: -45deg;
+}
+.keypad .down::after {
+  rotate: 135deg;
+}
+.room.snake.console .fono {
+  --key: calc(var(--u) * 46);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% calc(-50% + var(--u) * 8);
+  width: calc(var(--u) * 340);
+  gap: calc(var(--u) * 8);
+  padding: calc(var(--u) * 14) 0 calc(var(--u) * 14);
+  border-radius: calc(var(--u) * 54) calc(var(--u) * 54) calc(var(--u) * 86)
+    calc(var(--u) * 86);
+  background: var(--body);
+  box-shadow:
+    inset 0 calc(var(--u) * 3) #fff3c9,
+    0 calc(var(--u) * 24) calc(var(--u) * 40) calc(var(--u) * -14) #000;
+}
+.room.snake.console .fono::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  right: calc(var(--u) * 44);
+  top: calc(var(--u) * -16);
+  width: calc(var(--u) * 38);
+  height: calc(var(--u) * 17);
+  border-radius: calc(var(--u) * 13) calc(var(--u) * 13) 0 0;
+  background: #26221a;
+}
+.room.snake.console .cristalera {
+  padding: calc(var(--u) * 13) calc(var(--u) * 16) 0;
+  border-radius: calc(var(--u) * 20) calc(var(--u) * 20) calc(var(--u) * 42)
+    calc(var(--u) * 42);
+  background: #26221a;
+}
+.room.snake.console .brandname {
+  display: block;
+  padding: calc(var(--u) * 6) 0 calc(var(--u) * 9);
+  text-align: center;
+  font: 800 calc(var(--u) * 15) / 1 "Manrope Variable";
+  color: #d9b564;
+}
+.room.snake.console .keypad {
+  width: 86%;
+  row-gap: calc(var(--u) * 4);
+}
+.arcade .halt {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 64px;
+  height: 64px;
+}
+@media (max-aspect-ratio: 1/1) {
+  .room.snake:not(.none) {
+    background: var(--body);
+  }
+  .room.snake:not(.none) .fono {
+    --key: min(27vw, 11.5vh);
+    position: absolute;
+    inset: 0;
+    translate: none;
+    width: auto;
+    padding: 0 0 22px;
+    gap: 0;
+    place-content: stretch;
+    grid-template-rows: auto 1fr;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .room.snake:not(.none) .fono::before {
+    display: none;
+  }
+  .room.snake:not(.none) .cristalera {
+    display: grid;
+    justify-items: center;
+    width: 100%;
+    padding: 14px 0 0;
+    border-radius: 0 0 40px 40px;
+    background: #26221a;
+  }
+  .room.snake:not(.none) .brandname {
+    display: block;
+    padding: 9px 0 12px;
+    font: 800 15px/1 "Manrope Variable";
+    color: #d9b564;
+  }
+  .room.snake:not(.none) .keypad {
+    width: 92%;
+    align-content: space-evenly;
+  }
+}
+/* El cristal de la portada conserva la proporción del juego. */
+.ma-glass:has(.cristal) {
+  background: #a9c26a;
+}
+.ma-glass > .cristal {
+  object-fit: contain;
+}

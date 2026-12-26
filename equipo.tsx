@@ -10,7 +10,7 @@ import {
   Usb,
   Wifi,
 } from "lucide-react";
-import type { Net, Pad, Screen, Stick } from "./consola";
+import type { Net, Pad, Screen, Stick } from "./ajustes-equipo";
 import { Modal } from "./modal";
 import { api } from "./shared";
 

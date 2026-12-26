@@ -295,195 +295,199 @@ export function SettingsPage({
           </div>
         )}
       </section>
-      <section className="panel">
-        <h2>Descargas</h2>
-        <Setting
-          label="Descargas a la vez"
-          help="Las demás esperan en la cola."
-        >
-          <select
-            value={config.limit}
-            onChange={(e) =>
-              post("config", { ...config, limit: +e.target.value })
-            }
+      <div className="stack">
+        <section className="panel">
+          <h2>Descargas</h2>
+          <Setting
+            label="Descargas a la vez"
+            help="Las demás esperan en la cola."
           >
-            {[1, 2, 3, 4, 5, 6].map((n) => (
-              <option key={n}>{n}</option>
-            ))}
-          </select>
-        </Setting>
-        <Setting
-          label="Bajar solos los episodios nuevos"
-          help="De las series en emisión que estás viendo. Se detiene si quedan menos de 5 GB."
-        >
-          <select
-            value={config.follow || "off"}
-            onChange={(e) =>
-              post("config", { ...config, follow: e.target.value })
-            }
+            <select
+              value={config.limit}
+              onChange={(e) =>
+                post("config", { ...config, limit: +e.target.value })
+              }
+            >
+              {[1, 2, 3, 4, 5, 6].map((n) => (
+                <option key={n}>{n}</option>
+              ))}
+            </select>
+          </Setting>
+          <Setting
+            label="Bajar solos los episodios nuevos"
+            help="De las series en emisión que estás viendo. Se detiene si quedan menos de 5 GB."
           >
-            <option value="off">No</option>
-            <option value="night">De noche, de 1 a 8</option>
-            <option value="always">En cuanto salgan</option>
-          </select>
-        </Setting>
-      </section>
-      <section className="panel">
-        <h2>Reproducción</h2>
-        <small>Solo para el perfil {p.name}. Se guarda al cambiarlo.</small>
-        <Setting label="Audio preferido">
-          <select
-            value={prefs.audio}
-            onChange={(e) => prefer({ audio: e.target.value })}
-          >
-            {choices(prefs.audio).map((l) => (
-              <option key={l} value={l}>
-                {language(l) || l}
-              </option>
-            ))}
-          </select>
-        </Setting>
-        <Setting label="Subtítulos preferidos">
-          <select
-            value={prefs.sub}
-            onChange={(e) => prefer({ sub: e.target.value })}
-          >
-            {choices(prefs.sub).map((l) => (
-              <option key={l} value={l}>
-                {language(l) || l}
-              </option>
-            ))}
-          </select>
-        </Setting>
-        <Setting label="Tamaño de los subtítulos">
-          <select
-            value={prefs.subSize ?? 100}
-            onChange={(e) => prefer({ subSize: +e.target.value })}
-          >
-            {[
-              [75, "Pequeño"],
-              [100, "Normal"],
-              [130, "Grande"],
-              [170, "Muy grande"],
-            ].map(([n, text]) => (
-              <option key={n} value={n}>
-                {text}
-              </option>
-            ))}
-          </select>
-        </Setting>
-        <Setting
-          label="Fondo de los subtítulos"
-          help="Sin él, las letras llevan un borde negro."
-        >
-          <input
-            type="checkbox"
-            role="switch"
-            checked={prefs.subBox ?? true}
-            onChange={() => prefer({ subBox: !(prefs.subBox ?? true) })}
-          />
-        </Setting>
-        <Setting label="Velocidad">
-          <select
-            value={prefs.speed}
-            onChange={(e) => prefer({ speed: +e.target.value })}
-          >
-            {[...new Set([0.5, 0.75, 1, 1.25, 1.5, 2, prefs.speed])]
-              .sort((a, b) => a - b)
-              .map((s) => (
-                <option value={s} key={s}>
-                  {s === 1 ? "Normal" : s.toLocaleString("es") + "×"}
+            <select
+              value={config.follow || "off"}
+              onChange={(e) =>
+                post("config", { ...config, follow: e.target.value })
+              }
+            >
+              <option value="off">No</option>
+              <option value="night">De noche, de 1 a 8</option>
+              <option value="always">En cuanto salgan</option>
+            </select>
+          </Setting>
+        </section>
+        <section className="panel">
+          <h2>Reproducción</h2>
+          <small>Solo para el perfil {p.name}. Se guarda al cambiarlo.</small>
+          <Setting label="Audio preferido">
+            <select
+              value={prefs.audio}
+              onChange={(e) => prefer({ audio: e.target.value })}
+            >
+              {choices(prefs.audio).map((l) => (
+                <option key={l} value={l}>
+                  {language(l) || l}
                 </option>
               ))}
-          </select>
-        </Setting>
-        <Setting
-          label="Openings, endings y resúmenes"
-          help="Con tiempos de AniSkip. En maratón se saltan siempre."
-        >
-          <select
-            value={prefs.skip || "button"}
-            onChange={(e) =>
-              prefer({ skip: e.target.value as Profile["prefs"]["skip"] })
-            }
-          >
-            <option value="button">Mostrar un botón</option>
-            <option value="auto">Saltar solos</option>
-            <option value="off">No saltar</option>
-          </select>
-        </Setting>
-        <Setting
-          label="Seguir con el siguiente episodio"
-          help="Al terminar uno, empieza el que sigue."
-        >
-          <input
-            type="checkbox"
-            role="switch"
-            checked={prefs.auto}
-            onChange={() => prefer({ auto: !prefs.auto })}
-          />
-        </Setting>
-      </section>
-      <section className="panel">
-        <h2>Protector de pantalla</h2>
-        <Setting
-          label="Aparece tras"
-          help="Solo cuando no se está reproduciendo nada."
-        >
-          <select
-            value={prefs.saver ?? 3}
-            onChange={(e) => prefer({ saver: +e.target.value })}
-          >
-            {[...new Set([1, 3, 5, 10, 20, prefs.saver || 3])]
-              .sort((a, b) => a - b)
-              .map((n) => (
+            </select>
+          </Setting>
+          <Setting label="Subtítulos preferidos">
+            <select
+              value={prefs.sub}
+              onChange={(e) => prefer({ sub: e.target.value })}
+            >
+              {choices(prefs.sub).map((l) => (
+                <option key={l} value={l}>
+                  {language(l) || l}
+                </option>
+              ))}
+            </select>
+          </Setting>
+          <Setting label="Tamaño de los subtítulos">
+            <select
+              value={prefs.subSize ?? 100}
+              onChange={(e) => prefer({ subSize: +e.target.value })}
+            >
+              {[
+                [75, "Pequeño"],
+                [100, "Normal"],
+                [130, "Grande"],
+                [170, "Muy grande"],
+              ].map(([n, text]) => (
                 <option key={n} value={n}>
-                  {n === 1 ? "1 minuto" : n + " minutos"}
+                  {text}
                 </option>
               ))}
-            <option value={0}>Nunca</option>
-          </select>
-        </Setting>
-        <Setting
-          label="Fondo"
-          help="Imágenes de lo que has visto y alguna sugerencia."
-        >
-          <select
-            value={prefs.blur || "strong"}
-            onChange={(e) =>
-              prefer({ blur: e.target.value as Profile["prefs"]["blur"] })
-            }
+            </select>
+          </Setting>
+          <Setting
+            label="Fondo de los subtítulos"
+            help="Sin él, las letras llevan un borde negro."
           >
-            <option value="strong">Muy difuminado</option>
-            <option value="soft">Poco difuminado</option>
-            <option value="none">Nítido</option>
-          </select>
-        </Setting>
-        <button onClick={() => window.dispatchEvent(new Event("megu-saver"))}>
-          Probar ahora
-        </button>
-      </section>
-      {kiosk && <ConsolePanels />}
-      <section className="panel">
-        <h2>Teclas del reproductor</h2>
-        <dl className="shortcuts">
-          {[
-            ["Espacio", "Pausar o seguir"],
-            ["← →", "10 segundos"],
-            ["↑ ↓", "Volumen"],
-            ["S", "Saltar opening o avanzar 85 s"],
-            ["N", "Siguiente capítulo"],
-            ["F", "Pantalla completa"],
-            ["M", "Silenciar"],
-            ["Esc", "Salir"],
-          ].map(([k, text]) => (
-            <div key={k}>
-              <dt>{k}</dt>
-              <dd>{text}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
+            <input
+              type="checkbox"
+              role="switch"
+              checked={prefs.subBox ?? true}
+              onChange={() => prefer({ subBox: !(prefs.subBox ?? true) })}
+            />
+          </Setting>
+          <Setting label="Velocidad">
+            <select
+              value={prefs.speed}
+              onChange={(e) => prefer({ speed: +e.target.value })}
+            >
+              {[...new Set([0.5, 0.75, 1, 1.25, 1.5, 2, prefs.speed])]
+                .sort((a, b) => a - b)
+                .map((s) => (
+                  <option value={s} key={s}>
+                    {s === 1 ? "Normal" : s.toLocaleString("es") + "×"}
+                  </option>
+                ))}
+            </select>
+          </Setting>
+          <Setting
+            label="Openings, endings y resúmenes"
+            help="Con tiempos de AniSkip. En maratón se saltan siempre."
+          >
+            <select
+              value={prefs.skip || "button"}
+              onChange={(e) =>
+                prefer({ skip: e.target.value as Profile["prefs"]["skip"] })
+              }
+            >
+              <option value="button">Mostrar un botón</option>
+              <option value="auto">Saltar solos</option>
+              <option value="off">No saltar</option>
+            </select>
+          </Setting>
+          <Setting
+            label="Seguir con el siguiente episodio"
+            help="Al terminar uno, empieza el que sigue."
+          >
+            <input
+              type="checkbox"
+              role="switch"
+              checked={prefs.auto}
+              onChange={() => prefer({ auto: !prefs.auto })}
+            />
+          </Setting>
+        </section>
+      </div>
+      <div className="stack">
+        <section className="panel">
+          <h2>Protector de pantalla</h2>
+          <Setting
+            label="Aparece tras"
+            help="Solo cuando no se está reproduciendo nada."
+          >
+            <select
+              value={prefs.saver ?? 3}
+              onChange={(e) => prefer({ saver: +e.target.value })}
+            >
+              {[...new Set([1, 3, 5, 10, 20, prefs.saver || 3])]
+                .sort((a, b) => a - b)
+                .map((n) => (
+                  <option key={n} value={n}>
+                    {n === 1 ? "1 minuto" : n + " minutos"}
+                  </option>
+                ))}
+              <option value={0}>Nunca</option>
+            </select>
+          </Setting>
+          <Setting
+            label="Fondo"
+            help="Imágenes de lo que has visto y alguna sugerencia."
+          >
+            <select
+              value={prefs.blur || "strong"}
+              onChange={(e) =>
+                prefer({ blur: e.target.value as Profile["prefs"]["blur"] })
+              }
+            >
+              <option value="strong">Muy difuminado</option>
+              <option value="soft">Poco difuminado</option>
+              <option value="none">Nítido</option>
+            </select>
+          </Setting>
+          <button onClick={() => window.dispatchEvent(new Event("megu-saver"))}>
+            Probar ahora
+          </button>
+        </section>
+        {kiosk && <ConsolePanels />}
+        <section className="panel">
+          <h2>Teclas del reproductor</h2>
+          <dl className="shortcuts">
+            {[
+              ["Espacio", "Pausar o seguir"],
+              ["← →", "10 segundos"],
+              ["↑ ↓", "Volumen"],
+              ["S", "Saltar opening o avanzar 85 s"],
+              ["N", "Siguiente capítulo"],
+              ["F", "Pantalla completa"],
+              ["M", "Silenciar"],
+              ["Esc", "Salir"],
+            ].map(([k, text]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{text}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      </div>
     </div>
   );
 }

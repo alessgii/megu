@@ -13,7 +13,7 @@ import {
   titleOf,
   useRoms,
   type System,
-} from "./consolas";
+} from "./sistemas-arcade";
 import { levels as rivals } from "./engine";
 import { amount, calm, light, remember, seconds, useRecords } from "./kit";
 import Learn from "./learn";
@@ -260,15 +260,30 @@ export default function ShelfPage({
     try {
       if (to && !s.shown) {
         now.current.change(to, "in");
-        const stage = await waitFor(room, "[data-screen][data-ready]");
-        const e = stage?.closest<HTMLElement>(".room");
-        if (e && s.open && s.active && !calm())
-          await (light() ? fade(e, false) : fly(made, e, false));
-        s.shown = to;
-        now.current.change(to, "");
+        const current = () => shelf.current === made && now.current.game === to;
+        const stage = await waitFor(room, "[data-screen][data-ready]", current);
+        if (shelf.current !== made) return;
+        if (!current()) {
+          // La ruta ya pidió otro destino mientras se cargaba el juego.
+          now.current.change("", "");
+        } else {
+          const e = stage?.closest<HTMLElement>(".room");
+          if (e && s.open && s.active && !calm())
+            await (light() ? fade(e, false) : fly(made, e, false));
+          if (shelf.current !== made) return;
+          s.shown = to;
+          now.current.change(to, "");
+        }
       } else if (s.shown) {
         const e = room.current?.querySelector<HTMLElement>(".room");
-        if (!to && e && s.active && !s.idle && !calm()) {
+        // La pantalla provisional de Suspense no tiene una superficie desde la que volver.
+        if (
+          !to &&
+          e?.querySelector("[data-screen][data-ready]") &&
+          s.active &&
+          !s.idle &&
+          !calm()
+        ) {
           now.current.change(s.shown, "out");
           refresh();
           made.place(...split(s.shown));
@@ -528,10 +543,12 @@ const frame = () =>
 async function waitFor(
   room: React.RefObject<HTMLElement | null>,
   what: string,
+  current: () => boolean,
 ) {
-  for (const until = performance.now() + 5000; performance.now() < until;) {
+  const until = performance.now() + 5000;
+  while (current() && performance.now() < until) {
     const e = room.current?.querySelector<HTMLElement>(what);
     if (e) return e;
-    await new Promise(requestAnimationFrame);
+    await frame();
   }
 }

@@ -12,7 +12,7 @@ import {
   titleOf,
   useRoms,
   type System,
-} from "./consolas";
+} from "./sistemas-arcade";
 import { play, useKeys } from "./kit";
 import { isNative } from "./native";
 import { pointed, useGamepad, useLook, useMenu, type Row } from "./room";

@@ -15,7 +15,7 @@ import {
   type Panel,
   type Rom,
   type System,
-} from "./consolas";
+} from "./sistemas-arcade";
 import {
   force,
   hushed,

@@ -1,0 +1,116 @@
+/* Con el mando: elegir de una lista, escribir y qué hace cada botón. */
+.pick {
+  display: grid;
+  gap: 4px;
+}
+.pick button {
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 0 16px;
+  font-size: 16px;
+}
+.pick.many {
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+}
+.pick [aria-pressed="true"] {
+  background: #e92e4940;
+}
+.typing {
+  position: fixed;
+  z-index: 20;
+  inset: auto 0 0;
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+  padding: 18px 20px 58px;
+  background: #14151bf7;
+  border-top: 1px solid #ffffff1f;
+  animation: rise 0.2s;
+}
+.typing output {
+  display: flex;
+  align-items: center;
+  width: min(92vw, 820px);
+  min-height: 50px;
+  padding: 0 16px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #0b0c10;
+  font-size: 20px;
+  white-space: pre;
+}
+.typing output > * {
+  flex: none;
+}
+.typing output i {
+  width: 2px;
+  height: 24px;
+  margin-left: 3px;
+  background: var(--accent);
+}
+.typing-keys {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 6px;
+  width: min(92vw, 820px);
+}
+.typing-keys button {
+  justify-content: center;
+  min-height: 50px;
+  padding: 0;
+  font-size: 19px;
+  background: #262731;
+}
+.typing-keys button:focus {
+  background: #454755;
+}
+.typing-keys .primary {
+  background: #e92e49;
+}
+.typing-keys .wide {
+  grid-column: span 2;
+}
+.typing-keys .wider {
+  grid-column: span 3;
+}
+.typing-keys [aria-pressed="true"] {
+  background: #e92e4980;
+}
+.hints {
+  position: fixed;
+  z-index: 21;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 22px;
+  padding: 22px var(--pad) 12px;
+  pointer-events: none;
+  background: linear-gradient(transparent, #0b0c10e6 55%);
+  color: #cdcdd3;
+  font-size: 14px;
+  font-weight: 700;
+}
+.hints span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.hints kbd {
+  min-width: 26px;
+  padding: 3px 8px;
+  border-radius: 13px;
+  background: #ffffff24;
+  color: white;
+  font: inherit;
+  font-size: 13px;
+  text-align: center;
+}
+[data-pad] {
+  scroll-padding-bottom: 80px;
+}
+[data-pad] main {
+  padding-bottom: 90px;
+}
+[data-pad] .toast {
+  bottom: 62px;
+}
