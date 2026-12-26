@@ -319,13 +319,29 @@ export default function ConsoleGame({
     run(false);
   };
   // Guarda la pila del cartucho y el punto exacto; después se congela del todo.
-  const writing = useRef<Promise<boolean>>(undefined);
+  const writing = useRef<Promise<boolean>>(undefined),
+    // Lo que falta por llegar al disco, para poder repetirlo.
+    unsent = useRef<() => Promise<unknown>>(undefined),
+    [lost, lose] = useState(false);
+  // Si no se pudo guardar, lo intenta otra vez.
+  async function saved() {
+    if (await writing.current) return true;
+    const send = unsent.current;
+    if (!send) return false;
+    writing.current = send().then(
+      () => ((unsent.current = undefined), true),
+      () => false,
+    );
+    return writing.current;
+  }
   function halt() {
     const m = machine.current,
       rom = picked;
     if (!m || !rom || now.current !== "play") return;
     release();
     go("pause");
+    lose(false);
+    unsent.current = undefined;
     menu.pause.point(0);
     m.volume(false);
     busy(true);
@@ -337,10 +353,14 @@ export default function ConsoleGame({
         const cart = await m.battery(),
           point = await m.snapshot();
         if (!point) return false;
-        await Promise.all([
-          cart && keep(rom, "srm", cart),
-          keep(rom, "state", point),
-        ]);
+        const send = () =>
+          Promise.all([
+            cart && keep(rom, "srm", cart),
+            keep(rom, "state", point),
+          ]);
+        unsent.current = send;
+        await send();
+        unsent.current = undefined;
         void refreshRoms();
         return true;
       } catch {
@@ -370,8 +390,9 @@ export default function ConsoleGame({
   }
   // El juego sigue abierto en «pausa» hasta que se ha guardado.
   async function finish() {
-    await writing.current;
-    leave();
+    if (lost || (await saved())) return leave();
+    lose(true);
+    menu.pause.point(0);
   }
   useSession({
     playing: phase === "play" || phase === "load" || returning,
@@ -386,7 +407,7 @@ export default function ConsoleGame({
     async save() {
       if (!machine.current || phase === "load") return;
       halt();
-      if (!(await writing.current)) throw new Error();
+      if (!(await saved())) throw new Error();
     },
     async drop() {
       await writing.current;
@@ -410,8 +431,12 @@ export default function ConsoleGame({
         cart.every((v, i) => v === old[i])
       )
         return;
-      stored.current = cart.slice();
-      void keep(rom, "srm", cart).catch(() => {});
+      // Solo cuenta como guardada si lo está: si falla, se repite a los 30 s.
+      const copy = cart.slice();
+      void keep(rom, "srm", copy).then(
+        () => (stored.current = copy),
+        () => {},
+      );
     }, 30000);
     return () => clearInterval(t);
   }, [phase, picked]);
@@ -485,6 +510,17 @@ export default function ConsoleGame({
       { id: "leave", text: "Al estante", act: () => void finish() },
     ],
   };
+  // Salir no puede perder la partida sin decirlo.
+  if (lost)
+    rows.pause = [
+      {
+        id: "retry",
+        text: "Guardar otra vez",
+        act: () => void saved().then((ok) => ok && lose(false)),
+      },
+      rows.pause[0],
+      { id: "leave", text: "Salir sin guardar", act: () => void finish() },
+    ];
   const menu = {
     options: useMenu(rows.options, () => go("pause")),
     pause: useMenu(rows.pause, () => void resume()),
@@ -632,7 +668,12 @@ export default function ConsoleGame({
                 note: wrap(notice, wide),
               }
             : {
-                title: list === "options" ? "Opciones" : "Pausa",
+                title:
+                  list === "options"
+                    ? "Opciones"
+                    : lost
+                      ? "No se guardó"
+                      : "Pausa",
                 rows: rows[list!],
                 cursor: menu[list!].cursor,
                 over: phase === "pause",
