@@ -12,11 +12,11 @@ import {
   sticks,
   usual,
   written,
-} from "./ajustes-equipo.ts";
-import { open } from "./store.ts";
+} from "../ajustes-equipo.ts";
+import { open } from "../store.ts";
 import { setTimeout as sleep } from "node:timers/promises";
-import { server, until } from "./tests/server.ts";
-import { temporary } from "./tests/temp.ts";
+import { server, until } from "./server.ts";
+import { temporary } from "./temp.ts";
 
 const photo = async (p: any, name: string) => {
   if (process.env.MEGU_FOTOS)

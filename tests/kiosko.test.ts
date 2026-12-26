@@ -1,4 +1,4 @@
-import { waitForMegu, stopMegu } from "./tests/process.ts";
+import { waitForMegu, stopMegu } from "./process.ts";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
@@ -16,12 +16,12 @@ import { setTimeout as sleep } from "node:timers/promises";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test, { type TestContext } from "node:test";
-import { copy, isolate, move } from "./kiosko/datos.ts";
-import { connect, memory } from "./kiosko/medir.ts";
-import { output, profile } from "./kiosko/sesion/sonido.ts";
-import { saves } from "./saves.ts";
-import { launch } from "./tests/browser.ts";
-import { temporary } from "./tests/temp.ts";
+import { copy, isolate, move } from "../kiosko/datos.ts";
+import { connect, memory } from "../kiosko/medir.ts";
+import { output, profile } from "../kiosko/sesion/sonido.ts";
+import { saves } from "../saves.ts";
+import { launch } from "./browser.ts";
+import { temporary } from "./temp.ts";
 
 async function megu(
   t: TestContext,

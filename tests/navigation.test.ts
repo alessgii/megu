@@ -1,12 +1,12 @@
-import { waitForMegu } from "./tests/process.ts";
+import { waitForMegu } from "./process.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { plugged } from "./gamepads.ts";
-import { launch } from "./tests/browser.ts";
-import { temporary } from "./tests/temp.ts";
+import { plugged } from "../gamepads.ts";
+import { launch } from "./browser.ts";
+import { temporary } from "./temp.ts";
 
 test("navegación, ventanas y capítulos vistos", async (t) => {
   const tmp = temporary("nav"),

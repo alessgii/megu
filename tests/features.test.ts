@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { fresh, merge, today, upgrade } from "./model.ts";
-import { playlist } from "./queue.ts";
-import { slugFor } from "./jkanime.ts";
-import { searches } from "./series.ts";
-import { server, until } from "./tests/server.ts";
+import { fresh, merge, today, upgrade } from "../model.ts";
+import { playlist } from "../queue.ts";
+import { slugFor } from "../jkanime.ts";
+import { searches } from "../series.ts";
+import { server, until } from "./server.ts";
 
 test("cola, días y perfiles anteriores", () => {
   let saved: any;

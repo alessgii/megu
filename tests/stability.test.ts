@@ -1,4 +1,4 @@
-import { waitForMegu } from "./tests/process.ts";
+import { waitForMegu } from "./process.ts";
 import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
@@ -16,12 +16,12 @@ import {
 import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
 import { File, encrypt } from "megajs";
-import { launch } from "./tests/browser.ts";
-import { transfer, verify } from "./download.ts";
-import { parseList } from "./list.ts";
-import { explain } from "./net.ts";
-import { chooseHost } from "./remote.ts";
-import { temporary } from "./tests/temp.ts";
+import { launch } from "./browser.ts";
+import { transfer, verify } from "../download.ts";
+import { parseList } from "../list.ts";
+import { explain } from "../net.ts";
+import { chooseHost } from "../remote.ts";
+import { temporary } from "./temp.ts";
 
 async function until<T>(read: () => Promise<T>, ok: (v: T) => boolean) {
   let v = await read();

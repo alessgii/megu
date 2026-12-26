@@ -6,7 +6,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Page } from "playwright";
-import { server, until } from "./tests/server.ts";
+import { server, until } from "./server.ts";
 
 const watch = async (p: Page, base: string, nth = 0) => {
   await p.goto(base + "#/anime/20");
@@ -22,7 +22,7 @@ const jump = (p: Page, at: number) =>
   }, at);
 
 test("conexión: un fallo suelto no deja a Megu sin conexión", async () => {
-  const net = await import("./net.ts"),
+  const net = await import("../net.ts"),
     real = globalThis.fetch;
   let calls = 0,
     bad = 0;

@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { fresh, today } from "./model.ts";
-import { news, open } from "./store.ts";
-import { temporary } from "./tests/temp.ts";
+import { fresh, today } from "../model.ts";
+import { news, open } from "../store.ts";
+import { temporary } from "./temp.ts";
 
 const card = (id: number, episodes = 12): any => ({ id, episodes });
 const seen = (pos: number) => ({ pos, seen: false, at: 1, seconds: 4 });

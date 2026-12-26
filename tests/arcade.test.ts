@@ -1,4 +1,4 @@
-import { waitForMegu, stopMegu } from "./tests/process.ts";
+import { waitForMegu, stopMegu } from "./process.ts";
 import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -14,22 +14,22 @@ import {
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Page } from "playwright";
-import { launch } from "./tests/browser.ts";
-import { fresh, merge, upgrade } from "./model.ts";
-import * as snake from "./arcade/snake.ts";
-import * as mines from "./arcade/mines.ts";
-import * as classic from "./arcade/classic.ts";
-import * as tetris from "./arcade/tetris.ts";
-import { trace } from "./arcade/position.ts";
-import { blunder, parse } from "./arcade/engine.ts";
-import { rolling, wheeling } from "./arcade/gestures.ts";
-import { translate } from "./arcade/pads.ts";
-import { drawn as scenes } from "./arcade/scenes.ts";
-import { match, shape } from "./boxart.ts";
-import { arcade } from "./arcade/neogeo.ts";
-import { entries, proper, systemOf } from "./biblioteca-roms.ts";
-import type { Rom } from "./arcade/sistemas-arcade.ts";
-import { temporary } from "./tests/temp.ts";
+import { launch } from "./browser.ts";
+import { fresh, merge, upgrade } from "../model.ts";
+import * as snake from "../arcade/snake.ts";
+import * as mines from "../arcade/mines.ts";
+import * as classic from "../arcade/classic.ts";
+import * as tetris from "../arcade/tetris.ts";
+import { trace } from "../arcade/position.ts";
+import { blunder, parse } from "../arcade/engine.ts";
+import { rolling, wheeling } from "../arcade/gestures.ts";
+import { translate } from "../arcade/pads.ts";
+import { drawn as scenes } from "../arcade/scenes.ts";
+import { match, shape } from "../boxart.ts";
+import { arcade } from "../arcade/neogeo.ts";
+import { entries, proper, systemOf } from "../biblioteca-roms.ts";
+import type { Rom } from "../arcade/sistemas-arcade.ts";
+import { temporary } from "./temp.ts";
 
 test("snake: avanza, crece, choca y cruza bordes", () => {
   const s = snake.begin(12, 8, true, () => 0);

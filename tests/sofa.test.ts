@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Page } from "playwright";
-import { server, until } from "./tests/server.ts";
+import { server, until } from "./server.ts";
 
 async function pad(p: Page) {
   await p.addInitScript(() => {

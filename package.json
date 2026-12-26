@@ -6,7 +6,7 @@
   "scripts": {
     "build": "tsc && vite build",
     "start": "node server.ts",
-    "test": "node --test --test-concurrency=1 library.test.ts store.test.ts streaming.test.ts stability.test.ts navigation.test.ts features.test.ts regresiones.test.ts sofa.test.ts ajustes-equipo.test.ts arcade.test.ts kiosko.test.ts"
+    "test": "node --test --test-concurrency=1 tests/library.test.ts tests/store.test.ts tests/streaming.test.ts tests/stability.test.ts tests/navigation.test.ts tests/features.test.ts tests/regresiones.test.ts tests/sofa.test.ts tests/ajustes-equipo.test.ts tests/arcade.test.ts tests/kiosko.test.ts"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",

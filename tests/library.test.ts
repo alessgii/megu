@@ -1,16 +1,16 @@
-import { waitForMegu, stopMegu } from "./tests/process.ts";
-import { relinkCli } from "./series.ts";
+import { waitForMegu, stopMegu } from "./process.ts";
+import { relinkCli } from "../series.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { select, merge, fresh, source } from "./model.ts";
-import { identify } from "./identify.ts";
+import { select, merge, fresh, source } from "../model.ts";
+import { identify } from "../identify.ts";
 import { copyFileSync, readFileSync, mkdirSync } from "node:fs";
 import { spawn, execFileSync } from "node:child_process";
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { launch } from "./tests/browser.ts";
+import { launch } from "./browser.ts";
 import { setTimeout as sleep } from "node:timers/promises";
-import { temporary } from "./tests/temp.ts";
+import { temporary } from "./temp.ts";
 test("temporadas", () => {
   assert.deepEqual(identify("/anime/Naruto/Season 02/S02E03.mkv"), {
     title: "Naruto",
