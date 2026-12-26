@@ -531,6 +531,8 @@
 }
 .ma-scene[data-id="n64"] .now {
   animation: ma-insert 0.4s cubic-bezier(0.3, 0.7, 0.3, 1);
+  /* Hasta el borde de la ranura: al entrar, el corte se queda ahí mientras baja. */
+  clip-path: inset(-20% -20% calc(var(--rim) * -2.6) -20%);
 }
 @keyframes ma-insert {
   45% {
@@ -542,7 +544,7 @@
 }
 /* Al jugar, entra en la consola. */
 .ma.play .ma-scene[data-id="n64"] .now {
-  clip-path: inset(-20% -20% 34% -20%);
+  clip-path: inset(-20% -20% calc(34% - var(--rim) * 2.6) -20%);
   translate: 0 34%;
   transition:
     translate 0.4s cubic-bezier(0.5, 0, 0.7, 1),
