@@ -129,4 +129,4 @@ Para reproducir en el celular, entra en **Biblioteca**, elige una serie y pulsa 
 
 ## Megu como consola
 
-`kiosko/` convierte un mini PC con Fedora mínimo en una consola que enciende directo en Megu. `kiosko/probar` la abre en una ventana, con una copia de los datos. Ahí el menú guía lo dibuja Megu Shell por encima de todo. Está explicado en [CONSOLA.md](CONSOLA.md).
+`kiosko/` convierte un mini PC con Fedora mínimo en una consola que enciende directo en Megu. `kiosko/probar` la abre en una ventana, con una copia de los datos. Ahí el menú guía lo dibuja Megu Shell por encima de todo. Está explicado en [CONSOLA.md](docs/CONSOLA.md).
