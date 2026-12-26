@@ -32,6 +32,9 @@ export const prefs = z.object({
   // Minutos sin actividad hasta el protector de pantalla (0, nunca) y su fondo.
   saver: z.int().min(0).max(60).default(3),
   blur: z.enum(["strong", "soft", "none"]).default("strong"),
+  // Subtítulos: tamaño en tanto por ciento y caja negra detrás.
+  subSize: z.int().min(50).max(250).default(100),
+  subBox: z.boolean().default(true),
 });
 // Récords y partidas de Megu Arcade.
 export const game = z.string().regex(/^[a-z0-9-]{1,30}$/);
@@ -95,6 +98,8 @@ export function upgrade(p: Profile) {
   p.prefs.skip ??= "button";
   p.prefs.saver ??= 3;
   p.prefs.blur ??= "strong";
+  p.prefs.subSize ??= 100;
+  p.prefs.subBox ??= true;
   if (!p.days) {
     p.days = {};
     for (const w of Object.values(p.watch)) {

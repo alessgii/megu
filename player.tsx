@@ -373,6 +373,36 @@ export function Player({
     for (let i = 0; i < list.length; i++)
       list[i].mode = shown[i]?.index === sub ? "showing" : "disabled";
   }, [sub, tracks, audio]);
+  // Un archivo con los subtítulos corridos suele traerlos igual en toda la serie.
+  const slip = "megu-sub-" + id,
+    [offset, delay] = useState(() => Number(sessionStorage.getItem(slip)) || 0),
+    late = useRef(offset);
+  // Lo ya movido en cada pista, para no moverlo dos veces.
+  const moved = useRef(new WeakMap<TextTrack, number>());
+  const move = (list: TextTrackList) => {
+    for (const t of list) {
+      const by = late.current - (moved.current.get(t) || 0);
+      if (!t.cues?.length || !by) continue;
+      for (const c of t.cues) {
+        c.startTime += by;
+        c.endTime += by;
+      }
+      moved.current.set(t, late.current);
+    }
+  };
+  const shift = (by: number) => {
+    late.current = by && Math.round((offset + by) * 100) / 100;
+    delay(late.current);
+    sessionStorage.setItem(slip, String(late.current));
+    move(ref.current!.textTracks);
+    tell({
+      text: late.current
+        ? "Subtítulos " +
+          Math.abs(late.current).toLocaleString("es") +
+          (late.current > 0 ? " s más tarde" : " s antes")
+        : "Subtítulos en su sitio",
+    });
+  };
   useEffect(() => {
     ref.current!.playbackRate = speed;
   }, [speed]);
@@ -605,6 +635,15 @@ export function Player({
             checked: sub === t.index,
             run: () => showSub(t.index),
           })),
+          ...(sub !== undefined && sub >= 0
+            ? [
+                { label: "Medio segundo antes", run: () => shift(-0.5) },
+                { label: "Medio segundo después", run: () => shift(0.5) },
+                ...(offset
+                  ? [{ label: "En su sitio", run: () => shift(0) }]
+                  : []),
+              ]
+            : []),
         ]
       : []),
     { label: "Velocidad" },
@@ -644,7 +683,13 @@ export function Player({
       role="dialog"
       aria-modal="true"
       aria-label={"Reproductor · " + name + " · " + code}
-      className={idle && !failed && !over ? "player idle" : "player"}
+      className={
+        (idle && !failed && !over ? "player idle" : "player") +
+        (d.p.prefs.subBox === false ? " bare" : "")
+      }
+      style={
+        { "--sub": (d.p.prefs.subSize || 100) / 100 } as React.CSSProperties
+      }
     >
       <video
         data-episode={k}
@@ -681,6 +726,10 @@ export function Player({
             label={called(t, 0)}
             srcLang={t.tags?.language || "und"}
             src={"/sub/" + k + "/" + t.index}
+            onLoad={(e) => {
+              moved.current.delete(e.currentTarget.track);
+              move(ref.current!.textTracks);
+            }}
           />
         ))}
       </video>

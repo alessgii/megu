@@ -2530,3 +2530,17 @@ html:has(> body > .ma) {
 [data-pad] .toast {
   bottom: 62px;
 }
+
+/* Subtítulos: el tamaño y el fondo se eligen en Configuración. */
+.player video::cue {
+  font-size: calc(var(--sub, 1) * 4.6vh);
+  line-height: 1.35;
+}
+.player.bare video::cue {
+  background: transparent;
+  text-shadow:
+    0 0 3px #000,
+    0 0 3px #000,
+    0 0 6px #000,
+    2px 2px 2px #000;
+}

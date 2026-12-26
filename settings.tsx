@@ -222,6 +222,34 @@ export function SettingsPage({
             ))}
           </select>
         </Setting>
+        <Setting label="Tamaño de los subtítulos">
+          <select
+            value={prefs.subSize ?? 100}
+            onChange={(e) => prefer({ subSize: +e.target.value })}
+          >
+            {[
+              [75, "Pequeño"],
+              [100, "Normal"],
+              [130, "Grande"],
+              [170, "Muy grande"],
+            ].map(([n, text]) => (
+              <option key={n} value={n}>
+                {text}
+              </option>
+            ))}
+          </select>
+        </Setting>
+        <Setting
+          label="Fondo de los subtítulos"
+          help="Sin él, las letras llevan un borde negro."
+        >
+          <input
+            type="checkbox"
+            role="switch"
+            checked={prefs.subBox ?? true}
+            onChange={() => prefer({ subBox: !(prefs.subBox ?? true) })}
+          />
+        </Setting>
         <Setting label="Velocidad">
           <select
             value={prefs.speed}
