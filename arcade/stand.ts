@@ -670,7 +670,7 @@ export function mountStand(opt: {
   off.onclick = () => void exit();
   const swiped = swiping(q(".ma-scenes"), move),
     wheel = wheeling(move);
-  root.addEventListener("wheel", (e) => wheel(e, performance.now()), {
+  root.addEventListener("wheel", (e) => wheel(e, e.timeStamp), {
     passive: true,
   });
   for (const d of devs) {

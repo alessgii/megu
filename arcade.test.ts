@@ -22,7 +22,7 @@ import * as classic from "./arcade/classic.ts";
 import * as tetris from "./arcade/tetris.ts";
 import { trace } from "./arcade/position.ts";
 import { blunder, parse } from "./arcade/engine.ts";
-import { wheeling } from "./arcade/gestures.ts";
+import { rolling, wheeling } from "./arcade/gestures.ts";
 import { translate } from "./arcade/pads.ts";
 import { drawn as scenes } from "./arcade/scenes.ts";
 import { match, shape } from "./boxart.ts";
@@ -336,16 +336,53 @@ test("estante: cada gesto de la rueda avanza un solo puesto", () => {
   turn(70, 1750);
   assert.deepEqual(steps.length, 2);
   steps = [];
+  // Un atasco a mitad de la inercia: cinco avisos llegan sumados, y sigue siendo el mismo gesto.
+  let held = 0;
+  for (let i = 0, d = 60; d > 1; i++, d *= 0.93) {
+    held += d;
+    if (i > 20 && i < 26) continue;
+    turn(held, 3000 + i * 16);
+    held = 0;
+  }
+  assert.equal(steps.length, 1);
+  steps = [];
+  // Avisos que llegan tarde y pegados al siguiente, como con el equipo ocupado.
+  for (let i = 0, d = 60; d > 1; i++, d *= 0.93)
+    turn(d, 6000 + i * 28 + (i % 3 ? 0 : 26));
+  assert.equal(steps.length, 1);
+  steps = [];
   // Tres golpes de una rueda de ratón son tres pasos.
-  for (let i = 0; i < 3; i++) turn(-120, 5000 + i * 300);
+  for (let i = 0; i < 3; i++) turn(-120, 9000 + i * 300);
   assert.deepEqual(steps, [
     [0, -1],
     [0, -1],
     [0, -1],
   ]);
   steps = [];
-  turn(3, 9000, -90);
+  turn(3, 12000, -90);
   assert.deepEqual(steps, [[-1, 0]]);
+});
+test("carrusel: un gesto pasa uno solo, aunque los avisos lleguen tarde", () => {
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let n = 0; n < 400; n++) {
+    let steps = 0,
+      now = 1000,
+      heard = 0;
+    const roll = rolling(() => steps++);
+    for (const want of [1, 2]) {
+      for (const d of [
+        6, 18, 34, 40, 34, 26, 20, 15, 11, 8, 6, 4, 3, 2, 1, 1,
+      ]) {
+        now += 33;
+        heard = Math.max(heard + 1, now + (random() < 0.3 ? random() * 90 : 0));
+        roll(d, heard);
+      }
+      // El segundo empieza sin esperar a que se apague el primero.
+      assert.equal(steps, want);
+      now = heard;
+    }
+  }
 });
 test("consolas: nombres y archivos comprimidos", () => {
   assert.equal(systemOf("Juego (USA).SFC"), "super");

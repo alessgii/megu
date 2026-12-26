@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Anime } from "./catalog";
+import { rolling } from "./arcade/gestures";
 import type { Index } from "./series";
 import { picture, shuffle, type State } from "./shared";
 
@@ -78,7 +79,10 @@ export function useCarousel(d: State, items: Index, running: boolean) {
     },
   };
   // Dos dedos en el touchpad llegan como una rueda horizontal.
-  const roll = useRef({ sum: 0, at: 0, last: 0, low: 0, fired: false });
+  const turn = useRef<(way: 1 | -1) => void>(undefined);
+  turn.current = (way) => go(at + way);
+  const roll = useRef<ReturnType<typeof rolling>>(undefined);
+  roll.current ??= rolling((way) => turn.current?.(way));
   useEffect(() => {
     const e = box.current;
     if (!e || slides.length < 2) return;
@@ -86,27 +90,12 @@ export function useCarousel(d: State, items: Index, running: boolean) {
       if (w.ctrlKey || Math.abs(w.deltaX) <= Math.abs(w.deltaY)) return;
       // Sin esto, el navegador lo toma como «atrás».
       w.preventDefault();
-      const r = roll.current,
-        now = performance.now(),
-        x = w.deltaX * (w.deltaMode ? 16 : 1),
-        size = Math.abs(x);
-      // Un gesto pasa uno solo, aunque siga con la inercia. El siguiente empieza
-      // tras una pausa, o si la inercia ya bajaba y vuelve a tomar fuerza.
-      if (
-        now - r.last > 160 ||
-        (r.fired && now - r.at > 220 && size > r.low * 3 + 8)
-      )
-        Object.assign(r, { sum: 0, fired: false });
-      r.last = now;
-      if (r.fired) return void (r.low = Math.min(r.low, size));
-      r.sum += x;
-      if (Math.abs(r.sum) < 50) return;
-      Object.assign(r, { fired: true, at: now, low: size });
-      go(at + (r.sum > 0 ? 1 : -1));
+      // Cuándo se movió el dedo, no cuándo se atiende: el equipo puede ir con retraso.
+      roll.current!(w.deltaX * (w.deltaMode ? 16 : 1), w.timeStamp);
     };
     e.addEventListener("wheel", wheel, { passive: false });
     return () => e.removeEventListener("wheel", wheel);
-  }, [at, slides]);
+  }, [slides]);
   useEffect(() => {
     if (!running || slides.length < 2) return;
     const next = (at + 1) % slides.length;
