@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import "@fontsource-variable/manrope";
 import "@fontsource/anton/latin.css";
-import "./style.css";
+import "./styles/style.css";
 import { Context, type App as Shared } from "./app";
 import { useArrows } from "./arrows";
 import type { Anime } from "./catalog";

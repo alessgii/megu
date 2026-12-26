@@ -10,7 +10,7 @@ import "@fontsource/fredoka/latin-700.css";
 import "@fontsource/press-start-2p/latin-400.css";
 import "@fontsource/righteous/latin-400.css";
 import "@fontsource/vt323/latin-400.css";
-import "./style.css";
+import "./styles/style.css";
 // Las portadas de Recientes y la vista previa del arranque usan los estilos del arcade.
 import "./arcade/arcade.css";
 import "./arcade/stand.css";
