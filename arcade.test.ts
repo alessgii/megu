@@ -577,7 +577,7 @@ test("arcade en el navegador: snake, tetris y buscaminas", async (t) => {
       await p.locator(".room").waitFor({ state: "detached" });
       await shelf.waitFor();
       // Los clásicos están abajo del todo, uno al lado del otro.
-      for (let i = 0; i < 4; i++) await p.keyboard.press("ArrowDown");
+      for (let i = 0; i < 5; i++) await p.keyboard.press("ArrowDown");
       for (let i = 0; i < 4; i++) {
         if ((await shelf.locator(".here h1").innerText()) === name) break;
         await p.keyboard.press("ArrowRight");
@@ -590,7 +590,7 @@ test("arcade en el navegador: snake, tetris y buscaminas", async (t) => {
   await shelf.waitFor();
   // La primera vez se abre por la primera consola.
   assert.equal(await p.locator(".ma").getAttribute("data-scene"), "neo");
-  for (let i = 0; i < 4; i++) await p.keyboard.press("ArrowDown");
+  for (let i = 0; i < 5; i++) await p.keyboard.press("ArrowDown");
   assert.equal(await shelf.locator(".here h1").innerText(), "Tetris");
   await p.keyboard.press("Enter");
   await p.goBack();
@@ -973,12 +973,12 @@ test("estante: consolas arriba y los clásicos en una sola parada", async (t) =>
     await p.evaluate(() => localStorage.removeItem("arcade-recent"));
     await p.goto(base + "#/arcade");
     await at("neo");
-    for (const id of ["ps1", "advance", "super", "tetris"]) {
+    for (const id of ["ps1", "n64", "advance", "super", "tetris"]) {
       await p.keyboard.press("ArrowDown");
       await at(id);
     }
     // Una sola entrada para los cuatro, y debajo no hay nada.
-    assert.equal(await p.locator(".ma-minis i").count(), 5);
+    assert.equal(await p.locator(".ma-minis i").count(), 6);
     assert.ok(await p.locator(".ma-next").isDisabled());
     await p.keyboard.press("ArrowDown");
     await at("tetris");
@@ -1033,9 +1033,7 @@ test("estante: PS1 enseña sus juegos y dice por qué no se abren aquí", async 
     base + "#/arcade/ps1/" + encodeURIComponent("Juego Vol. 2 (Europe)"),
   );
   await p.waitForURL(/#\/arcade\/ps1$/);
-  await p
-    .locator(".ma-notice", { hasText: "se abren en la consola" })
-    .waitFor();
+  await p.locator(".ma-notice", { hasText: "se abre en la consola" }).waitFor();
   await ready.waitFor();
   assert.equal(await view.locator("h1").innerText(), "Juego Vol. 2");
   assert.equal(
@@ -1079,9 +1077,56 @@ test("estante: PS1 enseña sus juegos y dice por qué no se abren aquí", async 
   assert.ok(existsSync(dir + "/a.bin"));
   // Al pulsar jugar tampoco se queda parado. El 409 lo escribe Chromium en su consola.
   await p.keyboard.press("Enter");
-  await p
-    .locator(".ma-notice", { hasText: "se abren en la consola" })
-    .waitFor();
+  await p.locator(".ma-notice", { hasText: "se abre en la consola" }).waitFor();
+  await ready.waitFor();
+  assert.deepEqual(
+    errors.filter((e) => !e.includes("/nativos/abrir")),
+    [],
+  );
+});
+test("estante: Nintendo 64 enseña solo los juegos que se pueden abrir", async (t) => {
+  const { p, base, errors, tmp } = await open(t, 4396),
+    dir = tmp + "/roms/n64/";
+  mkdirSync(dir, { recursive: true });
+  const cart = (code: string) => {
+    const rom = Buffer.alloc(4096);
+    rom.writeUInt32BE(0x80371240, 0);
+    rom.write(code, 59, "latin1");
+    return rom;
+  };
+  const zelda = "Legend of Zelda, The - Ocarina of Time (U).z64";
+  writeFileSync(dir + zelda, cart("CZLE"));
+  // Super Mario 64 no tiene un programa que Megu sepa abrir.
+  writeFileSync(dir + "Super Mario 64 (U).z64", cart("NSME"));
+  writeFileSync(dir + "roto.z64", "x");
+  copyFileSync("tests/portada.png", dir + "ocarina-of-time.png");
+  await p.addInitScript(() => (localStorage["arcade-boot"] = "none"));
+  await p.goto(base + "#/arcade/n64");
+  const view = p.locator(".ma-scene.here"),
+    ready = p.locator(".ma.vis:not(.play)[data-scene=n64]");
+  await ready.waitFor();
+  assert.equal(
+    await view.locator("h1").innerText(),
+    "The Legend of Zelda - Ocarina of Time",
+  );
+  await view.locator(".now img").waitFor();
+  const roms = await (await fetch(base + "roms")).json();
+  assert.equal(roms.filter((r: any) => r.system === "n64").length, 1);
+  await p.keyboard.press("y");
+  await p.locator(".ma-notice", { hasText: "data/roms/n64" }).waitFor();
+  // Mientras se prepara la primera vez lo dice; al fallar, vuelve al estante con el motivo.
+  let answer = () => {};
+  await p.route("**/nativos/abrir", async (r) => {
+    assert.equal(r.request().postDataJSON().id, "n64/" + zelda);
+    await new Promise<void>((done) => (answer = done));
+    await r.fulfill({ status: 409, json: { error: "Falta un programa" } });
+  });
+  await p.keyboard.press("Enter");
+  await p.locator(".ma-notice", { hasText: /^Abriendo The Legend/ }).waitFor();
+  await p.evaluate(() => window.dispatchEvent(new Event("megu-preparing")));
+  await p.locator(".ma-notice", { hasText: "por primera vez" }).waitFor();
+  answer();
+  await p.locator(".ma-notice", { hasText: "Falta un programa" }).waitFor();
   await ready.waitFor();
   assert.deepEqual(
     errors.filter((e) => !e.includes("/nativos/abrir")),

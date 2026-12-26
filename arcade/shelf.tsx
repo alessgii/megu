@@ -29,7 +29,7 @@ import Sheet, { add, allowed, howto, pointless } from "./sheet";
 import { mountStand, type Shelf, type Some } from "./stand";
 
 // De arriba abajo: las consolas y, al final, los clásicos.
-const order: System[] = ["neo", "ps1", "advance", "super"];
+const order: System[] = ["neo", "ps1", "n64", "advance", "super"];
 
 function useScenes(): Some[] {
   const { book, best } = useRecords();
@@ -131,7 +131,7 @@ function useScenes(): Some[] {
         device: () => shell(id),
         games: gamesOf(id),
         info: isNative(id)
-          ? howto
+          ? howto(id)
           : "Pon tus juegos " + it.kinds.toLowerCase().replaceAll(" ", ", "),
       };
     }),
@@ -205,13 +205,19 @@ export default function ShelfPage({
   };
   // Los juegos nativos se abren encima de Megu. El estante espera quieto, con ese juego elegido.
   const away = useRef(false);
-  async function send(file: string, fresh = false) {
+  async function send(system: System, file: string, fresh = false) {
     if (away.current) return;
     away.current = true;
     const made = shelf.current!;
-    made.place("ps1", file);
-    tell("Abriendo " + titleOf({ system: "ps1", file }) + "…");
-    const error = await launch("ps1/" + file, fresh);
+    made.place(system, file);
+    const title = titleOf({ system, file }),
+      // La primera vez hay que sacar los datos del cartucho.
+      slow = () =>
+        tell("Abriendo " + title + " por primera vez: tarda unos minutos…");
+    tell("Abriendo " + title + "…");
+    window.addEventListener("megu-preparing", slow);
+    const error = await launch(system + "/" + file, fresh);
+    window.removeEventListener("megu-preparing", slow);
     if (!error) return tell("");
     tell(error);
     back();
@@ -236,7 +242,8 @@ export default function ShelfPage({
       if (s.shown || s.flying || now.current.game) return;
       clearInterval(t);
       took();
-      void send(wanted);
+      const [system, file] = split(wanted);
+      void send(system as System, file!);
     }, 60);
     return () => clearInterval(t);
   }, [wanted, active]);
@@ -303,11 +310,11 @@ export default function ShelfPage({
         classic: before.find((id) => !(id in systems)),
         onPlay(id, rom) {
           if (gone) return;
-          if (isNative(id)) return void send(rom!);
+          if (isNative(id)) return void send(id as System, rom!);
           navigate({ page: "Arcade", game: id, rom });
         },
         onMore: (id, file) => open({ system: id as System, file }),
-        onAdd: (id) => (isNative(id) ? tell(howto) : browse()),
+        onAdd: (id) => (isNative(id) ? tell(howto(id)) : browse()),
         onAsk: kiosk && (() => !gone && ask(true)),
         onExit() {
           if (gone) return;
@@ -444,9 +451,9 @@ export default function ShelfPage({
           browse={() => {
             if (!isNative(sheet.system)) return browse();
             open(undefined);
-            tell(howto);
+            tell(howto(sheet.system));
           }}
-          fresh={(file) => void send(file, true)}
+          fresh={(file) => void send(sheet.system, file, true)}
           learn={() => {
             open(undefined);
             teach(true);

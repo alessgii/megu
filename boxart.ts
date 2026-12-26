@@ -14,6 +14,7 @@ const repos: Record<string, string[]> = {
   ".gba": ["Nintendo_-_Game_Boy_Advance"],
   ".gb": ["Nintendo_-_Game_Boy", "Nintendo_-_Game_Boy_Color"],
   ".gbc": ["Nintendo_-_Game_Boy_Color", "Nintendo_-_Game_Boy"],
+  ".z64": ["Nintendo_-_Nintendo_64"],
   ".zip": ["SNK_-_Neo_Geo"],
 };
 // De más a menos parecido a una portada.
@@ -34,7 +35,7 @@ const tags = (s: string) =>
   (s.match(/\([^)]*\)|\[[^\]]*\]/g) || []).join(" ").toLowerCase();
 const bare = (s: string) =>
   s
-    .replace(/\.[a-z]{2,4}$/i, "")
+    .replace(/\.([a-z]{2,4}|z64)$/i, "")
     .replace(/\s*(\([^)]*\)|\[[^\]]*\])/g, "")
     .replace(/_/g, " ")
     .trim();
@@ -182,10 +183,17 @@ type Note = {
 };
 export type Cover = { v: number; w: number; h: number; own: boolean };
 export type Covered = { cover?: Cover | null; year?: number };
-type Wanted = { system: System; file: string; as: string; where: string };
+type Wanted = { system?: System; file: string; as: string; where: string };
 const day = 864e5;
 
+// Las notas se guardan enteras: quien las use en la misma carpeta comparte las mismas.
+const shared = new Map<string, ReturnType<typeof make>>();
 export function boxart(data: string) {
+  const home = path.resolve(data);
+  if (!shared.has(home)) shared.set(home, make(home));
+  return shared.get(home)!;
+}
+function make(data: string) {
   const home = path.resolve(data, "caratulas"),
     book = path.join(home, "notas.json"),
     lists = path.join(home, "indices");

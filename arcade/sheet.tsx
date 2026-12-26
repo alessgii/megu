@@ -20,8 +20,11 @@ import { pointed, useGamepad, useLook, useMenu, type Row } from "./room";
 // Un mando no puede abrir la ventana de archivos: el navegador solo lo permite con teclado o ratón.
 export const pointless =
   "Con el mando no se pueden elegir archivos: usa el teclado o el ratón";
-// Los discos de PS1 no se copian desde la página.
-export const howto = "Pon cada juego en su carpeta, en data/roms/ps1";
+// Los discos y los cartuchos de los juegos nativos no se copian desde la página.
+export const howto = (system: string) =>
+  system === "n64"
+    ? "Pon tus cartuchos .z64 en data/roms/n64"
+    : "Pon cada juego en su carpeta, en data/roms/ps1";
 export const allowed = () => navigator.userActivation?.isActive !== false;
 
 // En la consola van en mayúsculas; aquí solo las conservan los botones: «L1 / R1».
@@ -73,7 +76,7 @@ export default function Sheet({
                 },
               ]
             : []),
-          // Las carpetas de PS1 son de quien las puso: aquí no se cambian ni se borran.
+          // Estas carpetas son de quien las puso: aquí no se cambian ni se borran.
           ...(isNative(system)
             ? []
             : ([
@@ -219,7 +222,9 @@ export async function add(list: Iterable<File>, tell: (text: string) => void) {
   if (!all.length) return;
   // Un disco son varios archivos y cientos de megas: no se copia para luego rechazarlo.
   if (all.some((f) => /\.(cue|iso|bin|chd|pbp|m3u)$/i.test(f.name)))
-    return tell(howto);
+    return tell(howto("ps1"));
+  if (all.some((f) => /\.(z64|n64|v64)$/i.test(f.name)))
+    return tell(howto("n64"));
   const { good, said } = await addRoms(all, tell);
   tell(said);
   play(good ? "bonus" : "lose");

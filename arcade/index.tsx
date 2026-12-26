@@ -53,7 +53,7 @@ export default function Arcade({
   const [wanted, want] = useState("");
   useEffect(() => {
     if (!disc) return;
-    want(disc);
+    want(at + "/" + disc);
     navigate({ page: "Arcade", game: at }, true);
   }, [disc]);
   // El juego sigue montado mientras la cámara sale de él.

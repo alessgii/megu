@@ -2,7 +2,7 @@
 
 Mini PC con Fedora mínimo, Intel N5105 y TV por HDMI. Sustituye cualquier plan anterior con Cage, Gamescope o RHEL.
 
-Estado: **fases 1 y 2 escritas; de la 3, RetroArch con PS1, ya en el estante. Falta probarlo todo en la máquina virtual y el mini PC, y PS1 con un control real.**
+Estado: **fases 1 y 2 escritas; de la 3, RetroArch con PS1 y tres juegos de Nintendo 64, ya en el estante. Falta probarlo todo en la máquina virtual y el mini PC, y los juegos nativos con un control real.**
 
 ## Piezas
 
@@ -151,6 +151,21 @@ Probado en la laptop, en una pantalla oculta: los cuatro juegos arrancan sin BIO
 Sin probar: jugar con un control real y que no le lleguen los botones con la guía abierta; el sonido; dos jugadores; un control real conectado después de abrir el juego (con uno simulado, sí); cambiar de disco; memoria, temperatura y fluidez en el N5105.
 
 Para probarlo: `kiosko/probar --ps1 "Crash Bandicoot (Europe)"`, con `retroarch` y `libretro-pcsx-rearmed` instalados.
+
+## Megu 64, probado y pendiente
+
+No es un emulador: cada juego es un programa propio, recompilado para PC. Megu reconoce el cartucho por el código de su cabecera y enseña solo los que tienen uno: Ocarina of Time (Ship of Harkinian), Majora's Mask (2 Ship 2 Harkinian) y Super Smash Bros. (BattleShip), en sus versiones de Estados Unidos.
+
+- Los cartuchos van en `data/roms/n64/`, en `.z64`, y los programas en `data/ports/`, tal como se descargan (`.appimage`). Una imagen junto al cartucho, con parte de su nombre, es su portada; si no, se busca como las demás.
+- La primera vez Shell abre el AppImage en `data/ports/.<programa>/` y saca los datos del cartucho. Los dos Zelda lo hacen con ventanas, así que se les da un labwc sin pantalla. En la laptop: Smash 13 s, Ocarina 35 s, Majora cerca de un minuto. Se repite solo si cambia el programa.
+- Cada juego guarda en `data/roms/partidas/n64/<programa>/`, con sus ajustes. No toca las partidas que haya en el escritorio.
+- No aceptan órdenes. Con la guía abierta el programa queda congelado (`SIGSTOP`) y al cerrarla sigue. No se ofrece guardar, reiniciar ni dejar en pausa: se guarda dentro del juego, y la guía lo avisa antes de cerrar.
+- Si Shell se cae, el juego se corta: congelado no podría cerrarse por las buenas. 2 Ship 2 Harkinian no termina de cerrarse cuando se le pide; a los 2 segundos se corta.
+- El mando lo leen ellos, sin pasar por hidraw para que la guía pueda quedárselo.
+
+Probado en la laptop, en una pantalla oculta: preparar los tres desde cero, abrir a pantalla completa, congelar, seguir, cerrar y volver al mismo cartucho. Entre 130 y 240 MB de memoria.
+
+Sin probar: jugar con un control real, el sonido (y si al congelar hace ruido), varios jugadores en Smash, y memoria, temperatura y fluidez en el N5105.
 
 ## Fases
 

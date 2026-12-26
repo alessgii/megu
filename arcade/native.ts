@@ -1,7 +1,8 @@
-// Los juegos que abre un programa aparte: por ahora, los de PS1. La página solo dice cuál.
+// Los juegos que abre un programa aparte: los de PS1 y los de Nintendo 64. La página solo dice cuál.
 import { hurry, played } from "./session";
 
-export const isNative = (system: string) => system === "ps1";
+export const isNative = (system: string) =>
+  system === "ps1" || system === "n64";
 // Devuelve por qué no se pudo, si no se pudo.
 export async function launch(id: string, fresh = false) {
   hurry("");

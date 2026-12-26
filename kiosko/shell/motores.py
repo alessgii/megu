@@ -1,16 +1,20 @@
-"""Los motores nativos. Todos se manejan igual: abrir, pausar, seguir, guardar, reiniciar y cerrar.
+"""Los motores nativos. Todos se manejan igual: abrir, detener, seguir y cerrar; cada uno dice qué más sabe hacer.
 
 Cada juego nativo es otro programa. Aquí se le habla por su entrada estándar, nunca por red:
 el puerto de órdenes de RetroArch escucha en todas las direcciones.
 """
 
+import json
 import os
 import queue
+import re
+import shlex
 import shutil
 import signal
 import subprocess
 import threading
 import time
+import zipfile
 
 from evdev import ecodes as e
 from gi.repository import GLib
@@ -115,6 +119,8 @@ class Seats:
 
 class RetroArch:
     """Un juego abierto en RetroArch, sin sus menús. Las órdenes van de una en una, en otro hilo."""
+
+    OFFERS = ("pausa", "guardar", "reiniciar")
 
     def __init__(self, system, disc, saves, run, pads, fresh, ended, again=0.0):
         self.saves, self.name = saves, os.path.splitext(os.path.basename(disc))[0]
@@ -373,3 +379,240 @@ class RetroArch:
             return False
 
         GLib.timeout_add(4000, force)
+
+
+# Los juegos de Nintendo 64 recompilados para PC. Cada uno es su propio programa y viene en un AppImage:
+# cómo se llama su archivo, el que hace con los datos del cartucho y el de sus ajustes.
+PORTS = {
+    "soh": ("Ship of Harkinian", r"soh", "oot.o2r", "shipofharkinian.json"),
+    "2ship": ("2 Ship 2 Harkinian", r"2ship", "mm.o2r", "2ship2harkinian.json"),
+    "battleship": ("BattleShip", r"battleship", "BattleShip.o2r", "BattleShip.cfg.json"),
+}
+
+
+class Port:
+    """Uno de esos juegos. No tienen órdenes: se detienen congelando el programa y guardan ellos, dentro del juego.
+
+    La primera vez se preparan: se abre el AppImage y se sacan los datos del cartucho, sin enseñar ventanas.
+    """
+
+    OFFERS = ()
+
+    def __init__(self, name, rom, ports, home, compositor, ended, slow):
+        self.title, like, self.data, self.config = PORTS[name]
+        self.name, self.rom, self.ports, self.home = name, rom, ports, home
+        self.compositor, self.ended, self.slow = compositor, ended, slow
+        found = [f for f in sorted(os.listdir(ports)) if re.search(like + r".*\.appimage$", f, re.I)] if os.path.isdir(ports) else []
+        if not found:
+            raise Failed(f"Falta {self.title} en la carpeta ports")
+        self.image = os.path.join(ports, found[-1])
+        self.app = None
+        self.closing = False
+        self.before, self.since = 0.0, 0.0
+
+    # ---------- La primera vez ----------
+    def run(self, command, **more):
+        """Un paso de la preparación. Va en su propio grupo para poder cortarlo entero."""
+        if self.closing:
+            raise Failed("Se ha cancelado")
+        self.app = subprocess.Popen(
+            ["setpriv", "--pdeathsig", "KILL", *command], start_new_session=True,
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **more,
+        )  # fmt: skip
+        return self.app
+
+    def finish(self):
+        """Termina lo que quede del paso."""
+        app, self.app = self.app, None
+        if app:
+            try:
+                os.killpg(app.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            app.wait()
+
+    def step(self, command, ready, patience, **more):
+        """Espera a que acabe, o a que esté lo que tenía que hacer."""
+        app = self.run(command, **more)
+        end = time.monotonic() + patience
+        try:
+            while app.poll() is None and time.monotonic() < end and not self.closing:
+                if ready and ready():
+                    return
+                time.sleep(0.25)
+            if not ready and app.returncode:
+                raise Failed(f"No se pudo preparar {self.title}")
+        finally:
+            self.finish()
+
+    def unpack(self):
+        """El AppImage, abierto en una carpeta: así no hace falta FUSE ni abrirlo cada vez."""
+        here = os.path.join(self.ports, "." + self.name)
+        s = os.stat(self.image)
+        self.stamp = f"{os.path.basename(self.image)} {s.st_size} {s.st_mtime_ns}"
+        self.inside = os.path.join(here, "squashfs-root")
+        if read(os.path.join(here, "version")) == self.stamp:
+            return
+        self.slow()
+        fresh = here + ".nuevo"
+        shutil.rmtree(fresh, ignore_errors=True)
+        os.makedirs(fresh, mode=0o700)
+        # Descargado no trae permiso para ejecutarse: se usa una copia y el suyo no se toca.
+        image = os.path.join(fresh, "programa")
+        shutil.copyfile(self.image, image)
+        os.chmod(image, 0o700)
+        self.step([image, "--appimage-extract"], None, 180, cwd=fresh)
+        os.unlink(image)
+        write(os.path.join(fresh, "version"), self.stamp)
+        shutil.rmtree(here, ignore_errors=True)
+        os.rename(fresh, here)
+
+    def extract(self):
+        """Los datos del cartucho. Los hace el propio programa, y valen mientras no cambie."""
+        mark = os.path.join(self.home, ".version")
+        if read(mark) == self.stamp and os.path.exists(os.path.join(self.home, self.data)):
+            return
+        self.slow()
+        fresh = os.path.join(self.home, ".nuevo")
+        shutil.rmtree(fresh, ignore_errors=True)
+        os.makedirs(fresh, mode=0o700)
+        made = os.path.join(fresh, self.data)
+        if self.name == "battleship":
+            share = os.path.join(self.inside, "usr/share/BattleShip")
+            self.step(
+                [os.path.join(self.inside, "usr/bin/torch"), "o2r", self.rom, "-s", share, "-d", fresh],
+                None, 600, cwd=fresh, env=self.env(fresh),
+            )  # fmt: skip
+        else:
+            # Lo hace con ventanas: se le da una pantalla que no se ve.
+            order = shlex.join(["setpriv", "--pdeathsig", "KILL", *self.command(), self.rom])
+            env = self.env(fresh) | {"WLR_BACKENDS": "headless", "LABWC_UPDATE_ACTIVATION_ENV": "0", "SDL_AUDIODRIVER": "dummy"}
+            self.step(["labwc", "-C", self.compositor, "-S", order], lambda: whole(made), 600, cwd=fresh, env=env)
+        if not whole(made):
+            raise Failed(f"No se pudo preparar {self.title}")
+        os.replace(made, os.path.join(self.home, self.data))
+        shutil.rmtree(fresh, ignore_errors=True)
+        write(mark, self.stamp)
+
+    # ---------- Abrirlo ----------
+    def command(self):
+        return [os.path.join(self.inside, "usr/bin/BattleShip" if self.name == "battleship" else "AppRun")]
+
+    def env(self, home):
+        env = os.environ | {"SHIP_HOME": home, "APPDIR": self.inside}
+        # Por hidraw leería el mando aunque lo tenga la guía.
+        env["SDL_JOYSTICK_HIDAPI"] = "0"
+        if os.environ.get("MEGU_SOLO_MANDO"):
+            env["SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT"] = "0x0000/0x0000"
+        if self.name == "battleship":
+            env["LD_LIBRARY_PATH"] = os.path.join(self.inside, "usr/lib")
+        return env
+
+    def whole_screen(self):
+        """A pantalla completa. Lo demás que se haya cambiado en sus ajustes se queda como esté."""
+        file = os.path.join(self.home, self.config)
+        try:
+            settings = json.loads(read(file) or "{}")
+        except ValueError:
+            settings = {}
+        full = settings.setdefault("Window", {}).setdefault("Fullscreen", {})
+        if not full.get("Enabled"):
+            full["Enabled"] = True
+            write(file, json.dumps(settings, indent=4))
+
+    def open(self):
+        os.makedirs(self.home, mode=0o700, exist_ok=True)
+        self.unpack()
+        self.extract()
+        self.whole_screen()
+        if self.closing:
+            raise Failed("Se ha cancelado")
+        with open(os.path.join(self.home, "salida.log"), "w") as log:
+            self.app = subprocess.Popen(
+                # Si Shell se cae se corta de golpe: congelado no podría atender a otra cosa.
+                ["setpriv", "--pdeathsig", "KILL", *self.command()], env=self.env(self.home),
+                cwd=os.path.join(self.inside, "usr/share/BattleShip") if self.name == "battleship" else self.home,
+                stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+            )  # fmt: skip
+        # No avisa de que está listo: si a los dos segundos sigue en pie, lo está.
+        try:
+            self.app.wait(2)
+        except subprocess.TimeoutExpired:
+            self.since = time.monotonic()
+            return
+        raise Failed("El juego se cerró al abrirse")
+
+    def wake(self, done):
+        def work():
+            try:
+                self.open()
+                error = ""
+            except Failed as why:
+                error = str(why)
+            except (OSError, ValueError) as why:
+                print("motor:", why, flush=True)
+                error = f"No se pudo preparar {self.title}"
+            GLib.idle_add(done, error)
+            if not error:
+                code = self.app.wait()
+                GLib.idle_add(self.ended, code)
+
+        # El hilo que lo abre es el que espera su final: «pdeathsig» mira al hilo, no al programa.
+        threading.Thread(target=work, daemon=True).start()
+
+    # ---------- Lo que se puede pedir ----------
+    def played(self):
+        return self.before + (time.monotonic() - self.since if self.since else 0)
+
+    def signal(self, what):
+        if self.app and self.app.poll() is None:
+            self.app.send_signal(what)
+
+    def halt(self, done):
+        self.before, self.since = self.played(), 0.0
+        self.signal(signal.SIGSTOP)
+        GLib.idle_add(done, "seguía")
+
+    def resume(self, done):
+        self.since = time.monotonic()
+        self.signal(signal.SIGCONT)
+        GLib.idle_add(done, "")
+
+    def close(self):
+        self.closing = True
+        if not self.since and not self.before:
+            # No llegó a abrirse.
+            GLib.idle_add(self.ended, 1)
+            return
+        self.signal(signal.SIGTERM)
+        self.signal(signal.SIGCONT)
+
+        # 2 Ship 2 Harkinian se queda a medias al cerrarse, con todo ya escrito.
+        def force():
+            self.signal(signal.SIGKILL)
+            return False
+
+        GLib.timeout_add(2000, force)
+
+
+def read(file):
+    try:
+        with open(file, encoding="utf-8") as f:
+            return f.read()
+    except (FileNotFoundError, UnicodeDecodeError):
+        return ""
+
+
+def write(file, text):
+    with open(file + ".tmp", "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(file + ".tmp", file)
+
+
+def whole(file):
+    """Los datos son un ZIP, y su índice es lo último que se escribe."""
+    try:
+        with zipfile.ZipFile(file) as z:
+            return bool(z.namelist())
+    except (OSError, zipfile.BadZipFile):
+        return False

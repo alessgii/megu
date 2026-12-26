@@ -774,6 +774,32 @@ test("nativos: el navegador dice cuál y nada más; lo de delante lo cuenta Shel
   const no = await open({ id: list[0].id });
   assert.equal(no.status, 409);
   assert.equal((await no.json()).error, refuse);
+  // Un cartucho lleva además el programa que lo abre.
+  const cart = Buffer.alloc(64);
+  cart.writeUInt32BE(0x80371240, 0);
+  cart.write("NALE", 59, "latin1");
+  mkdirSync(tmp + "/roms/n64", { recursive: true });
+  writeFileSync(tmp + "/roms/n64/Smash (U).z64", cart);
+  assert.equal((await open({ id: "n64/Smash (U).z64" })).status, 409);
+  assert.equal(orders.at(-1).programa, "battleship");
+  assert.equal(orders.at(-1).disco, "roms/n64/Smash (U).z64");
+  // La página de la consola se entera de que se está preparando.
+  const ear = await fetch(
+    base + "shell/pagina?pantalla=consola&sesion=" + crypto.randomUUID(),
+    { signal: stop.signal },
+  );
+  let told = "";
+  void (async () => {
+    for await (const part of ear.body as any) told += Buffer.from(part);
+  })().catch(() => {});
+  c.removeAllListeners("data");
+  c.on("data", (d: string) => {
+    const { n } = JSON.parse(d);
+    c.write(JSON.stringify({ type: "espera", n }) + "\n");
+    setTimeout(() => c.write(JSON.stringify({ type: "hecho", n }) + "\n"), 200);
+  });
+  assert.equal((await open({ id: "n64/Smash (U).z64" })).status, 200);
+  assert.match(told, /"type":"preparando"/);
   // Si Shell se va, su juego también.
   c.write(JSON.stringify({ type: "nativo", id: list[0].id }) + "\n");
   await front("Juego");
@@ -932,6 +958,59 @@ test("guía sobre un juego nativo: guarda, reinicia, sigue y cierra", async (t) 
   await gone();
   assert.deepEqual(await orders(), ["guardar", "cerrar"]);
   await p.waitForFunction(() => location.hash === "#/arcade/snake");
+});
+
+test("guía sobre un juego que solo se guarda desde dentro: avisa antes de cerrarlo", async (t) => {
+  const { path_, clients, fake } = await impostor();
+  t.after(() => {
+    for (const c of clients) c.destroy();
+    fake.close();
+  });
+  const { base } = await megu(t, 4356, "prueba", { MEGU_SHELL: path_ }),
+    b = await launch();
+  t.after(() => b.close());
+  const over = await b.newPage({ viewport: { width: 1366, height: 768 } });
+  over.setDefaultTimeout(8000);
+  await over.addInitScript(() => {
+    const w = window as any;
+    w.orders = [];
+    w.webkit = {
+      messageHandlers: {
+        megu: {
+          postMessage(text: string) {
+            const what = JSON.parse(text);
+            if (what.type !== "motor") return;
+            w.orders.push(what.id);
+            setTimeout(() => w.hecho(what.n, ""));
+          },
+        },
+      },
+    };
+  });
+  await over.goto(base + "encima.html");
+  await over.waitForFunction(() => (window as any).guia);
+  await over.evaluate(() =>
+    (window as any).guia("Zelda", {
+      titulo: "Zelda",
+      minutos: 3,
+      acciones: [],
+      aviso: "",
+      pausado: false,
+    }),
+  );
+  const row = (name: string) =>
+    over.getByRole("button", { name, exact: true }).first();
+  await row("Seguir jugando").waitFor();
+  // Lo que no sabe hacer no aparece.
+  for (const name of ["Guardar", "Reiniciar", "Dejar en pausa"])
+    assert.equal(await row(name).count(), 0);
+  await row("Volver a Megu").click();
+  await over.getByText("Lo que no hayas guardado se pierde.").waitFor();
+  await row("Cerrar").click();
+  await over.waitForFunction(() => (window as any).orders.length);
+  assert.deepEqual(await over.evaluate(() => (window as any).orders), [
+    "cerrar",
+  ]);
 });
 
 test("motor: pausa, guarda, reinicia y retoma con un RetroArch de mentira", () => {

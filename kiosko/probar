@@ -36,11 +36,12 @@ if [[ ! -f $trial/datos/megu.sqlite ]]; then
   node "$here/datos.ts" anime "$trial/datos" "$HOME" > "$trial/anime-real"
   node "$here/datos.ts" aislar "$trial/datos" "$trial/anime"
 fi
-# Los juegos de PS1 añadidos después de hacer la copia. No ocupan el doble si el disco sabe compartir.
-if [[ -d $source/roms/ps1 ]]; then
-  mkdir -p "$trial/datos/roms/ps1"
-  cp -rn --reflink=auto "$source/roms/ps1/." "$trial/datos/roms/ps1/" 2>/dev/null || true
-fi
+# Los juegos nativos y sus programas añadidos después de hacer la copia. No ocupan el doble si el disco sabe compartir.
+for part in roms/ps1 roms/n64 roms/partidas/n64 ports; do
+  [[ -d $source/$part ]] || continue
+  mkdir -p "$trial/datos/$part"
+  cp -rn --reflink=auto "$source/$part/." "$trial/datos/$part/" 2>/dev/null || true
+done
 if [[ ${1:-} == --ps1 ]]; then
   [[ -n ${2:-} && -d $trial/datos/roms/ps1/$2 ]] || { echo "Di cuál, tal como se llama su carpeta:"; ls "$trial/datos/roms/ps1"; exit 1; }
   [[ -x ${MEGU_RETROARCH:-/usr/bin/retroarch} && -f ${MEGU_NUCLEOS:-/usr/lib64/libretro}/pcsx_rearmed_libretro.so ]] || fail "Falta RetroArch: sudo dnf install retroarch libretro-pcsx-rearmed"

@@ -1,20 +1,30 @@
-// Los juegos que no abre el navegador sino un programa aparte: por ahora, los de PS1.
+// Los juegos que no abre el navegador sino un programa aparte: los de PS1 y los de Nintendo 64.
 // Aquí se sabe qué juegos hay; abrirlos es cosa de Megu Shell.
 import fs from "node:fs";
 import path from "node:path";
-import { shape } from "./boxart.ts";
+import { boxart, plain as bare, shape } from "./boxart.ts";
 
 export type Native = {
-  // «ps1/Metal Slug X»: su consola y el nombre de su carpeta.
+  // «ps1/Metal Slug X»: su consola y el nombre de su carpeta, o de su archivo en Nintendo 64.
   id: string;
   title: string;
-  // El disco, desde la carpeta de datos.
+  // El disco o el cartucho, desde la carpeta de datos.
   disc: string;
-  cover?: Face;
+  // El programa que lo abre, si cada juego tiene el suyo.
+  port?: string;
+  // Nula si no tiene; nada mientras se busca.
+  cover?: Face | null;
+  year?: number;
   // Cuándo se guardó la última vez, si se guardó.
   left: number;
 };
-const systems = ["ps1"];
+// De Nintendo 64 solo se abren los que alguien ha recompilado para PC: cada uno es su propio programa.
+// Se reconocen por el código del cartucho, no por el nombre del archivo.
+const ports: Record<string, string> = {
+  CZLE: "soh",
+  NZSE: "2ship",
+  NALE: "battleship",
+};
 // Un nombre y nada más: ni carpetas ni ocultos.
 const plain = (name: string) =>
   name.length <= 160 &&
@@ -85,10 +95,74 @@ function face(dir: string) {
   }
   return best;
 }
+// El código va en la cabecera. Solo el orden de bytes de un .z64, que es el que leen esos programas.
+const codes = new Map<string, string>();
+function code(file: string) {
+  const { size, mtimeMs } = fs.statSync(file),
+    key = file + ":" + size + ":" + mtimeMs;
+  if (!codes.has(key)) {
+    const head = Buffer.alloc(64),
+      open = fs.openSync(file, "r");
+    try {
+      fs.readSync(open, head, 0, 64, 0);
+    } finally {
+      fs.closeSync(open);
+    }
+    codes.set(
+      key,
+      head.readUInt32BE(0) === 0x80371240
+        ? head.toString("latin1", 59, 63)
+        : "",
+    );
+  }
+  return codes.get(key)!;
+}
+// «Crash Bandicoot (Europe)» es Crash Bandicoot; «Legend of Zelda, The - …», The Legend of Zelda.
+const titled = (name: string) =>
+  name
+    .replace(/\s*[(\[][^)\]]*[)\]]/g, "")
+    .replace(/^(.*?), (The|An?)\b/, "$2 $1")
+    .trim() || name;
 export function natives(data: string) {
-  const root = path.resolve(data, "roms");
-  const list = (): Native[] =>
-    systems.flatMap((system) =>
+  const root = path.resolve(data, "roms"),
+    art = boxart(data);
+  // Una imagen al lado del cartucho cuyo nombre esté en el suyo: «majoras-mask.png».
+  function beside(dir: string, files: fs.Dirent[], name: string) {
+    for (const f of files) {
+      const own = bare(f.name);
+      if (
+        /\.(png|jpe?g|webp)$/i.test(f.name) &&
+        own.length > 3 &&
+        bare(name).includes(own)
+      )
+        return look(path.join(dir, f.name));
+    }
+  }
+  function carts(): Native[] {
+    const dir = path.join(root, "n64"),
+      files = read(dir).filter((f) => f.isFile());
+    return files.flatMap(({ name: file }) => {
+      const port = /\.z64$/i.test(file) && ports[code(path.join(dir, file))];
+      if (!port) return [];
+      const mine = beside(dir, files, file),
+        { cover, year } = art.of({ file, as: file, where: "n64" }),
+        found = !mine && cover && art.read("n64/" + file);
+      return [
+        {
+          id: "n64/" + file,
+          title: titled(file.replace(/\.[^.]+$/, "")),
+          disc: path.join("roms", "n64", file),
+          port,
+          cover: mine || (found ? { ...cover, ...found } : cover && null),
+          year,
+          // Guardan dentro del juego: no hay una partida a medias que seguir.
+          left: 0,
+        },
+      ];
+    });
+  }
+  const discs = (): Native[] =>
+    ["ps1"].flatMap((system) =>
       read(path.join(root, system)).flatMap((f) => {
         const dir = path.join(root, system, f.name),
           disc = f.isDirectory() && pick(dir, f.name);
@@ -103,21 +177,21 @@ export function natives(data: string) {
         return [
           {
             id: system + "/" + f.name,
-            // «Crash Bandicoot (Europe)» es Crash Bandicoot.
-            title: f.name.replace(/\s*[(\[][^)\]]*[)\]]/g, "").trim() || f.name,
+            title: titled(f.name),
             disc: path.join("roms", system, f.name, disc),
-            cover: face(dir),
+            cover: face(dir) || null,
             left: fs.existsSync(left) ? fs.statSync(left).mtimeMs : 0,
           },
         ];
       }),
     );
+  const list = () => [...discs(), ...carts()];
   return {
     list,
     find: (id: string) => list().find((g) => g.id === id),
     // Como los del resto de consolas, para el estante.
     roms: () =>
-      list().map(({ id, cover, left }) => {
+      list().map(({ id, cover, year, left }) => {
         const [system, file] = id.split("/");
         return {
           file,
@@ -125,9 +199,8 @@ export function natives(data: string) {
           system,
           size: 0,
           left,
-          cover: cover
-            ? { v: cover.v, w: cover.w, h: cover.h, own: false }
-            : null,
+          year,
+          cover: cover && { v: cover.v, w: cover.w, h: cover.h, own: false },
         };
       }),
   };

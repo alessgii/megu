@@ -144,4 +144,76 @@ s = motores.Seats([], [])
 assert s.settings() == {}
 s.add(one)
 assert s.wants(one)
+
+# Los juegos recompilados, con un AppImage de mentira: se prepara una vez, se congela y se cierra.
+IMAGE = """#!/bin/sh
+echo abierto >> "%s/veces"
+mkdir -p squashfs-root/usr/bin squashfs-root/usr/share/BattleShip
+cat > squashfs-root/usr/bin/torch <<'FIN'
+#!/usr/bin/env python3
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[sys.argv.index("-d") + 1] + "/BattleShip.o2r", "w") as z:
+    z.writestr("datos", open(sys.argv[2]).read())
+FIN
+cat > squashfs-root/usr/bin/BattleShip <<'FIN'
+#!/bin/sh
+trap '' TERM
+while :; do sleep 0.05; done
+FIN
+chmod +x squashfs-root/usr/bin/*
+""" % tmp
+ports, home = tmp + "/ports", tmp + "/smash"
+os.mkdir(ports)
+with open(tmp + "/smash.z64", "w") as f:
+    f.write("cartucho")
+
+
+def port():
+    end, slow = [], []
+    g = motores.Port("battleship", tmp + "/smash.z64", ports, home, tmp, lambda c: end[0](c), lambda: slow.append(1))
+    return g, end, slow
+
+
+try:
+    port()
+    raise AssertionError("falta el programa y no lo dice")
+except motores.Failed as why:
+    assert "BattleShip" in str(why)
+with open(ports + "/BattleShip.AppImage", "w") as f:
+    f.write(IMAGE)
+g, end, slow = port()
+assert not wait(g.wake) and slow
+assert not os.access(ports + "/BattleShip.AppImage", os.X_OK), "el suyo no se toca"
+assert '"Enabled": true' in open(home + "/BattleShip.cfg.json").read()
+
+
+def doing():
+    return open(f"/proc/{g.app.pid}/stat").read().rsplit(")", 1)[1].split()[0]
+
+
+assert wait(g.halt) == "seguía"
+time.sleep(0.1)
+was = g.played()
+time.sleep(0.2)
+assert doing() == "T" and g.played() == was and was
+assert not wait(g.resume)
+time.sleep(0.1)
+assert doing() != "T" and g.played() > was
+# Detenido y sordo a la orden de cerrar, se cierra igual.
+assert wait(g.halt) == "seguía"
+wait(lambda done: (end.append(done), g.close()))
+# La segunda vez ya está preparado, y sus ajustes se respetan.
+with open(home + "/BattleShip.cfg.json", "w") as f:
+    f.write('{"CVars": {"suyo": 1}, "Window": {"Fullscreen": {"Enabled": true}}}')
+g, end, slow = port()
+assert not wait(g.wake) and not slow
+assert "suyo" in open(home + "/BattleShip.cfg.json").read()
+assert open(tmp + "/veces").read().count("abierto") == 1
+wait(lambda done: (end.append(done), g.close()))
+# Un cartucho que no vale: lo dice.
+os.unlink(home + "/BattleShip.o2r")
+os.unlink(tmp + "/smash.z64")
+g, end, slow = port()
+assert wait(g.wake).startswith("No se pudo preparar")
+wait(lambda done: (end.append(done), g.close()))
 print("bien")

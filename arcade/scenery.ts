@@ -346,6 +346,45 @@ const lands = () => {
   );
 };
 
+// Megu 64: un mundo redondo a pleno día, con islas en el aire y monedas.
+const hills = () => {
+  const cloud = (x: number, y: number, k: number, o: number) =>
+    `<g transform="translate(${x} ${y}) scale(${k})" opacity="${o}"><path d="M-90 24a34 34 0 0 1 14-65 52 52 0 0 1 96-16 42 42 0 0 1 62 30 28 28 0 0 1 4 51Z" fill="#fff"/><path d="M-90 24a34 34 0 0 1-22-22q90 16 206-6a28 28 0 0 1-8 28Z" fill="#bfe0ff"/></g>`;
+  // Hierba redonda por arriba y roca por debajo.
+  const island = (x: number, y: number, k: number, top: string) =>
+    `<g transform="translate(${x} ${y}) scale(${k})"><path d="M-120 6Q-96 74-34 96-6 146 22 100 92 78 120 6Z" fill="#a8693f"/><path d="M-34 96Q-6 146 22 100 92 78 120 6H30Q24 66-34 96Z" fill="#7f4a2c"/><ellipse cy="4" rx="122" ry="30" fill="#2f8f4c"/><ellipse cy="-4" rx="122" ry="28" fill="#5cc86a"/><ellipse cx="-26" cy="-11" rx="66" ry="12" fill="#8be07f"/>${top}</g>`;
+  const tree = `<path d="M-8-8v-44h16v44Z" fill="#8a5432"/><circle cy="-76" r="42" fill="#2f9e58"/><circle cx="-11" cy="-87" r="22" fill="#62c873"/>`,
+    star = `<path d="M0-104 15-73 49-69 24-46 31-12 0-29-31-12-24-46-49-69-15-73Z" fill="#ffd23f" stroke="#d9961a" stroke-width="5" stroke-linejoin="round"/><g fill="#5c3a08"><ellipse cx="-9" cy="-56" rx="4" ry="9"/><ellipse cx="9" cy="-56" rx="4" ry="9"/></g>`;
+  const coin = (x: number, y: number) =>
+    `<ellipse cx="${x}" cy="${y}" rx="17" ry="23" fill="#d9961a"/><ellipse cx="${x - 3}" cy="${y}" rx="15" ry="21" fill="#ffd84f"/><rect x="${x - 7}" y="${y - 11}" width="7" height="22" rx="3" fill="#d9961a"/>`;
+  const hill = (
+    x: number,
+    y: number,
+    rx: number,
+    ry: number,
+    a: string,
+    b: string,
+  ) =>
+    `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${a}"/><path d="M${x - rx * 0.62} ${y - ry * 0.66}Q${x - rx * 0.2} ${y - ry * 1.02} ${x + rx * 0.2} ${y - ry * 0.9}Q${x - rx * 0.24} ${y - ry * 0.86} ${x - rx * 0.62} ${y - ry * 0.66}Z" fill="${b}"/>`;
+  return svg(
+    `<defs><linearGradient id="hiA" x2="0" y2="1"><stop stop-color="#1f63c4"/><stop offset=".45" stop-color="#4aa3ec"/><stop offset=".72" stop-color="#a9dcff"/></linearGradient><linearGradient id="hiB" x2="0" y2="1"><stop stop-color="#2f8f58"/><stop offset=".35" stop-color="#1c5f4c"/><stop offset="1" stop-color="#123a48"/></linearGradient></defs><rect width="${W}" height="${H}" fill="url(#hiA)"/>` +
+      cloud(600, 250, 0.8, 0.7) +
+      cloud(1330, 214, 0.95, 0.75) +
+      cloud(1040, 330, 0.55, 0.5) +
+      hill(250, 800, 420, 260, "#58b98c", "#7fd0a2") +
+      hill(960, 850, 620, 230, "#6cc79a", "#8ddab0") +
+      hill(1690, 800, 430, 290, "#58b98c", "#7fd0a2") +
+      hill(-20, 880, 430, 260, "#3fa564", "#62c07c") +
+      hill(1960, 880, 450, 270, "#3fa564", "#62c07c") +
+      `<path d="M0 760Q480 690 960 716T1920 750V${H}H0Z" fill="url(#hiB)"/>` +
+      island(210, 400, 1, tree) +
+      island(1712, 392, 1.05, star) +
+      coin(128, 208) +
+      coin(210, 190) +
+      coin(292, 208),
+  );
+};
+
 export const backdrops: Record<string, () => string> = {
   tetris: well,
   snake: crystal,
@@ -355,6 +394,7 @@ export const backdrops: Record<string, () => string> = {
   advance: shell,
   neo: hall,
   ps1: lands,
+  n64: hills,
 };
 
 // ---------- Sonido ----------
@@ -494,6 +534,32 @@ export const voices: Record<string, Voices> = {
         [1175, 0.1, 0.12],
         [1568, 0.2, 0.12],
         [2349, 0.3, 0.45],
+      ),
+    ],
+  },
+  // Campanillas y un bajo redondo, a saltos.
+  n64: {
+    arrive: [
+      one("sine", 0.12, [131, 0, 0.14], [196, 0.14, 0.14], [262, 0.28, 0.3]),
+      one(
+        "triangle",
+        0.08,
+        [659, 0, 0.1],
+        [784, 0.1, 0.1],
+        [1047, 0.2, 0.1],
+        [1319, 0.3, 0.32],
+      ),
+    ],
+    step: [one("triangle", 0.09, [587, 0, 0.05, 880], [1175, 0.05, 0.07])],
+    go: [
+      one("triangle", 0.16, [180, 0, 0.09, 90]),
+      one(
+        "triangle",
+        0.09,
+        [784, 0.1, 0.09],
+        [1047, 0.18, 0.09],
+        [1319, 0.26, 0.09],
+        [1568, 0.34, 0.4],
       ),
     ],
   },

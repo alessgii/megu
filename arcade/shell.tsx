@@ -102,6 +102,8 @@ export function useShell(on: boolean) {
       } else if (what.type === "nativo") {
         // Hay un juego delante: esta página no debe moverse con sus botones.
         native(what.on);
+      } else if (what.type === "preparando") {
+        window.dispatchEvent(new Event("megu-preparing"));
       } else if (what.type === "ajustes") {
         for (const [k, v] of Object.entries(what.store as object))
           if (k.startsWith("arcade-")) localStorage.setItem(k, String(v));

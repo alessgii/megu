@@ -161,7 +161,9 @@ function Menu({
     restart: () => left.current({ type: "reiniciar" }),
     save: () =>
       native
-        ? engine("guardar")
+        ? native.acciones.some((a) => a.id === "guardar")
+          ? engine("guardar")
+          : Promise.resolve()
         : photo.shown && !app
           ? request({ type: "guardar" })
           : Promise.resolve(),

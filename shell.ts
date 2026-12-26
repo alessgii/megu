@@ -85,7 +85,8 @@ export const announce = (what: object) =>
 
 // Mientras el socket siga abierto, Shell está vivo. Si se cae, la página recupera su propia guía.
 let link: net.Socket | undefined;
-const asked = new Map<number, (error?: string) => void>();
+const asked = new Map<number, (error?: string) => void>(),
+  patient = new Map<number, () => void>();
 let turn = 0;
 // Shell contesta cuando el juego está abierto, o dice por qué no pudo.
 const order = (what: object) =>
@@ -95,18 +96,25 @@ const order = (what: object) =>
       end = (error?: string) => {
         clearTimeout(late);
         asked.delete(n);
+        patient.delete(n);
         done(error);
       },
-      late = setTimeout(
-        () => end("El juego tarda demasiado en abrirse"),
-        20000,
-      );
+      wait = (ms: number) =>
+        setTimeout(() => end("El juego tarda demasiado en abrirse"), ms);
+    let late = wait(20000);
     asked.set(n, end);
+    // La primera vez hay juegos que se preparan antes de abrirse.
+    patient.set(n, () => {
+      clearTimeout(late);
+      late = wait(9e5);
+      send("pagina", { type: "preparando", n });
+    });
     link.write(JSON.stringify({ ...what, n }) + "\n");
   });
 const told = z.discriminatedUnion("type", [
   // Qué juego hay delante, por su nombre; ninguno al cerrarse.
   z.object({ type: z.literal("nativo"), id: z.string().max(200).nullable() }),
+  z.object({ type: z.literal("espera"), n: z.int() }),
   z.object({
     type: z.literal("hecho"),
     n: z.int(),
@@ -146,6 +154,7 @@ function follow(path: string, find: (id: string) => Native | undefined) {
       try {
         const what = told.parse(JSON.parse(line));
         if (what.type === "nativo") put(what.id);
+        else if (what.type === "espera") patient.get(what.n)?.();
         else asked.get(what.n)?.(what.error);
       } catch {}
   });
@@ -189,29 +198,30 @@ export function shell(app: FastifyInstance, data: string) {
     if (!socket)
       return res
         .code(409)
-        .send({ error: "Los juegos de PS1 se abren en la consola de la tele" });
+        .send({ error: "Este juego se abre en la consola de la tele" });
     const error = await order({
       type: "abrir",
       id: g.id,
       disco: g.disc,
+      ...(g.port && { programa: g.port }),
       titulo: g.title,
       nueva: !!nueva,
     });
     if (error) return res.code(409).send({ error });
     return { ok: true };
   });
-  app.get("/caratulas/ps1/:file", async (req, res) => {
-    const cover = games.find(
-      "ps1/" + (req.params as { file: string }).file,
-    )?.cover;
-    if (!cover)
-      return res.code(404).send({ error: "Ese juego no tiene portada" });
-    // La dirección lleva la versión: si cambia la imagen, se pide otra.
-    return res
-      .type(cover.type)
-      .header("cache-control", "private, max-age=31536000, immutable")
-      .send(createReadStream(cover.file));
-  });
+  for (const system of ["ps1", "n64"])
+    app.get(`/caratulas/${system}/:file`, async (req, res) => {
+      const { file } = req.params as { file: string },
+        cover = games.find(system + "/" + file)?.cover;
+      if (!cover)
+        return res.code(404).send({ error: "Ese juego no tiene portada" });
+      // La dirección lleva la versión: si cambia la imagen, se pide otra.
+      return res
+        .type(cover.type)
+        .header("cache-control", "private, max-age=31536000, immutable")
+        .send(createReadStream(cover.file));
+    });
   if (!socket) return;
   follow(socket, games.find);
   app.get("/shell/:who", (req, res) => {

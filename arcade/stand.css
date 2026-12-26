@@ -672,6 +672,27 @@
     sans-serif;
   letter-spacing: -0.05em;
 }
+.ma[data-scene="n64"] {
+  --go: #ffd23f;
+  --go-ink: #14264a;
+  --badge: #d9343c;
+  --badge-ink: #fff;
+  --round: 26px;
+}
+.ma-scene[data-id="n64"] h1 {
+  font:
+    700 clamp(50px, 9.8vh, 108px) / 1 Fredoka,
+    sans-serif;
+  letter-spacing: -0.02em;
+  color: #fff;
+  -webkit-text-stroke: 0.1em #14264a;
+  paint-order: stroke fill;
+}
+.ma-scene[data-id="n64"] p {
+  font:
+    600 22px/1.3 Fredoka,
+    sans-serif;
+}
 .ma[data-scene="neo"] {
   --go: #f5c542;
   --go-ink: #1c1005;
@@ -794,6 +815,11 @@
   --panel: #141a3a;
   --on: #7fe0c3;
   --on-ink: #0b2230;
+}
+.ma-veil[data-scene="n64"] {
+  --panel: #122a52;
+  --on: #ffd23f;
+  --on-ink: #14264a;
 }
 .ma-veil[data-scene="advance"] {
   --panel: #04303c;

@@ -456,6 +456,99 @@
     opacity 0.15s 0.45s;
 }
 
+/* Megu 64: cartuchos con la portada de etiqueta. El elegido está de pie en la ranura. */
+.ma-scene[data-id="n64"] {
+  --shade: #1b4f8f;
+  --dim: 0.42;
+  --rim: calc(var(--high) * 0.044);
+}
+.ma-scene[data-id="n64"].many .ma-dev {
+  width: calc(var(--high) * 2);
+  top: auto;
+  bottom: calc(var(--room) * -0.03);
+  clip-path: inset(55.6% 0 -8% 0);
+  transform: translate(-50%, 0) translateY(96vh);
+}
+.ma-scene[data-id="n64"].many.above .ma-dev {
+  transform: translate(-50%, 0) translateY(-96vh);
+}
+.ma-scene[data-id="n64"].many.here .ma-dev {
+  transform: translate(-50%, 0);
+}
+.ma-scene[data-id="n64"] .ma-tile {
+  /* El fondo de la ranura, y el trozo de cartucho que asoma bajo la etiqueta. */
+  --slot: calc(var(--high) * 0.636 - var(--room) * 0.03);
+  top: auto;
+  bottom: calc(var(--slot) + var(--rim) * 2.6);
+  transform-origin: 50% 100%;
+  transform: translate(-50%, 0)
+    translate(
+      calc(var(--d) * var(--step) + var(--s) * var(--step) * 0.42),
+      calc(var(--high) * 0.1)
+    )
+    scale(0.6);
+}
+.ma-scene[data-id="n64"] .now {
+  transform: translate(-50%, 0);
+}
+.ma-scene[data-id="n64"] .ma-tile > span {
+  border-radius: 6px;
+}
+.ma-scene[data-id="n64"] .ma-tile .ma-face {
+  border-radius: 6px;
+}
+/* El cartucho: hombros redondos, surcos a los lados y los contactos abajo. */
+.ma-scene[data-id="n64"] .ma-tile::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--rim) * -1.5) calc(var(--rim) * -1.7) calc(var(--rim) * -2.6);
+  border-radius: calc(var(--rim) * 2.6) calc(var(--rim) * 2.6) 4px 4px /
+    calc(var(--rim) * 1.7) calc(var(--rim) * 1.7) 4px 4px;
+  background:
+    linear-gradient(#0000 calc(100% - var(--rim) * 0.7), #2c2e37 0) 50% 100% /
+      82% 100% no-repeat,
+    repeating-linear-gradient(#0003 0 3px, #0000 3px 9px) 0 60% /
+      calc(var(--rim) * 1.05) 46% no-repeat,
+    repeating-linear-gradient(#0003 0 3px, #0000 3px 9px) 100% 60% /
+      calc(var(--rim) * 1.05) 46% no-repeat,
+    linear-gradient(#c3c6d0, #8d909d);
+  box-shadow:
+    inset 0 3px 0 #ffffffa6,
+    inset 0 0 0 2px #5a5d6a;
+}
+.ma-scene[data-id="n64"] .now::before {
+  box-shadow:
+    inset 0 3px 0 #fff,
+    inset 0 0 0 2px #5a5d6a,
+    0 0 0 4px #ffd23f;
+  /* Por abajo está dentro de la consola: ni contactos ni contorno. */
+  background-size:
+    0 0,
+    calc(var(--rim) * 1.05) 46%,
+    calc(var(--rim) * 1.05) 46%,
+    auto;
+  clip-path: inset(-6px -6px 0);
+}
+.ma-scene[data-id="n64"] .now {
+  animation: ma-insert 0.4s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+@keyframes ma-insert {
+  45% {
+    translate: 0 -5%;
+  }
+}
+.ma.still .ma-scene[data-id="n64"] .now {
+  animation: none;
+}
+/* Al jugar, entra en la consola. */
+.ma.play .ma-scene[data-id="n64"] .now {
+  clip-path: inset(-20% -20% 34% -20%);
+  translate: 0 34%;
+  transition:
+    translate 0.4s cubic-bezier(0.5, 0, 0.7, 1),
+    clip-path 0.4s cubic-bezier(0.5, 0, 0.7, 1);
+}
+
 @media (max-width: 700px) {
   .ma.many .ma-rail {
     bottom: 226px;

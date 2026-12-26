@@ -50,12 +50,13 @@ Esc abre la pausa: seguir, reiniciar, opciones y volver al estante. En las opcio
 
 ### Consolas
 
-| Aparato      | Juegos                                           | Motor                                                     |
-| ------------ | ------------------------------------------------ | --------------------------------------------------------- |
-| Megu Super   | Super Nintendo: `.sfc`, `.smc`                   | [Snes9x](https://github.com/snes9xgit/snes9x)             |
-| Megu Station | PS1, una carpeta por juego en `data/roms/ps1/`   | RetroArch con PCSX-ReARMed, solo en la consola de la tele |
-| Megu Advance | Game Boy, Color y Advance: `.gb`, `.gbc`, `.gba` | [mGBA](https://github.com/mgba-emu/mgba)                  |
-| Megu Neo     | Neo Geo y otros arcades: `.zip`                  | [FinalBurn Neo](https://github.com/finalburnneo/FBNeo)    |
+| Aparato      | Juegos                                           | Motor                                                                             |
+| ------------ | ------------------------------------------------ | --------------------------------------------------------------------------------- |
+| Megu Super   | Super Nintendo: `.sfc`, `.smc`                   | [Snes9x](https://github.com/snes9xgit/snes9x)                                     |
+| Megu Station | PS1, una carpeta por juego en `data/roms/ps1/`   | RetroArch con PCSX-ReARMed, solo en la consola de la tele                         |
+| Megu 64      | Nintendo 64: los dos Zelda y Smash Bros., `.z64` | Ship of Harkinian, 2 Ship 2 Harkinian y BattleShip, solo en la consola de la tele |
+| Megu Advance | Game Boy, Color y Advance: `.gb`, `.gbc`, `.gba` | [mGBA](https://github.com/mgba-emu/mgba)                                          |
+| Megu Neo     | Neo Geo y otros arcades: `.zip`                  | [FinalBurn Neo](https://github.com/finalburnneo/FBNeo)                            |
 
 MEGU no trae juegos ni BIOS, ni ayuda a buscarlos: usa copias de lo que sea tuyo. Se ponen con **Agregar juego**, arrastrándolos al estante o copiándolos en la carpeta de su consola, dentro de `data/roms/`: `snes/`, `gba/` (también Game Boy y Color) o `neogeo/` (la BIOS y los juegos). Los de cartucho pueden ir en un ZIP. Lo que quede suelto en `data/roms/` se ordena solo.
 

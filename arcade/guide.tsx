@@ -386,13 +386,19 @@ export default function Guide({
       act: () => void kept(leave),
     },
   ];
+  // Hay juegos nativos que solo se guardan desde dentro: antes de cerrarlos se avisa.
+  const keeps = !!place?.actions?.some((o) => o.id === "guardar"),
+    // El juego al que se iba cuando salió el aviso.
+    goal = useRef("");
   const reopen = (r: Played): Item => ({
     id: r.id,
     text: about(r.id).title!,
     game: r,
     act: () =>
       place?.quit && place.act
-        ? void leap(r.id)
+        ? keeps
+          ? void leap(r.id)
+          : ((goal.current = r.id), enter("quit"))
         : void kept(() => {
             hurry(r.id);
             if (shown) swap(r.id);
@@ -403,9 +409,9 @@ export default function Guide({
   async function leap(id: string) {
     if (busy.current) return;
     busy.current = true;
-    say("Guardando…");
+    say(keeps ? "Guardando…" : "");
     try {
-      await place!.act!("guardar");
+      if (keeps) await place!.act!("guardar");
       await place!.act!("cerrar");
       hurry(id);
       visit(id);
@@ -461,7 +467,11 @@ export default function Guide({
   ];
   // Al otro lado de Megu, siempre en el mismo sitio.
   const mode: Item | undefined = place?.quit
-    ? { id: "anime", text: "Volver a Megu", act: () => enter("quit") }
+    ? {
+        id: "anime",
+        text: "Volver a Megu",
+        act: () => ((goal.current = ""), enter("quit")),
+      }
     : place?.enter
       ? { id: "arcade", text: "Ir al arcade", act: place.enter }
       : place?.other
@@ -686,7 +696,7 @@ export default function Guide({
                     },
                   ]
                 : ask === "quit"
-                  ? place!.actions?.some((o) => o.id === "guardar")
+                  ? keeps
                     ? [
                         {
                           id: "keep",
@@ -709,7 +719,17 @@ export default function Guide({
                         },
                         back,
                       ]
-                    : [back, { id: "close", text: "Cerrar", act: place!.quit! }]
+                    : [
+                        back,
+                        {
+                          id: "close",
+                          text: "Cerrar",
+                          act: () =>
+                            goal.current && place!.act
+                              ? void leap(goal.current)
+                              : place!.quit!(),
+                        },
+                      ]
                   : whole
                     ? all
                     : [...lists[part], ...foot];
@@ -888,9 +908,11 @@ export default function Guide({
             : ask === "off"
               ? [
                   "¿Apagar el equipo?",
-                  game?.live || (place?.quit && place.act)
+                  game?.live || keeps
                     ? "Antes se guarda la partida."
-                    : "",
+                    : place?.quit && place.act
+                      ? "Lo que no hayas guardado en el juego se pierde."
+                      : "",
                 ]
               : ask === "again"
                 ? [

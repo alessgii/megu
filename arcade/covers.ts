@@ -8,6 +8,7 @@ export const boxes: Record<System, number> = {
   advance: 1,
   neo: 0.71,
   ps1: 1,
+  n64: 1.05,
 };
 export const ratioOf = (rom: Rom) =>
   rom.cover ? rom.cover.w / rom.cover.h : boxes[rom.system];
@@ -22,12 +23,14 @@ const wide: Record<System, number> = {
   advance: 0.56,
   neo: 0.51,
   ps1: 0.62,
+  n64: 0.6,
 };
 const tall: Record<System, number> = {
   super: 1,
   advance: 0.98,
   neo: 1.02,
   ps1: 1,
+  n64: 1,
 };
 // Reparte el título en las líneas con las que sale más grande.
 export function lay(
@@ -122,6 +125,24 @@ const paint: Record<System, (n: number) => string> = {
       land += `<path d="M${x} ${y}L${x - 18} 100H${x + 6}Z" fill="${a}"/><path d="M${x} ${y}L${x + 6} 100H${x + 24}Z" fill="${i % 2 ? b : sky}"/>`;
     }
     return `<rect width="100" height="100" fill="${sky}"/><circle cx="${20 + (n % 60)}" cy="26" r="13" fill="${b}"/>${land}`;
+  },
+  // Colinas redondas bajo un cielo de color, con estrellas.
+  n64(n) {
+    const [sky, far, near] = [
+      ["#4fa8ee", "#3fae6a", "#23824b"],
+      ["#f28a3c", "#d9484d", "#9c2a3c"],
+      ["#7a66d6", "#4a59c9", "#2b3590"],
+      ["#22b3b0", "#2f7fd0", "#1c4f97"],
+    ][n % 4];
+    let stars = "";
+    for (let i = 0; i < 6; i++) {
+      const x = (n * (i + 3) * 17) % 100,
+        y = (n * (i + 2) * 7) % 34,
+        k = 1.6 + ((n >>> i) % 3) * 0.7;
+      stars += `<path transform="translate(${x} ${y}) scale(${k})" d="M0-2 .6-.7 2-.6.9.3 1.200 1.700 0 1-1.200 1.700-.9.3-2-.6-.6-.7Z" fill="#ffd23f"/>`;
+    }
+    const a = 14 + (n % 30);
+    return `<rect width="100" height="96" fill="${sky}"/>${stars}<g transform="translate(0 20)"><circle cx="${a}" cy="78" r="34" fill="${far}"/><circle cx="${a + 58}" cy="84" r="42" fill="${far}"/><circle cx="${a + 26}" cy="98" r="42" fill="${near}"/><circle cx="${a - 22}" cy="92" r="28" fill="${near}"/><circle cx="${a + 82}" cy="98" r="36" fill="${near}"/></g>`;
   },
   // Gel de color con burbujas.
   advance(n) {

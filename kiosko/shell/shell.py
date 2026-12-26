@@ -35,6 +35,7 @@ SOCKET = os.environ.get("MEGU_SHELL") or os.path.join(
 DATA = os.path.realpath(
     os.environ.get("MEGU_DATA") or os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../data")
 )
+COMPOSITOR = os.path.join(os.path.dirname(os.path.realpath(__file__)), "../labwc")
 # De los códigos de Linux al orden estándar de los navegadores.
 ORDER = {
     e.BTN_SOUTH: 0, e.BTN_EAST: 1, e.BTN_NORTH: 2, e.BTN_WEST: 3,
@@ -361,11 +362,9 @@ class Shell(Gtk.Application):
                 if game is not self.game:
                     return
                 self.halted, self.stuck = was == "seguía", was if was not in ("seguía", "") else ""
-                offers = [
-                    *([{"id": "pausa", "texto": "Dejar en pausa"}] if self.halted else []),
-                    {"id": "guardar", "texto": "Guardar"},
-                    {"id": "reiniciar", "texto": "Reiniciar"},
-                ]
+                texts = {"pausa": "Dejar en pausa", "guardar": "Guardar", "reiniciar": "Reiniciar"}
+                # Solo lo que sabe hacer este motor.
+                offers = [{"id": o, "texto": texts[o]} for o in game.OFFERS if o != "pausa" or self.halted]
                 about = {
                     "titulo": self.name,
                     "minutos": int(game.played() / 60),
@@ -419,14 +418,23 @@ class Shell(Gtk.Application):
         system, folder = name.split("/", 1)
         home = os.path.join(DATA, "roms", system)
         disc = os.path.realpath(os.path.join(DATA, what["disco"]))
-        if system not in motores.SYSTEMS or os.path.commonpath([os.path.realpath(home), disc]) != os.path.realpath(home):
+        port = what.get("programa")
+        known = port in motores.PORTS if system == "n64" else system in motores.SYSTEMS
+        if not known or os.path.commonpath([os.path.realpath(home), disc]) != os.path.realpath(home):
             return self.send({"type": "hecho", "n": n, "error": "Ese juego no es de Megu"})
+        saves = os.path.join(DATA, "roms", "partidas", system)
+        # La primera vez tarda: el servidor y la página tienen que saberlo.
+        slow = lambda: GLib.idle_add(lambda: self.send({"type": "espera", "n": n}))
         self.place = (
-            system, disc, os.path.join(DATA, "roms", "partidas", system, folder),
+            system, disc, os.path.join(saves, folder),
             os.path.join(os.path.dirname(SOCKET), "motor"),
         )  # fmt: skip
         try:
-            game = self.boot(what.get("nueva"))
+            game = (
+                motores.Port(port, disc, os.path.join(DATA, "ports"), os.path.join(saves, port), COMPOSITOR, self.over, slow)
+                if port
+                else self.boot(what.get("nueva"))
+            )
         except (motores.Failed, OSError) as why:
             say("no se abrió:", why)
             return self.send({"type": "hecho", "n": n, "error": str(why) if isinstance(why, motores.Failed) else "No se pudo abrir el juego"})
@@ -458,7 +466,8 @@ class Shell(Gtk.Application):
         game = self.game
         if not game or self.open or self.calling or self.closing or self.opening or self.swapping:
             return
-        if not self.seats.wants(pad):
+        # Los que no tienen puestos fijos ven solos el mando nuevo.
+        if not self.seats or not self.seats.wants(pad):
             return
         self.swapping = pad
 

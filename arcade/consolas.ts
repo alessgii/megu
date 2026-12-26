@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 import type { Line, Spot } from "./lcd";
 import { arcade } from "./neogeo";
 
-export type System = "super" | "advance" | "neo" | "ps1";
+export type System = "super" | "advance" | "neo" | "ps1" | "n64";
 export type Rom = {
   file: string;
   // El nombre con el que lo abre el motor.
@@ -159,6 +159,37 @@ export const systems: Record<System, Look> = {
       ["X / Y", "CUADRADO / TRIÁNGULO"],
       ["LB / RB", "L1 / R1"],
       ["LT / RT", "L2 / R2"],
+    ],
+  },
+  // Cada juego es su propio programa.
+  n64: {
+    name: "Megu 64",
+    brand: "MEGU 64",
+    kinds: "DATA/ROMS/N64",
+    accept: "",
+    screen: [320, 200],
+    core: "",
+    options: {},
+    w: 1000,
+    h: 862,
+    hole: [232, 66, 536, 335],
+    size: 1.02,
+    colors: ["#4f9fe6", "#12305e"],
+    body: "#3b3e49",
+    ink: {
+      back: "#122a52",
+      line: "#17325f",
+      bar: "#2f6fd0",
+      on: "#ffd23f",
+      text: "#f4f8ff",
+    },
+    help: [
+      ["PALANCA", "MOVER"],
+      ["A / B", "A / B"],
+      ["LT", "Z"],
+      ["LB / RT", "L / R"],
+      ["PALANCA DERECHA", "BOTONES C"],
+      ["CRUCETA", "CRUCETA"],
     ],
   },
 };
@@ -513,6 +544,26 @@ ${label(500, 448, 15, "#7b776e", "megu station", 'letter-spacing="3"')}<circle c
 <ellipse cx="146" cy="688" rx="62" ry="34" fill="#8f8b82"/><ellipse cx="146" cy="680" rx="62" ry="34" fill="#dfdcd4"/><path class="ma-on" d="M146 664v16" stroke="#3fae86" stroke-width="7" stroke-linecap="round"/><path d="M130 670a20 12 0 1 0 32 0" fill="none" stroke="#6f6b63" stroke-width="5" stroke-linecap="round"/>
 <ellipse cx="854" cy="688" rx="62" ry="34" fill="#8f8b82"/><ellipse cx="854" cy="680" rx="62" ry="34" fill="#dfdcd4"/><path d="M836 682h36l-18-16ZM836 690h36" fill="#6f6b63" stroke="#6f6b63" stroke-width="4" stroke-linejoin="round"/>
 ${[150, 560].map((x) => `<rect x="${x}" y="812" width="290" height="40" rx="12" fill="#5c5952"/><rect x="${x + 14}" y="820" width="118" height="24" rx="8" fill="#26272d"/><path d="M${x + 30} 832h86" stroke="#8b877c" stroke-width="5" stroke-dasharray="5 9"/><rect x="${x + 150}" y="823" width="126" height="18" rx="4" fill="#26272d"/>`).join("")}`,
+  // Consola de cartuchos, oscura y de hombros caídos, con cuatro puertos y un televisor redondo.
+  n64: () => `<defs>
+<linearGradient id="m6A" x2="0" y2="1"><stop stop-color="#6b6f7e"/><stop offset=".5" stop-color="#454957"/><stop offset="1" stop-color="#282a34"/></linearGradient>
+<linearGradient id="m6B" x2="0" y2="1"><stop stop-color="#3a3d49"/><stop offset="1" stop-color="#1b1c23"/></linearGradient></defs>
+<path d="M214 8H786Q838 8 842 62L850 404Q850 466 788 468H212Q150 466 150 404L158 62Q162 8 214 8Z" fill="url(#m6A)"/><path d="M166 62Q170 14 216 14H784Q830 14 834 62" fill="none" stroke="#a9aec0" stroke-width="4"/><rect x="204" y="38" width="592" height="391" rx="46" fill="#14151b"/><rect x="232" y="66" width="536" height="335" rx="10" fill="#20222b"/>
+${label(500, 454, 16, "#aeb3c6", "megu 64", 'letter-spacing="3"')}<circle class="ma-on" cx="786" cy="448" r="6" fill="#ff5a4d"/>
+<path d="M330 468H670L700 500H300Z" fill="#1b1c23"/>
+<path d="M190 500Q500 480 810 500Q862 504 890 546Q962 620 984 770Q990 846 936 850Q900 852 880 812H120Q100 852 64 850Q10 846 16 770Q38 620 110 546Q138 504 190 500Z" fill="url(#m6A)"/><path d="M112 548Q140 510 192 506Q500 486 808 506Q860 510 888 548" fill="none" stroke="#a9aec0" stroke-width="4"/>
+<path d="M136 540Q290 566 312 672H688Q710 566 864 540Q848 504 810 500Q500 480 190 500Q152 504 136 540Z" fill="#fff" fill-opacity=".07"/>
+<rect x="164" y="520" width="672" height="46" rx="18" fill="#23252e"/><rect x="178" y="527" width="644" height="31" rx="11" fill="#08090c"/>
+<ellipse cx="196" cy="634" rx="60" ry="26" fill="#22242c"/><ellipse cx="196" cy="626" rx="60" ry="26" fill="#7d8192"/><path d="M196 614v13M183 620a18 9 0 1 0 26 0" fill="none" stroke="#23252e" stroke-width="5" stroke-linecap="round"/><ellipse cx="804" cy="634" rx="60" ry="26" fill="#22242c"/><ellipse cx="804" cy="626" rx="60" ry="26" fill="#7d8192"/><path d="M790 626a15 8 0 1 0 6-7" fill="none" stroke="#23252e" stroke-width="5" stroke-linecap="round"/>
+<g transform="translate(420 622)"><path d="M0-24 25-12 0 0-25-12Z" fill="#ffd23f"/><path d="M-25-12 0 0V28L-25 16Z" fill="#2f9e58"/><path d="M25-12 0 0V28L25 16Z" fill="#2f6fd0"/><path d="M-17 1-8 5V15L-17 11Z" fill="#fff" fill-opacity=".85"/><path d="M17 1 8 5V15L17 11Z" fill="#fff" fill-opacity=".85"/></g>
+<text x="458" y="637" font-size="38" fill="#f4f6fc" style="font-family:Fredoka,sans-serif;font-weight:700">megu 64</text>
+<path d="M104 690H896Q922 690 926 720L930 806H70L74 720Q78 690 104 690Z" fill="url(#m6B)"/>
+${["#e5484d", "#ffd23f", "#3fae6a", "#4c8df0"]
+  .map((fill, i) => {
+    const x = 194 + i * 204;
+    return `<path d="M${x - 62} 712H${x + 62}Q${x + 66} 792 ${x} 796Q${x - 66} 792 ${x - 62} 712Z" fill="#0c0d11"/><path d="M${x - 50} 722H${x + 50}Q${x + 52} 782 ${x} 785Q${x - 52} 782 ${x - 50} 722Z" fill="#7d8192"/><path d="M${x - 36} 733H${x + 36}Q${x + 36} 771 ${x} 773Q${x - 36} 771 ${x - 36} 733Z" fill="#15161c"/><g fill="#c9ccd8"><circle cx="${x - 17}" cy="748" r="5"/><circle cx="${x}" cy="752" r="5"/><circle cx="${x + 17}" cy="748" r="5"/></g><rect x="${x - 26}" y="698" width="52" height="7" rx="3.500" fill="${fill}"/>`;
+  })
+  .join("")}`,
   // Mueble de salón recreativo.
   neo: () => `<defs>
 <linearGradient id="mnA" x2="0" y2="1"><stop stop-color="#34323b"/><stop offset="1" stop-color="#131217"/></linearGradient>
