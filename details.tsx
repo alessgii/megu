@@ -537,7 +537,7 @@ export function Detail({
                         : undefined
                 }
                 actions={[
-                  ...(here
+                  ...(here && !d.kiosk
                     ? [
                         {
                           label: "Abrir en MPV",
@@ -656,7 +656,9 @@ export function Detail({
             </>
           )}
         </dl>
+        {/* En la consola abriría una ventana de la que no se sale con el mando. */}
         {online &&
+          !d.kiosk &&
           a.trailer?.site === "youtube" &&
           /^[\w-]{6,20}$/.test(a.trailer.id) && (
             <a

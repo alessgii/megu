@@ -287,6 +287,7 @@ export function Player({
   }, [counting, ticks, whole]);
 
   // Temporizador para dormir.
+  const asleep = useRef(false);
   useEffect(() => {
     const until = d.sleep?.at;
     if (!until) return;
@@ -305,7 +306,6 @@ export function Player({
     }, until - Date.now());
     return () => clearTimeout(t);
   }, [d.sleep?.at]);
-  const asleep = useRef(false);
   const sleepy = useRef(false);
   sleepy.current = !!d.sleep?.episode;
 
@@ -628,7 +628,7 @@ export function Player({
       run: () => post("sleep", { value }),
     })),
     { label: "Otras opciones" },
-    { label: "Abrir en MPV", run: external },
+    ...(d.kiosk ? [] : [{ label: "Abrir en MPV", run: external }]),
   ];
   const upcoming = queued.length
     ? queued
@@ -942,17 +942,24 @@ export function Player({
           <p>
             {source && !online
               ? "Se perdió la conexión. Vuelve a intentarlo cuando regrese."
-              : source?.external
-                ? "Los servidores disponibles solo funcionan en MPV."
-                : "MPV abre más formatos que el navegador."}
+              : d.kiosk
+                ? source
+                  ? "Los servidores disponibles no funcionan en esta pantalla."
+                  : "El formato de este archivo no se puede ver aquí."
+                : source?.external
+                  ? "Los servidores disponibles solo funcionan en MPV."
+                  : "MPV abre más formatos que el navegador."}
           </p>
           <div className="row">
-            <button className="primary" onClick={external}>
-              Abrir en MPV
-            </button>
+            {!d.kiosk && (
+              <button className="primary" onClick={external}>
+                Abrir en MPV
+              </button>
+            )}
             {source && (
               <button onClick={() => advance(k)}>Probar otra vez</button>
             )}
+            {d.kiosk && <button onClick={close}>Salir</button>}
           </div>
         </div>
       )}
@@ -962,6 +969,11 @@ export function Player({
           <div>
             <small>{next ? "Capítulo terminado" : "Hasta aquí llega"}</small>
             <h2>{name}</h2>
+            {next && stuck && (
+              <p className="problem" role="alert">
+                No se pudo abrir {display(items, next)}: {stuck}
+              </p>
+            )}
             {!next && media && (
               <div className="stars" role="group" aria-label="Tu calificación">
                 {Array.from({ length: 10 }, (_, i) => (
@@ -976,11 +988,6 @@ export function Player({
                     <Star fill={i < rating ? "currentColor" : "none"} />
                   </button>
                 ))}
-            {next && stuck && (
-              <p className="problem" role="alert">
-                No se pudo abrir {display(items, next)}: {stuck}
-              </p>
-            )}
               </div>
             )}
             <div className="row">
