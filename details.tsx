@@ -228,7 +228,8 @@ export function Detail({
     }
     send(true);
     try {
-      if (await post("auto", { id, key })) go("Descargas");
+      const ok = await post("auto", { id, key });
+      if (ok && !key) go("Descargas");
     } finally {
       send(false);
     }

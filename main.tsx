@@ -731,16 +731,16 @@ function App() {
                   chosen: true,
                 },
               });
-            } else if (
-              await post("auto", {
+            } else {
+              const ok = await post("auto", {
                 id,
                 key: intent.season ? undefined : intent.key,
                 provider: intent.provider,
                 server: row.server,
                 quality: row.quality,
-              })
-            )
-              go("Descargas");
+              });
+              if (ok && intent.season) go("Descargas");
+            }
             ask(undefined);
           }}
         />

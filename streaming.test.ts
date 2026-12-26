@@ -237,9 +237,12 @@ test(
     await advance(0.5);
     assert.ok(paths.includes("broken.mp4"));
     await action("Volver");
+    const detailUrl = p.url();
     await first.getByRole("button", { name: /Más opciones/ }).click();
     await p.getByRole("menuitem", { name: "Descargar", exact: true }).click();
     await action("Descargar episodio");
+    await p.getByRole("dialog").waitFor({ state: "hidden" });
+    assert.equal(p.url(), detailUrl);
     async function waitForFiles(n: number) {
       for (let i = 0; i < 150; i++) {
         const s = await api("state");
