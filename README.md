@@ -4,7 +4,7 @@ Aplicación local para Fedora. Inicia con `./megu` o desde el menú de GNOME. El
 
 ## Instalación reproducible
 
-Necesitas Node 24, npm, curl, FFmpeg con ffprobe y MPV. Desde el proyecto ejecuta `npm ci`, `node refresh.ts`, `npm run build` y `./megu`. El segundo paso prepara el catálogo inicial y requiere internet. Puedes omitirlo si conservas data/. Después de cambiar el código, `./compilar` compila y reinicia el servidor. Para actualizar las fichas destacadas vuelve a ejecutarlo y reinicia el servidor. Si mueves el proyecto cambia Exec e Icon de megu.desktop. Las fuentes web se sirven localmente.
+Necesitas Node 24, npm, curl, FFmpeg con ffprobe y MPV. Desde el proyecto ejecuta `npm ci`, `node tools/refresh.ts`, `npm run build` y `./megu`. El segundo paso prepara el catálogo inicial y requiere internet. Puedes omitirlo si conservas data/. Después de cambiar el código, `./compilar` compila y reinicia el servidor. Para actualizar las fichas destacadas vuelve a ejecutarlo y reinicia el servidor. Si mueves el proyecto cambia Exec e Icon de megu.desktop. Las fuentes web se sirven localmente.
 
 ## Biblioteca
 
@@ -107,9 +107,9 @@ En Perfil puedes crear, renombrar y borrar perfiles, y ver el historial por seri
 
 **Importar lista**, en Perfil, añade una lista exportada en XML de MyAnimeList o Legion Anime. Los títulos se buscan en AniList por su identificador de MyAnimeList. Solo rellena lo que falta y no cambia progreso, estados ni notas existentes. Los episodios de las series terminadas se pueden marcar como vistos. En Configuración, **Bajar solos los episodios nuevos** pone en la cola los de las series en emisión que se están viendo, de noche o en cuanto salen, mientras queden 5 GB libres; viene apagado. **Episodios ya vistos** enseña lo que se puede borrar y pregunta antes: no ofrece lo visto en las últimas 24 horas ni lo que otro perfil está viendo. MEGU guarda además una copia diaria de cada perfil en data/copias y conserva las siete últimas. Antes de importar se guarda una copia del perfil en data/antes-importar-*.json.
 
-Para ejecutar las pruebas desde un clon limpio, instala las dependencias con `npm ci`, compila con `npm run build` y ejecuta `npm test`. La batería usa Chromium de Playwright, servidores en loopback, vídeos generados con FFmpeg y un catálogo de prueba versionado en `tests/fixtures/catalog.json`. Las consultas de AniList y MEGA se simulan. Instala Chromium con `npx playwright install chromium` si falta. `node preview.mjs` captura las vistas de escritorio y móvil con el servidor iniciado.
+Para ejecutar las pruebas desde un clon limpio, instala las dependencias con `npm ci`, compila con `npm run build` y ejecuta `npm test`. La batería usa Chromium de Playwright, servidores en loopback, vídeos generados con FFmpeg y un catálogo de prueba versionado en `tests/fixtures/catalog.json`. Las consultas de AniList y MEGA se simulan. Instala Chromium con `npx playwright install chromium` si falta. `node tools/preview.mjs` captura las vistas de escritorio y móvil con el servidor iniciado.
 
-Para repetir la auditoría en vivo ejecuta `node audit.ts` tras compilar. Utiliza SQLite y almacenamiento aislados, descarga el corto de dominio público Katsudou Shashin y verifica el catálogo de cuatro franquicias. En MEGA comprueba atributos sin transferir el vídeo. Las pruebas dependen de la disponibilidad y de los catálogos observados en diciembre de 2026.
+Para repetir la auditoría en vivo ejecuta `node tools/audit.ts` tras compilar. Utiliza SQLite y almacenamiento aislados, descarga el corto de dominio público Katsudou Shashin y verifica el catálogo de cuatro franquicias. En MEGA comprueba atributos sin transferir el vídeo. Las pruebas dependen de la disponibilidad y de los catálogos observados en diciembre de 2026.
 
 El recorrido de `streaming.test.ts`, incluido en `npm test`, usa un catálogo JKAnime de prueba en un proceso aislado. Sirve vídeo creado con FFmpeg por HTTP, reproduce MP4 y HLS en Chromium y MPV, comprueba el manejo de HTTP 403 y verifica los archivos de una temporada tras reiniciar el servidor. La auditoría en vivo de Internet Archive comprueba también el streaming antes de descargar.
 

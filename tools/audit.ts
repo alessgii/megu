@@ -11,8 +11,8 @@ import {
   display,
   atEpisode,
   aired,
-} from "./series.ts";
-import { resolve, discover, mega, megaFile } from "./providers.ts";
+} from "../series.ts";
+import { resolve, discover, mega, megaFile } from "../providers.ts";
 const tmp = mkdtempSync("/tmp/megu-audit-"),
   root = tmp + "/library";
 mkdirSync(root);

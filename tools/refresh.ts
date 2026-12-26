@@ -1,4 +1,4 @@
-import { catalog, art, data } from "./catalog.ts";
+import { catalog, art, data } from "../catalog.ts";
 import fs from "node:fs";
 const list = [
   (await catalog("Frieren"))[0],
