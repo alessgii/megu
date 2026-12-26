@@ -4,6 +4,10 @@ body {
   background: transparent !important;
   overflow: hidden;
 }
+/* Tapa el estante mientras un juego nativo se abre otra vez para que entre un mando. */
+body.curtain {
+  background: #000 !important;
+}
 /* El volumen, con la misma forma que el aviso del mando. */
 .sound-news {
   position: fixed;

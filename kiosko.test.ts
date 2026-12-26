@@ -897,6 +897,20 @@ test("guía sobre un juego nativo: guarda, reinicia, sigue y cierra", async (t) 
   await row("Guardar y cerrar").click();
   await gone();
   assert.deepEqual(await orders(), ["guardar", "cerrar"]);
+  // Un mando que entra a mitad: tapa lo de debajo hasta que el juego vuelve.
+  const enter = (detail: object, hide: boolean) =>
+    over.evaluate(([d, h]) => (window as any).mando(d, h), [
+      detail,
+      hide,
+    ] as const);
+  await enter({ text: "Preparando el mando" }, true);
+  const back = () =>
+    over.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  assert.equal(await back(), "rgb(0, 0, 0)");
+  await over.locator(".pad-news", { hasText: "Preparando el mando" }).waitFor();
+  await enter({ text: "Mando listo", player: 1 }, false);
+  assert.equal(await back(), "rgba(0, 0, 0, 0)");
+  await over.locator(".pad-news", { hasText: "Mando listo" }).waitFor();
   // Un reciente del arcade: guarda, cierra y lo abre en la página de debajo.
   const p = await b.newPage({ viewport: { width: 1366, height: 768 } });
   p.setDefaultTimeout(8000);

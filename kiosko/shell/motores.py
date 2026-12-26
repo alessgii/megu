@@ -71,10 +71,52 @@ def binds(pad, player):
     return {f"input_player{player}_{k}": v for k, v in out.items()}
 
 
+class Seats:
+    """Qué mando ocupa cada puesto de RetroArch, y si sus botones son los que se le dijeron al abrir.
+
+    udev_joypad.c: al empezar van por orden; quien se va deja su hueco y quien llega ocupa el primero libre.
+    Los botones solo se leen al abrir: un mando que no encaja necesita que el juego se abra otra vez.
+    """
+
+    PLAYERS = 2
+
+    def __init__(self, pads, order):
+        """`pads`, por orden de jugador; `order`, los mismos según los numera udev."""
+        self.slots = list(order)
+        self.players = [(self.slots.index(p), binds(p, 0)) for p in pads[: self.PLAYERS]]
+        # Al puesto que sobra se le dan los botones del primero: otro mando igual entra sin más.
+        while self.players and len(self.players) < self.PLAYERS:
+            used = {slot for slot, _ in self.players}
+            self.players.append((next(n for n in range(self.PLAYERS) if n not in used), self.players[0][1]))
+
+    def settings(self):
+        out = {}
+        for i, (slot, shape) in enumerate(self.players, 1):
+            out |= {k.replace("player0", f"player{i}"): v for k, v in shape.items()} | {f"input_player{i}_joypad_index": slot}
+        return out
+
+    def add(self, pad):
+        if None in self.slots:
+            self.slots[self.slots.index(None)] = pad
+        else:
+            self.slots.append(pad)
+
+    def drop(self, pad):
+        if pad in self.slots:
+            self.slots[self.slots.index(pad)] = None
+
+    def fits(self, pad):
+        return pad in self.slots and (self.slots.index(pad), binds(pad, 0)) in self.players
+
+    def wants(self, pad):
+        """No puede jugar y queda sitio para él."""
+        return not self.fits(pad) and sum(p is not None and self.fits(p) for p in self.slots) < self.PLAYERS
+
+
 class RetroArch:
     """Un juego abierto en RetroArch, sin sus menús. Las órdenes van de una en una, en otro hilo."""
 
-    def __init__(self, system, disc, saves, run, pads, fresh, ended):
+    def __init__(self, system, disc, saves, run, pads, fresh, ended, again=0.0):
         self.saves, self.name = saves, os.path.splitext(os.path.basename(disc))[0]
         self.state = os.path.join(saves, self.name + ".state")
         self.ended = ended
@@ -88,10 +130,12 @@ class RetroArch:
         os.makedirs(run, mode=0o700, exist_ok=True)
         # RetroArch carga al empezar lo que se llame «.auto»: así no se ve el arranque del juego.
         auto = self.state + ".auto"
-        if os.path.exists(auto):
-            os.unlink(auto)
-        if os.path.exists(self.state) and not fresh:
-            shutil.copyfile(self.state, auto)
+        # Al abrirlo otra vez por un mando ya está ahí el punto exacto en el que iba.
+        if not again:
+            if os.path.exists(auto):
+                os.unlink(auto)
+            if os.path.exists(self.state) and not fresh:
+                shutil.copyfile(self.state, auto)
         # Sin la ficha del núcleo, que Fedora no trae, preguntarle el estado a RetroArch 1.22.0 lo tumba.
         with open(os.path.join(run, SYSTEMS[system].replace(".so", ".info")), "w", encoding="utf-8") as f:
             f.write(f'display_name = "{system}"\nsystemid = "{system}"\nsupported_extensions = "cue|chd|pbp|m3u"\n')
@@ -106,7 +150,7 @@ class RetroArch:
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log,
         )  # fmt: skip
         # Lo jugado, sin contar las pausas.
-        self.before, self.since = 0.0, time.monotonic()
+        self.before, self.since = again, time.monotonic()
         threading.Thread(target=self.listen, daemon=True).start()
         threading.Thread(target=self.work, daemon=True).start()
 
@@ -291,6 +335,33 @@ class RetroArch:
             self.send("RESET")
 
         self.do(again, done)
+
+    def leave(self, done):
+        """Deja apuntado por dónde va, sin cambiar la partida que guardó quien juega."""
+        auto, kept = self.state + ".auto", self.state + ".suya"
+
+        def mark():
+            if self.paused() is not False:
+                raise Failed("El juego está en pausa")
+            had = os.path.exists(self.state)
+            if had:
+                shutil.copy2(self.state, kept)
+            try:
+                self.keep()
+                shutil.copyfile(self.state, auto)
+            finally:
+                if had:
+                    os.replace(kept, self.state)
+                elif os.path.exists(self.state):
+                    os.unlink(self.state)
+
+        self.do(mark, done)
+
+    def rescue(self):
+        """No se pudo volver a abrir: el punto en el que iba pasa a ser su partida."""
+        auto = self.state + ".auto"
+        if os.path.exists(auto):
+            os.replace(auto, self.state)
 
     def close(self):
         """Primero por las buenas, para que escriba la tarjeta de memoria."""

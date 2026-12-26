@@ -396,6 +396,22 @@ function Over() {
       }
     };
     line.onerror = () => lose(mute);
+    // De un mando que entra a mitad de un juego nativo solo sabe Shell.
+    // Mientras el juego se abre otra vez, un fondo negro tapa lo que hay detrás.
+    (window as any).mando = (detail: object, hide = false) => {
+      document.body.classList.toggle("curtain", hide);
+      if (now.current) return;
+      hear(undefined);
+      told = true;
+      window.dispatchEvent(new CustomEvent("megu-pad", { detail }));
+      told = false;
+      shell({ type: "aviso" });
+      // Con la ventana escondida no hay cuadros: llegan cuando ya se ve.
+      if (hide)
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => shell({ type: "tapado" })),
+        );
+    };
     shell({ type: "lista" });
     return () => line.close();
   }, []);
@@ -445,7 +461,7 @@ function Over() {
       }
     >
       {open && <Menu key={open.turn} {...open} here={here} close={shut} />}
-      <PadNews />
+      {!open && <PadNews />}
       {next && !sound && (
         <p className="sound-news next" role="status">
           <SkipForward />

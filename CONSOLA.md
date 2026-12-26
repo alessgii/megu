@@ -138,6 +138,7 @@ Sin probar: la captura con un control real, dos controles a la vez, `megu-shell`
 - La orden de pausa solo alterna: se pregunta el estado antes y se comprueba después. Guardar no confirma: se vigila el archivo y, si falla, vuelve el anterior.
 - Reiniciado en pausa, RetroArch avanza ocho cuadros y vuelve a pausarse solo: se quita la pausa antes de reiniciar.
 - Mientras la guía se abre o se cierra, otra pulsación no cuenta. Si en 3 segundos no llega a abrirse, el juego sigue.
+- RetroArch solo lee los botones al abrir. Si un control se va y vuelve, recupera su puesto; otro igual entra como segundo sin más. Uno distinto, o el primero que llega, hace que al pulsar algo el juego se cierre y se abra en el mismo punto, sobre un fondo negro. La partida guardada no cambia.
 - La partida guardada se retoma al abrir. Todo queda en `data/roms/partidas/ps1/<juego>/`, tarjeta de memoria incluida.
 - Preguntarle el estado a RetroArch 1.22.0 lo cierra si no conoce la ficha del núcleo, y Fedora no la trae. Shell la escribe antes de abrir.
 - Si RetroArch se cae, la guía vuelve a hablar de Megu. Si se cae Shell, el juego se cierra: se pierde lo que no se haya guardado.
@@ -147,7 +148,7 @@ Sin probar: la captura con un control real, dos controles a la vez, `megu-shell`
 
 Probado en la laptop, en una pantalla oculta: los cuatro juegos arrancan sin BIOS; pausar, seguir, guardar en pausa, reiniciar, cerrar y retomar con Crash; pasar de PS1 a KOF 2003; matar RetroArch y Shell; reiniciar el servidor con el juego abierto; apagar guardando antes; pulsar la guía dos veces seguidas. Unos 230 MB de memoria. RetroArch no abrió ningún puerto. Los botones calculados coinciden con los perfiles oficiales del control de Xbox 360 y del GameSir G7 Pro.
 
-Sin probar: jugar con un control real y que no le lleguen los botones con la guía abierta; el sonido; dos jugadores; un control conectado después de abrir el juego; cambiar de disco; memoria, temperatura y fluidez en el N5105.
+Sin probar: jugar con un control real y que no le lleguen los botones con la guía abierta; el sonido; dos jugadores; un control real conectado después de abrir el juego (con uno simulado, sí); cambiar de disco; memoria, temperatura y fluidez en el N5105.
 
 Para probarlo: `kiosko/probar --ps1 "Crash Bandicoot (Europe)"`, con `retroarch` y `libretro-pcsx-rearmed` instalados.
 

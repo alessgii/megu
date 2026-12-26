@@ -112,10 +112,9 @@ class Pad:
             say("no se pudo", "coger" if on else "soltar", self.dev.name, error)
 
 
-def pad_index(pad, pads):
-    """El puesto que le toca en RetroArch: udev los da por orden de su ruta en /sys."""
-    where = lambda p: os.path.realpath("/sys/class/input/" + os.path.basename(p.path))  # noqa: E731
-    return sorted(map(where, pads)).index(where(pad))
+def by_udev(pads):
+    """udev los numera por orden de su ruta en /sys."""
+    return sorted(pads, key=lambda p: os.path.realpath("/sys/class/input/" + os.path.basename(p.path)))
 
 
 class Shell(Gtk.Application):
@@ -134,8 +133,12 @@ class Shell(Gtk.Application):
         self.game = None
         self.halted = False
         self.stuck = ""
+        # Los puestos de sus mandos, y si se está abriendo otra vez para que entre uno nuevo.
+        self.seats = None
+        self.swapping = self.covered = None
         # Se ha llamado a la guía y aún no se ha dibujado.
         self.calling = 0
+        self.opening = 0
         self.name = self.playing = ""
 
     # ---------- La ventana ----------
@@ -239,6 +242,8 @@ class Shell(Gtk.Application):
             self.settle()
         elif kind == "aviso" and not self.open:
             self.show(False)
+        elif kind == "tapado":
+            GLib.timeout_add(60, self.cover)
         elif kind == "motor" and self.game:
             self.engine(what)
         elif kind == "cerrar-app" and self.app:
@@ -259,6 +264,8 @@ class Shell(Gtk.Application):
             except (OSError, ValueError):
                 continue
             self.pads[path] = pad
+            if self.seats:
+                self.seats.add(pad)
             pad.watch = GLib.unix_fd_add_full(
                 0, pad.dev.fd, GLib.IOCondition.IN | GLib.IOCondition.HUP | GLib.IOCondition.ERR, self.read, pad
             )
@@ -267,9 +274,11 @@ class Shell(Gtk.Application):
         return False
 
     def read(self, _fd, _why, pad):
+        pressed = False
         try:
             for event in pad.dev.read():
                 if event.type == e.EV_KEY and event.code in pad.order:
+                    pressed |= event.value == 1
                     b = pad.order[event.code]
                     pad.held.add(b) if event.value else pad.held.discard(b)
                 elif event.type == e.EV_ABS:
@@ -283,6 +292,8 @@ class Shell(Gtk.Application):
         except OSError:
             say("mando fuera:", pad.dev.name)
             del self.pads[pad.path]
+            if self.seats:
+                self.seats.drop(pad)
             pad.watch = 0
             pad.dev.close()
             self.tell()
@@ -292,6 +303,8 @@ class Shell(Gtk.Application):
         if ring and not self.ringing:
             self.ring()
         self.ringing = ring
+        if pressed and not ring:
+            self.seat(pad)
         self.settle()
         if self.open and not self.sending:
             self.sending = GLib.timeout_add(6, self.tell)
@@ -339,7 +352,7 @@ class Shell(Gtk.Application):
             self.js(f"window.guia?.({json.dumps(self.name) if self.app else ''})")
         elif self.open:
             self.js("window.guia?.()")
-        elif not self.calling and not self.closing:
+        elif not self.calling and not self.closing and not self.swapping and not self.opening:
             # Una segunda pulsación mientras se abre o se cierra no cuenta: creería que la pausa es de quien juega.
             game = self.game
             self.calling = GLib.timeout_add(3000, self.missed)
@@ -408,14 +421,12 @@ class Shell(Gtk.Application):
         disc = os.path.realpath(os.path.join(DATA, what["disco"]))
         if system not in motores.SYSTEMS or os.path.commonpath([os.path.realpath(home), disc]) != os.path.realpath(home):
             return self.send({"type": "hecho", "n": n, "error": "Ese juego no es de Megu"})
-        pads = {}
-        for i, pad in enumerate(list(self.pads.values())[:2]):
-            pads |= motores.binds(pad, i + 1) | {f"input_player{i + 1}_joypad_index": pad_index(pad, self.pads.values())}
+        self.place = (
+            system, disc, os.path.join(DATA, "roms", "partidas", system, folder),
+            os.path.join(os.path.dirname(SOCKET), "motor"),
+        )  # fmt: skip
         try:
-            game = motores.RetroArch(
-                system, disc, os.path.join(DATA, "roms", "partidas", system, folder),
-                os.path.join(os.path.dirname(SOCKET), "motor"), pads, what.get("nueva"), self.over,
-            )  # fmt: skip
+            game = self.boot(what.get("nueva"))
         except (motores.Failed, OSError) as why:
             say("no se abrió:", why)
             return self.send({"type": "hecho", "n": n, "error": str(why) if isinstance(why, motores.Failed) else "No se pudo abrir el juego"})
@@ -435,12 +446,82 @@ class Shell(Gtk.Application):
 
         game.wake(ready)
 
+    def boot(self, fresh, again=0.0):
+        pads = list(self.pads.values())
+        seats = motores.Seats(pads, by_udev(pads))
+        game = motores.RetroArch(*self.place, seats.settings(), fresh, self.over, again)
+        self.seats = seats
+        return game
+
+    def seat(self, pad):
+        """Pulsa un mando que el juego no conoce: se abre otra vez, en el mismo punto, contando con él."""
+        game = self.game
+        if not game or self.open or self.calling or self.closing or self.opening or self.swapping:
+            return
+        if not self.seats.wants(pad):
+            return
+        self.swapping = pad
+
+        def left(error):
+            if game is not self.game:
+                return
+            if error:
+                self.swapping = None
+                return say("el mando espera:", error)
+            self.news({"text": "Preparando el mando", "more": "El juego sigue donde estaba"}, True)
+            # Se cierra cuando el fondo ya se ve; si la página no contesta, igual.
+            self.covered = lambda: game is self.game and self.swapping and game.close()
+            GLib.timeout_add(1500, self.cover)
+
+        game.leave(left)
+
+    def cover(self):
+        ready, self.covered = self.covered, None
+        if ready:
+            ready()
+        return False
+
+    def news(self, pad, hide=False):
+        self.js(f"window.mando?.({json.dumps(pad)}, {json.dumps(hide)})")
+
+    def reopen(self):
+        """El juego se cerró para que entre un mando. Megu no se entera: sigue habiendo un juego delante."""
+        old, pad = self.game, self.swapping
+        try:
+            self.game = game = self.boot(False, max(old.played(), 0.001))
+        except (motores.Failed, OSError) as why:
+            say("no volvió:", why)
+            return False
+
+        def ready(error):
+            if game is not self.game:
+                return
+            if error:
+                return game.close()
+            self.swapping, game.second = None, False
+            pads = list(self.pads.values())
+            here = pad in pads
+            self.news({"text": "Mando listo", "player": pads.index(pad)} if here else {"text": "Mando desconectado", "gone": True})
+
+        game.wake(ready)
+        return True
+
     def over(self, code):
         """Se ha cerrado, bien o mal: no queda rastro de él."""
         say("el juego terminó:", code)
+        if self.swapping:
+            old = self.game
+            # Si cae otra vez mientras se abre, no se insiste.
+            if not getattr(old, "second", False) and self.reopen():
+                self.game.second = True
+                return False
+            old.rescue()
+            self.swapping = None
+            self.news({"text": "El juego se cerró", "more": "Tu partida está guardada", "gone": True})
+        self.seats = None
         self.game, self.halted, self.offers, self.playing = None, False, set(), ""
         self.send({"type": "nativo", "id": None})
-        if getattr(self, "opening", 0):
+        if self.opening:
             self.send({"type": "hecho", "n": self.opening, "error": "El juego se cerró al abrirse"})
             self.opening = 0
         if leaving := getattr(self, "leaving", None):

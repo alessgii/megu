@@ -50,9 +50,9 @@ def wait(ask):
     return box[0]
 
 
-def game(fresh=False):
+def game(fresh=False, again=0.0):
     end = []
-    g = motores.RetroArch("ps1", tmp + "/Juego.cue", saves, tmp + "/run", {}, fresh, lambda c: end[0](c))
+    g = motores.RetroArch("ps1", tmp + "/Juego.cue", saves, tmp + "/run", {}, fresh, lambda c: end[0](c), again)
     assert not wait(g.wake)
     return g, end
 
@@ -80,4 +80,68 @@ wait(lambda done: (end.append(done), g.close()))
 g, end = game(True)
 assert not os.path.exists(state + ".auto") and os.path.exists(state)
 wait(lambda done: (end.append(done), g.close()))
+
+# Un mando nuevo: se apunta por dónde iba sin tocar la partida guardada, y se abre justo ahí.
+os.unlink(saves + "/lleno")
+g, end = game()
+old = os.stat(state).st_mtime_ns
+assert not wait(g.leave)
+assert open(state).read() == "la de antes" and os.stat(state).st_mtime_ns == old
+assert open(state + ".auto").read() == "nueva"
+wait(lambda done: (end.append(done), g.close()))
+g, end = game(again=90.0)
+assert open(state + ".auto").read() == "nueva" and g.played() >= 90
+# En pausa no se toca.
+wait(g.pause)
+assert wait(g.leave)
+wait(lambda done: (end.append(done), g.close()))
+# Sin partida guardada tampoco aparece una.
+os.unlink(state)
+g, end = game(True)
+assert not wait(g.leave) and not os.path.exists(state) and os.path.exists(state + ".auto")
+g.rescue()
+assert open(state).read() == "nueva"
+wait(lambda done: (end.append(done), g.close()))
+
+# Los puestos, como los reparte RetroArch.
+e = motores.e
+
+
+class Dev:
+    def __init__(self, *extra):
+        self.keys = [e.BTN_SOUTH, e.BTN_EAST, *extra]
+
+    def capabilities(self):
+        return {e.EV_KEY: self.keys, e.EV_ABS: []}
+
+
+class Pad:
+    def __init__(self, *extra):
+        self.dev, self.pulls, self.span = Dev(*extra), {}, {}
+        self.order = {e.BTN_SOUTH: 0, e.BTN_EAST: 1}
+
+
+one, twin, other, third = Pad(), Pad(), Pad(e.BTN_0), Pad()
+s = motores.Seats([one], [one])
+assert s.settings()["input_player2_joypad_index"] == 1
+# Se apaga y vuelve: el mismo puesto.
+s.drop(one)
+s.add(one)
+assert s.fits(one) and not s.wants(one)
+# Uno igual entra solo; el tercero ya no cabe.
+s.add(twin)
+assert s.fits(twin)
+s.add(third)
+assert not s.fits(third) and not s.wants(third)
+# Uno distinto necesita sus botones.
+s.drop(twin)
+s.add(other)
+assert s.wants(other)
+s = motores.Seats([one, other], [other, one])
+assert s.settings()["input_player1_joypad_index"] == 1 and s.fits(one) and s.fits(other)
+# Abierto sin ningún mando: el primero que llegue.
+s = motores.Seats([], [])
+assert s.settings() == {}
+s.add(one)
+assert s.wants(one)
 print("bien")
