@@ -125,6 +125,7 @@ class Shell(Gtk.Application):
         self.open = False
         self.closing = False
         self.ringing = False
+        self.holding = 0
         self.sending = 0
         self.fading = 0
         self.alive = 0.0
@@ -301,8 +302,12 @@ class Shell(Gtk.Application):
             self.settle()
             return False
         ring = any(GUIDE in p.held or {SELECT, START} <= p.held for p in self.pads.values())
+        if ring != self.ringing and self.holding:
+            GLib.source_remove(self.holding)
+            self.holding = 0
         if ring and not self.ringing:
             self.ring()
+            self.holding = GLib.timeout_add(3000, self.long)
         self.ringing = ring
         if pressed and not ring:
             self.seat(pad)
@@ -376,6 +381,15 @@ class Shell(Gtk.Application):
                 self.js(f"window.guia?.({json.dumps(self.name)}, {json.dumps(about)})")
 
             game.halt(ready)
+
+    def long(self):
+        """La guía sigue pulsada. En un juego o un programa no significa nada más."""
+        self.holding = 0
+        if not self.game and not self.app and any(
+            GUIDE in p.held or {SELECT, START} <= p.held for p in self.pads.values()
+        ):
+            self.js("window.larga?.()")
+        return False
 
     def missed(self):
         """La guía no ha llegado a abrirse: el juego no se queda detenido."""

@@ -119,7 +119,7 @@ Sin probar:
 - La guía dice qué hay en pantalla: título e imagen. Cada página abierta es una sesión y cuenta lo suyo; el servidor lo guarda aparte y lo borra al cerrarse. Shell solo ve la página que abre el kiosko, con `?pantalla=consola`; las demás usan su propia guía.
 - Si esa página se cierra o no contesta, la guía lo dice y no enseña lo último que hubo. Una página no puede declarar un juego nativo: eso lo hace Shell.
 - Si Shell se cae, o la guía deja de responder 5 segundos, sale: el control queda libre, la partida sigue y el servicio lo abre otra vez. Entretanto, la página usa su propia guía.
-- Sobre el anime, la guía ofrece seguir o entrar al arcade. Sin Shell, como en la laptop, la pregunta es la de antes.
+- Sobre el anime, la guía ofrece seguir o entrar al arcade. Sin Shell, como en la laptop, la pregunta es la de antes. A los 3 segundos sin soltarla, la guía se cierra y la página pregunta si entrar al arcade, reiniciar o apagar.
 
 Probado en la laptop, en una pantalla oculta y con un control simulado que imita la captura del kernel:
 

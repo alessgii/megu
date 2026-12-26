@@ -1,4 +1,5 @@
-// Con Megu como consola, «Apagar» pregunta qué: volver al anime, reiniciar o apagar el equipo.
+// Con Megu como consola, «Apagar» pregunta qué: cambiar de lado, reiniciar o apagar el equipo.
+// En el anime sale al mantener el botón guía.
 import "./power.css";
 import { Power, RotateCw } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
@@ -9,10 +10,15 @@ import { useGamepad } from "./gamepad";
 
 type Action = "reboot" | "poweroff";
 export function PowerAsk({
-  anime,
+  to,
+  go: cross,
+  stay,
   close,
 }: {
-  anime: () => void;
+  // El otro lado de Megu.
+  to: string;
+  go: () => void;
+  stay: string;
   close: () => void;
 }) {
   const box = useRef<HTMLDivElement>(null),
@@ -84,8 +90,8 @@ export function PowerAsk({
         ) : (
           <>
             <h2>¿Qué hacemos?</h2>
-            <button className="primary" onClick={anime}>
-              {mark} Megu anime
+            <button className="primary" onClick={cross}>
+              {mark} {to}
             </button>
             <button onClick={() => void run("reboot")}>
               <RotateCw aria-hidden="true" /> Reiniciar
@@ -96,7 +102,7 @@ export function PowerAsk({
             <p role="status">
               {error || (
                 <>
-                  <kbd>B</kbd> Seguir en el arcade
+                  <kbd>B</kbd> {stay}
                 </>
               )}
             </p>

@@ -350,6 +350,12 @@ function Over() {
         () => app || show({ photo: blank, lost: mute }),
       );
     };
+    // La guía sigue pulsada a los tres segundos. Solo pregunta algo sobre el anime, y lo hace la página.
+    (window as any).larga = () => {
+      const o = now.current;
+      if (!o) wish({ type: "larga" });
+      else if (o.photo.anime) shut({ type: "larga" });
+    };
     (window as any).mandos = (all: typeof pads) => (pads = all);
     const line = new EventSource("/shell/encima");
     line.onmessage = (e) => {

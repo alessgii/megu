@@ -462,8 +462,10 @@ export default function ShelfPage({
       )}
       {asking && (
         <PowerAsk
+          to="Megu anime"
+          stay="Seguir en el arcade"
           close={() => ask(false)}
-          anime={() => {
+          go={() => {
             ask(false);
             shelf.current?.off(true);
           }}

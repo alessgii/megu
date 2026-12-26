@@ -30,6 +30,7 @@ import { Library, MyList, SearchPage } from "./lists";
 import { Door, PadNews } from "./arcade/door";
 import { outside } from "./arcade/outside";
 import { watchPads } from "./arcade/pads";
+import { PowerAsk } from "./arcade/power";
 import { Outside, say, tell, useShell } from "./arcade/shell";
 import { Modal } from "./modal";
 import { Pairing } from "./pairing";
@@ -78,7 +79,8 @@ function App() {
     [problem, report] = useState(""),
     [intent, ask] = useState<Intent>(),
     [pairing, pair] = useState(false),
-    [asking, door] = useState(false),
+    // La guía, o qué hacer con el equipo.
+    [asking, door] = useState<false | "guide" | "power">(false),
     [advanced, setAdvanced] = useState(false);
   const revision = useRef(0);
   const load = () =>
@@ -309,7 +311,8 @@ function App() {
     chosen = useRef(false),
     stage = useRef<Stage>(undefined),
     [beats, beat] = useState(0),
-    inside = page === "Arcade" && !id && !watching && !opening;
+    inside = page === "Arcade" && !id && !watching && !opening,
+    kiosk = !!d?.kiosk;
   // En el arcade y en la pregunta para entrar, el mando ya tiene quien lo atienda.
   useArrows(!inside && !asking, msg);
   useEffect(watchPads, []);
@@ -324,10 +327,20 @@ function App() {
     art = showing && picture(showing);
   useEffect(() => {
     if (inside) return;
-    const ring = () => door((on) => !on);
+    const ring = () => door((on) => !on && "guide"),
+      // Sin apagar ni reiniciar, la pregunta de siempre ya dice lo mismo.
+      hold = (e: Event) => {
+        if (!kiosk) return;
+        e.preventDefault();
+        door("power");
+      };
     window.addEventListener("megu-guide", ring);
-    return () => window.removeEventListener("megu-guide", ring);
-  }, [inside]);
+    window.addEventListener("megu-hold", hold);
+    return () => {
+      window.removeEventListener("megu-guide", ring);
+      window.removeEventListener("megu-hold", hold);
+    };
+  }, [inside, kiosk]);
   // Antes de pintar: la guía se abre ya con el episodio detenido y por dónde va.
   useLayoutEffect(() => {
     if (!asking) return;
@@ -352,7 +365,7 @@ function App() {
       void halted.current?.play().catch(() => {});
       halted.current = undefined;
     };
-  }, [asking]);
+  }, [!!asking]);
   // Al pausar, al saltar y al abrir la guía; no un aviso por segundo.
   useEffect(() => {
     if (!watching || !d?.shell) return;
@@ -494,7 +507,7 @@ function App() {
       })),
   };
   const busy =
-    watching || !!opening || !!intent || pairing || advanced || asking;
+    watching || !!opening || !!intent || pairing || advanced || !!asking;
   const active = jobs.filter(pending).length;
   return (
     <Context value={app}>
@@ -691,7 +704,15 @@ function App() {
         />
       )}
       {pairing && <Pairing close={() => pair(false)} />}
-      {asking &&
+      {asking === "power" && (
+        <PowerAsk
+          to="Megu Arcade"
+          stay={watching ? "Seguir viendo" : "Seguir en el anime"}
+          go={() => void cross()}
+          close={() => door(false)}
+        />
+      )}
+      {asking === "guide" &&
         (outside() ? (
           <Outside
             enter={(place) => void cross(place)}

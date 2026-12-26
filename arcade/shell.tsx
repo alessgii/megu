@@ -24,6 +24,7 @@ export type Wish =
   | { type: "cambiar"; id: string }
   | { type: "ir"; hash: string }
   | { type: "entrar" }
+  | { type: "larga" }
   | { type: "suceso"; name: "megu-off" | "megu-learn" }
   | { type: "reiniciar" }
   | { type: "ajustes"; store: Record<string, string> }
@@ -115,6 +116,8 @@ export function useShell(on: boolean) {
         window.dispatchEvent(new Event("megu-guide"));
         // A medio camino entre dos pantallas no se abre, pero Megu sigue ahí.
         setTimeout(() => up || void say({ type: "ocupada" }), 400);
+      } else if (what.type === "larga") {
+        window.dispatchEvent(new Event("megu-hold", { cancelable: true }));
       } else if (what.type === "ir" && !up) {
         // Viene de un juego nativo: aquí la guía no estaba abierta.
         navigate(chosen(what.hash));

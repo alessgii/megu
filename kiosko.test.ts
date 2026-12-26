@@ -166,6 +166,35 @@ test("Apagar: pregunta con mando y teclado, y en la laptop queda como estaba", a
   await p.getByRole("button", { name: "Megu anime" }).click();
   await p.locator(".ma").waitFor({ state: "detached" });
   await p.getByRole("button", { name: "Explorar", exact: true }).waitFor();
+  // En el anime, un toque hace lo de siempre y mantener la guía pregunta qué hacer.
+  const door = p.getByRole("dialog", { name: "¿Entrar a Megu Arcade?" });
+  await tap(16);
+  await door.waitFor();
+  await tap(16);
+  await door.waitFor({ state: "detached" });
+  await p.evaluate(() => ((window as any).held = [16]));
+  await door.waitFor();
+  await ask.waitFor();
+  assert.equal(await door.count(), 0);
+  await p.evaluate(() => ((window as any).held = []));
+  await p.waitForTimeout(150);
+  assert.ok(await ask.isVisible());
+  await p.getByText("Seguir en el anime").waitFor();
+  await tap(1);
+  await ask.waitFor({ state: "detached" });
+  // Con la tecla G, la pregunta sale sola y soltarla no la cierra.
+  await p.keyboard.press("g");
+  await door.waitFor();
+  await p.keyboard.press("g");
+  await door.waitFor({ state: "detached" });
+  await p.keyboard.down("g");
+  await ask.waitFor();
+  assert.equal(await door.count(), 0);
+  await p.keyboard.up("g");
+  await p.waitForTimeout(150);
+  assert.ok(await ask.isVisible());
+  await p.getByRole("button", { name: "Megu Arcade" }).click();
+  await p.locator(".ma.vis").waitFor();
   const q = await enter(plain.base);
   await q.getByRole("button", { name: /^Apagar/ }).click();
   await q.locator(".ma").waitFor({ state: "detached" });
@@ -457,6 +486,19 @@ test("contexto: cada pantalla el suyo, y se borra con ella", async (t) => {
   assert.equal(await other.locator(".mg").count(), 0);
   await ring();
   await guide.waitFor({ state: "detached" });
+  // Si no se suelta, la guía deja sitio a la pregunta, que la hace la página.
+  await ring();
+  await guide.waitFor();
+  await over.evaluate(() => (window as any).larga());
+  await guide.waitFor({ state: "detached" });
+  const ask = tv.getByRole("dialog", { name: "¿Qué hacemos?" });
+  await ask.waitFor();
+  assert.equal(await other.getByRole("dialog").count(), 0);
+  // Otro toque la cierra, sin dejar una guía detrás.
+  await ring();
+  await ask.waitFor({ state: "detached" });
+  await over.waitForTimeout(1000);
+  assert.equal(await guide.count(), 0);
   // La suya se abre dentro de su página, y con lo suyo.
   await other.bringToFront();
   await other.keyboard.press("g");

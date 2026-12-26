@@ -181,9 +181,22 @@ const waiting: News = {
 };
 const typing = (e: KeyboardEvent) =>
   (e.target as Element).matches?.("input, select, textarea");
-// Mira los mandos siempre, también fuera del arcade, y avisa una vez por pulsación con «megu-guide».
+// Mira los mandos siempre, también fuera del arcade, y avisa una vez por pulsación con «megu-guide»
+// y, si no se suelta en tres segundos, con «megu-hold».
 export function watchPads() {
-  let timer = 0;
+  let timer = 0,
+    holding = 0,
+    // La tecla G está pulsada y aún no ha hecho nada.
+    down = false;
+  const hold = (key = false) => {
+    clearTimeout(holding);
+    holding = window.setTimeout(() => {
+      if (outside() && !key) return;
+      // Si alguien la atiende, al soltar la tecla ya no se abre la guía.
+      if (!window.dispatchEvent(new Event("megu-hold", { cancelable: true })))
+        down = false;
+    }, 3000);
+  };
   const press = (key = false) => {
     // Con Megu Shell, el botón guía lo atiende él.
     if (outside() && !key) return;
@@ -194,7 +207,10 @@ export function watchPads() {
     const list = all();
     pads();
     const on = list.some(guides);
-    if (on && !still && !busy) press();
+    if (on && !still && !busy) {
+      press();
+      hold();
+    } else if (!on && still) clearTimeout(holding);
     still = on;
     timer = window.setTimeout(look, plugged() ? 24 : 500);
   };
@@ -239,23 +255,41 @@ export function watchPads() {
       if (!i) window.dispatchEvent(new Event("megu-alone"));
     },
     key = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() !== "g" || e.repeat || typing(e)) return;
+      if (e.key.toLowerCase() !== "g" || typing(e)) return;
       if (e.ctrlKey || e.altKey || e.metaKey || busy) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      press(true);
+      if (e.repeat) return;
+      // La guía de Shell se queda con el teclado: abierta al pulsar, no se sabría cuándo se suelta.
+      down = true;
+      hold(true);
+    },
+    lift = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "g") return;
+      clearTimeout(holding);
+      if (down) press(true);
+      down = false;
+    },
+    away = () => {
+      clearTimeout(holding);
+      down = false;
     };
   look();
   window.addEventListener("gamepadconnected", joined);
   window.addEventListener("gamepaddisconnected", gone);
   window.addEventListener("keydown", key, true);
+  window.addEventListener("keyup", lift, true);
+  window.addEventListener("blur", away);
   return () => {
     left = true;
+    clearTimeout(holding);
     clearTimeout(timer);
     clearTimeout(asking);
     clearTimeout(soon);
     window.removeEventListener("gamepadconnected", joined);
     window.removeEventListener("gamepaddisconnected", gone);
     window.removeEventListener("keydown", key, true);
+    window.removeEventListener("keyup", lift, true);
+    window.removeEventListener("blur", away);
   };
 }
