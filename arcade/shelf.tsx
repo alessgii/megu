@@ -139,6 +139,9 @@ function useScenes(): Some[] {
   ];
 }
 
+// La consola que se veía al salir, para volver a ella mientras no se recargue Megu.
+let seen = "";
+
 export default function ShelfPage({
   game,
   at,
@@ -302,8 +305,10 @@ export default function ShelfPage({
   useEffect(() => {
     let gone = false,
       leaving = false;
-    // Se abre por lo último a lo que se jugó, y los clásicos por el último de ellos.
-    const before = recent().map((r) => split(r.id)[0]),
+    // Se abre por donde se dejó o, la primera vez, por lo último a lo que se jugó.
+    const before = [seen, ...recent().map((r) => split(r.id)[0])].filter(
+        Boolean,
+      ),
       made = mountStand({
         scenes,
         start: at || before[0],
@@ -342,6 +347,7 @@ export default function ShelfPage({
     window.addEventListener("megu-awake", wake);
     return () => {
       gone = true;
+      seen = made.el.dataset.scene || "";
       shelf.current = undefined;
       intro.current?.skip();
       window.removeEventListener("megu-idle", sleep);

@@ -88,6 +88,22 @@ export default function Arcade({
     return () => window.removeEventListener("megu-guide", toggle);
   }, [active, flight, swap]);
   // Si la dirección cambia por debajo, el menú ya no habla de lo que hay.
+  useEffect(() => {
+    // Deslizar de lado con dos dedos es del arcade: sin esto, el navegador lo toma como «atrás».
+    const wheel = (e: WheelEvent) => {
+      if (e.ctrlKey || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      // Lo que sí se desplaza de lado, como las pestañas de la guía en una ventana estrecha.
+      for (let at = e.target as Element | null; at; at = at.parentElement)
+        if (
+          at.scrollWidth > at.clientWidth &&
+          /auto|scroll/.test(getComputedStyle(at).overflowX)
+        )
+          return;
+      e.preventDefault();
+    };
+    window.addEventListener("wheel", wheel, { passive: false });
+    return () => window.removeEventListener("wheel", wheel);
+  }, []);
   useEffect(() => open(false), [game]);
   useEffect(() => {
     if (!shown || flight === "out") return;

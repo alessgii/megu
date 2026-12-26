@@ -1015,6 +1015,33 @@ test("estante: consolas arriba y los clásicos en una sola parada", async (t) =>
     await at("tetris");
     await p.keyboard.press("ArrowUp");
     await at("super");
+    // Deslizar de lado mueve el estante y no es «atrás».
+    await p.keyboard.press("ArrowDown");
+    await at("tetris");
+    await p.evaluate(() =>
+      window.addEventListener(
+        "wheel",
+        (e) => ((window as any).kept = e.defaultPrevented),
+        { once: true },
+      ),
+    );
+    await p.mouse.move(width / 2, height / 2);
+    await p.mouse.wheel(60, 1);
+    await at("snake");
+    assert.equal(await p.evaluate(() => (window as any).kept), true);
+    const edge = () =>
+      p.evaluate(
+        () => getComputedStyle(document.documentElement).overscrollBehaviorX,
+      );
+    assert.equal(await edge(), "none");
+    // Al salir y volver, por la consola que se estaba viendo, aunque no se haya jugado.
+    await p.keyboard.press("ArrowUp");
+    await at("super");
+    await p.goto(base + "#/biblioteca");
+    await p.locator(".ma").waitFor({ state: "detached" });
+    assert.equal(await edge(), "auto");
+    await p.goto(base + "#/arcade");
+    await at("super");
   }
   assert.deepEqual(errors, []);
 });
