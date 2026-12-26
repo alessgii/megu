@@ -21,6 +21,8 @@
     "kiosko/**/*.ts",
     "kiosko/**/*.tsx",
     "server/**/*.ts",
+    "shared/*.ts",
+    "shared/*.tsx",
     "tests/**/*.ts",
     "tools/*.ts"
   ]

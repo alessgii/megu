@@ -11,7 +11,7 @@ import {
   display,
   atEpisode,
   aired,
-} from "../series.ts";
+} from "../shared/series.ts";
 import { resolve, discover, mega, megaFile } from "../providers.ts";
 const tmp = mkdtempSync("/tmp/megu-audit-"),
   root = tmp + "/library";

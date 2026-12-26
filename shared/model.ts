@@ -1,4 +1,4 @@
-import { lower } from "./arcade/scores.ts";
+import { lower } from "../arcade/scores.ts";
 import { z } from "zod";
 export const number = z.int().min(1).max(9999999),
   key = z.string().regex(/^\d{1,10}:\d{1,4}:\d{1,6}$/);

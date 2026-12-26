@@ -22,7 +22,7 @@ import {
   type Setup,
 } from "./chess-match";
 import { Lines } from "./chess-menu";
-import { useApp } from "../app";
+import { useApp } from "../shared/app";
 import { Men } from "./board";
 import { caps } from "./caps";
 import { place, setup, trace } from "./position";

@@ -3,7 +3,7 @@ import "./guide.css";
 import "./guide-looks.css";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { navigate } from "../route";
+import { navigate } from "../shared/route";
 import {
   gamesOf,
   isSystem,
@@ -34,8 +34,8 @@ import {
   volume,
 } from "./kit";
 import { pads } from "./pads";
-import { useApp } from "../app";
-import { time } from "../shared";
+import { useApp } from "../shared/app";
+import { time } from "../shared/shared";
 import { leave, pointed, useGamepad, useLook, useMenu, type Row } from "./room";
 import { ago, Face, Moment, useHalf } from "./recents";
 import { hurry, recent, session, type Played } from "./session";

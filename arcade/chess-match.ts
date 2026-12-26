@@ -1,5 +1,5 @@
 import { Chess, type Move } from "chess.js";
-import type { ChessGame } from "../model";
+import type { ChessGame } from "../shared/model";
 import { custom, levels, type Limit } from "./engine";
 
 export type Setup = Omit<ChessGame, "moves" | "at">;

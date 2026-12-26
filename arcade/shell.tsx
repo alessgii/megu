@@ -1,8 +1,8 @@
 // El lado de la página: con Megu Shell en marcha, la guía se dibuja fuera, encima de todo,
 // y aquí solo se cuenta qué hay abierto y se hace lo que ella pida.
 import { useEffect, useRef } from "react";
-import { useApp } from "../app";
-import { navigate, type Place } from "../route";
+import { useApp } from "../shared/app";
+import { navigate, type Place } from "../shared/route";
 import { reload } from "./kit";
 import { outside, shellIs } from "./outside";
 import { rest, type News } from "./pads";

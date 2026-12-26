@@ -20,7 +20,7 @@ import "./kiosko-overlay.css";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { SkipForward, Volume2, VolumeX } from "lucide-react";
-import { Context, type App } from "../app";
+import { Context, type App } from "../shared/app";
 import { PadNews } from "../arcade/door";
 import Guide from "../arcade/guide";
 import { refreshRoms } from "../arcade/sistemas-arcade";

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useApp } from "../app";
-import { navigate } from "../route";
+import { useApp } from "../shared/app";
+import { navigate } from "../shared/route";
 import { boot } from "./boot";
 import { fade, fly } from "./camera";
 import {

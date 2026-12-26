@@ -1,6 +1,6 @@
 // Las opciones de una consola y del juego elegido, sobre el estante.
 import React, { useEffect, useRef, useState } from "react";
-import { navigate } from "../route";
+import { navigate } from "../shared/route";
 import {
   addRoms,
   begin,

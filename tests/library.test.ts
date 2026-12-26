@@ -1,9 +1,9 @@
 import { waitForMegu, stopMegu } from "./process.ts";
-import { relinkCli } from "../series.ts";
+import { relinkCli } from "../shared/series.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { select, merge, fresh, source } from "../model.ts";
-import { identify } from "../identify.ts";
+import { select, merge, fresh, source } from "../shared/model.ts";
+import { identify } from "../shared/identify.ts";
 import { copyFileSync, readFileSync, mkdirSync } from "node:fs";
 import { spawn, execFileSync } from "node:child_process";
 import { createServer } from "node:http";

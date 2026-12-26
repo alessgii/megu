@@ -12,12 +12,12 @@ import {
   WifiOff,
   X,
 } from "lucide-react";
-import { useApp } from "./app";
+import { useApp } from "./shared/app";
 import { popular, useCarousel } from "./carousel";
-import type { Airing, Anime } from "./catalog";
-import { Cover } from "./cover";
+import type { Airing, Anime } from "./shared/catalog";
+import { Cover } from "./shared/cover";
 import { explore } from "./explore";
-import { display, leader, resume, units } from "./series";
+import { display, leader, resume, units } from "./shared/series";
 import {
   Blank,
   clock,
@@ -29,7 +29,7 @@ import {
   Posters,
   Rail,
   title,
-} from "./shared";
+} from "./shared/shared";
 
 export function follows(p: ReturnType<typeof useApp>["d"]["p"], id: number) {
   const f = p.flags[id];

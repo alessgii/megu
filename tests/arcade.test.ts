@@ -15,7 +15,7 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Page } from "playwright";
 import { launch } from "./browser.ts";
-import { fresh, merge, upgrade } from "../model.ts";
+import { fresh, merge, upgrade } from "../shared/model.ts";
 import * as snake from "../arcade/snake.ts";
 import * as mines from "../arcade/mines.ts";
 import * as classic from "../arcade/classic.ts";

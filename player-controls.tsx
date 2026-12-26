@@ -12,7 +12,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { Menu, type Action } from "./episodes";
-import { time } from "./shared";
+import { time } from "./shared/shared";
 
 export const segmentNames = { op: "opening", ed: "ending", recap: "resumen" };
 

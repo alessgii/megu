@@ -18,7 +18,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { File, encrypt } from "megajs";
 import { launch } from "./browser.ts";
 import { transfer, verify } from "../download.ts";
-import { parseList } from "../list.ts";
+import { parseList } from "../shared/list.ts";
 import { explain } from "../net.ts";
 import { chooseHost } from "../remote.ts";
 import { temporary } from "./temp.ts";

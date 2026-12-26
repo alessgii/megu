@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Anime } from "./catalog";
+import type { Anime } from "./shared/catalog";
 import { rolling } from "./arcade/gestures";
-import type { Index } from "./series";
-import { picture, shuffle, type State } from "./shared";
+import type { Index } from "./shared/series";
+import { picture, shuffle, type State } from "./shared/shared";
 
 export const popular = [
   16498, 101922, 113415, 154587, 11061, 21087, 1535, 21, 127230, 20605, 20,

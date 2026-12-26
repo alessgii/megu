@@ -3,8 +3,8 @@
 import "./power.css";
 import { Power, RotateCw } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
-import { Modal } from "../modal";
-import { api } from "../shared";
+import { Modal } from "../shared/modal";
+import { api } from "../shared/shared";
 import { useDialogKeys } from "./door";
 import { useGamepad } from "./gamepad";
 

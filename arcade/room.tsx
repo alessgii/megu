@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { navigate } from "../route";
+import { navigate } from "../shared/route";
 import {
   hushed,
   light,

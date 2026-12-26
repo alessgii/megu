@@ -2,7 +2,7 @@
 import "./door.css";
 import { Gamepad2 } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
-import { Modal } from "../modal";
+import { Modal } from "../shared/modal";
 import { chime } from "./chime";
 import { useGamepad } from "./gamepad";
 import { doubtful, first, type News } from "./pads";

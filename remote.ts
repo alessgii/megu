@@ -5,7 +5,7 @@ import { addresses } from "./net.ts";
 import type { playlist, Sleep } from "./queue.ts";
 import { html, script } from "./remote-page.ts";
 import { z } from "zod";
-import { key } from "./model.ts";
+import { key } from "./shared/model.ts";
 import { mobilePlayback } from "./server/mobile-playback.ts";
 
 const command = z.discriminatedUnion("action", [

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { fresh, today } from "../model.ts";
+import { fresh, today } from "../shared/model.ts";
 import { news, open } from "../store.ts";
 import { temporary } from "./temp.ts";
 

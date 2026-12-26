@@ -1,4 +1,4 @@
-import { get } from "./net.ts";
+import { get } from "../net.ts";
 import { setTimeout as delay } from "node:timers/promises";
 export type Anime = {
   id: number;

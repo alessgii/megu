@@ -19,9 +19,9 @@ import {
 import "@fontsource-variable/manrope";
 import "@fontsource/anton/latin.css";
 import "./styles/style.css";
-import { Context, type App as Shared } from "./app";
+import { Context, type App as Shared } from "./shared/app";
 import { useArrows } from "./arrows";
-import type { Anime } from "./catalog";
+import type { Anime } from "./shared/catalog";
 import { Detail } from "./details";
 import { Downloads, pending } from "./downloads";
 import { Calendar, Explore } from "./explore";
@@ -32,14 +32,14 @@ import { outside, useOutside } from "./arcade/outside";
 import { waitGuide, watchPads } from "./arcade/pads";
 import { PowerAsk } from "./arcade/power";
 import { Outside, say, tell, useShell } from "./arcade/shell";
-import { Modal } from "./modal";
+import { Modal } from "./shared/modal";
 import { Pairing } from "./pairing";
 import { Player, type Stage } from "./player";
 import { ProfilePage } from "./profile";
 import { Recap } from "./recap";
-import { navigate, useRoute, type Place } from "./route";
+import { navigate, useRoute, type Place } from "./shared/route";
 import { useRemoteScreen } from "./screen";
-import { display, leader, marathon, numbering, resume, viewed } from "./series";
+import { display, leader, marathon, numbering, resume, viewed } from "./shared/series";
 import { Saver } from "./saver";
 import { SettingsPage } from "./settings";
 import { Sofa } from "./sofa";
@@ -52,7 +52,7 @@ import {
   type Intent,
   type Online,
   type State,
-} from "./shared";
+} from "./shared/shared";
 import { Sources, Variants } from "./sources";
 
 // Los juegos se cargan solo al entrar.

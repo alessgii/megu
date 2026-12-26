@@ -32,7 +32,7 @@ import {
   marathon,
   resume,
   viewed,
-} from "./series.ts";
+} from "./shared/series.ts";
 import { discover, type Listing, type Offer } from "./providers.ts";
 import { backup } from "./backup.ts";
 import { saves } from "./arcade/saves.ts";
@@ -58,15 +58,15 @@ import {
   explore,
   extras,
   schedule,
-} from "./catalog.ts";
-import { key, number, fresh, type Profile, today, upgrade } from "./model.ts";
+} from "./shared/catalog.ts";
+import { key, number, fresh, type Profile, today, upgrade } from "./shared/model.ts";
 import { browserData } from "./browser-data.ts";
 import { energy, kiosk } from "./energy.ts";
 import { consola } from "./ajustes-equipo.ts";
 import { copies } from "./copias.ts";
 import { shell } from "./kiosko/kiosko-shell.ts";
 import { gamepads } from "./gamepads.ts";
-import { identify } from "./identify.ts";
+import { identify } from "./shared/identify.ts";
 import type { Job } from "./download.ts";
 const port = Number(process.env.PORT || 4317);
 const localUrl = "http://127.0.0.1:" + port;

@@ -8,11 +8,11 @@ import {
   RotateCw,
   WifiOff,
 } from "lucide-react";
-import type { Anime } from "./catalog";
+import type { Anime } from "./shared/catalog";
 import type { Job } from "./download";
-import { Cover } from "./cover";
+import { Cover } from "./shared/cover";
 import { Menu } from "./episodes";
-import { display } from "./series";
+import { display } from "./shared/series";
 
 type Post = (op: string, body: unknown) => Promise<boolean>;
 type Tools = {

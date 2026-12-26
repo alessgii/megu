@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import { z } from "zod";
-import type { Anime } from "../catalog.ts";
+import type { Anime } from "../shared/catalog.ts";
 import { jkCatalog, jkVariants, pick, type Variant } from "../jkanime.ts";
-import { key } from "../model.ts";
+import { key } from "../shared/model.ts";
 import { avStreams, type Offer } from "../providers.ts";
 import { expand, session } from "../streaming.ts";
 

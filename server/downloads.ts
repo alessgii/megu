@@ -2,13 +2,13 @@ import fs from "node:fs";
 import f from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import type { Anime } from "../catalog.ts";
+import type { Anime } from "../shared/catalog.ts";
 import { transfer, forgetQuota, type Job } from "../download.ts";
 import { jkCatalog, jkVariants, pick } from "../jkanime.ts";
-import { key, number, source, select, type Source } from "../model.ts";
+import { key, number, source, select, type Source } from "../shared/model.ts";
 import { explain, Offline, online, probe as checkNetwork } from "../net.ts";
 import { Quota, resolve, type Offer } from "../providers.ts";
-import { aired, atEpisode, numbering } from "../series.ts";
+import { aired, atEpisode, numbering } from "../shared/series.ts";
 import { video } from "./playback.ts";
 
 export function downloadOperations({

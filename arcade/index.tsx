@@ -11,7 +11,7 @@ import MinesGame from "./play-mines";
 import SnakeGame from "./play-snake";
 import TetrisGame from "./play-tetris";
 import { isNative } from "./native";
-import { navigate } from "../route";
+import { navigate } from "../shared/route";
 import { hurry, played, session } from "./session";
 import ShelfPage from "./shelf";
 

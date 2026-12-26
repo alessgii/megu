@@ -1,11 +1,11 @@
 import React, { useState } from "react";
 import { ArrowLeft, Flame, ImageDown } from "lucide-react";
-import { useApp } from "./app";
-import type { Anime } from "./catalog";
-import { Cover } from "./cover";
-import { back } from "./route";
-import { leader } from "./series";
-import { genres, minutes, picture, span, title } from "./shared";
+import { useApp } from "./shared/app";
+import type { Anime } from "./shared/catalog";
+import { Cover } from "./shared/cover";
+import { back } from "./shared/route";
+import { leader } from "./shared/series";
+import { genres, minutes, picture, span, title } from "./shared/shared";
 
 const month = (key: string) => {
   const [y, m] = key.split("-").map(Number);

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useApp } from "../app";
+import { useApp } from "../shared/app";
 import { lower } from "./scores";
 
 // Preferencias pequeñas de esta pantalla; si el navegador no las guarda, no pasa nada.
