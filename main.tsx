@@ -676,6 +676,7 @@ function App() {
               <SettingsPage
                 {...{ p, post, msg }}
                 config={d.config}
+                kiosk={!!d.kiosk}
                 scanning={d.scanning}
                 report={d.report}
                 load={() => api("disk")}

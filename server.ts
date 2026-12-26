@@ -85,6 +85,8 @@ import {
 } from "./model.ts";
 import { browserData } from "./browser-data.ts";
 import { energy, kiosk } from "./energy.ts";
+import { consola } from "./consola.ts";
+import { copies } from "./copias.ts";
 import { shell } from "./shell.ts";
 import { gamepads } from "./gamepads.ts";
 import { identify } from "./identify.ts";
@@ -733,6 +735,31 @@ await consoles(app, data);
 volume(app);
 browserData(app, data);
 energy(app);
+consola(
+  app,
+  data,
+  copies(
+    data,
+    () =>
+      profiles.map((p) => ({
+        name: p.name,
+        body: backup(p, items, Object.keys(files)),
+      })),
+    (input) => {
+      const { name } = z
+        .object({ name: z.string().min(1).max(40) })
+        .parse(input);
+      // Se valida antes de crear un perfil nuevo.
+      merge(fresh(name), input, "latest");
+      let at = profiles.findIndex((p) => p.name === name);
+      if (at < 0) {
+        at = profiles.push(fresh(name)) - 1;
+        owners.push(nextOwner++);
+      }
+      absorb(at, input, "latest");
+    },
+  ),
+);
 gamepads(app);
 shell(app, data);
 app.setErrorHandler((e: any, req, res) => {

@@ -38,7 +38,7 @@ dnf -y install \
   kernel kernel-modules-extra bluez polkit dbus-tools \
   plymouth plymouth-scripts plymouth-plugin-script grubby \
   google-noto-color-emoji-fonts google-noto-sans-cjk-vf-fonts dejavu-sans-fonts \
-  openssh-server curl tar lm_sensors
+  openssh-server curl tar lm_sensors udisks2 exfatprogs ntfs-3g
 node=$(command -v node || command -v node-24) || fail "no se encontró Node"
 "$node" -e 'process.exit(+process.versions.node.split(".")[0] >= 24 ? 0 : 1)' || fail "Megu necesita Node 24"
 
@@ -92,11 +92,13 @@ fi
 say "Servicios"
 s=$opt/kiosko/sistema
 install -Dm644 "$s/megu-consola.service" /etc/systemd/system/megu-consola.service
+install -Dm644 "$s/megu-actualizar.service" /etc/systemd/system/megu-actualizar.service
+install -Dm755 "$opt/kiosko/actualizar" /usr/local/libexec/megu-actualizar
 install -Dm644 "$s/megu-consola.pam" /etc/pam.d/megu-consola
 for u in servidor navegador shell sonido; do install -Dm644 "$s/megu-$u.service" "/etc/systemd/user/megu-$u.service"; done
 install -Dm644 "$s/49-megu.rules" /etc/polkit-1/rules.d/49-megu.rules
 install -Dm644 "$s/51-megu.conf" /etc/wireplumber/wireplumber.conf.d/51-megu.conf
-command -v restorecon >/dev/null && restorecon -R /etc/systemd /etc/pam.d /etc/polkit-1 /etc/wireplumber
+command -v restorecon >/dev/null && restorecon -R /usr/local/libexec /etc/systemd /etc/pam.d /etc/polkit-1 /etc/wireplumber
 # Solo para el usuario megu, no para todos los del equipo.
 wants=$home/.config/systemd/user
 as mkdir -p "$wants/default.target.wants" "$wants/labwc-session.target.wants"

@@ -1,0 +1,55 @@
+#!/bin/bash
+# Cambia el programa por el que dejó Megu en ~/.actualizacion. Lo arranca megu-actualizar.service,
+# con la copia que instalar dejó fuera de /opt/megu: una versión nueva no puede cambiar lo que corre como root.
+# Si el nuevo no responde, vuelve el de antes. Nunca toca los datos.
+set -uo pipefail
+user=megu; opt=${MEGU_OPT:-/opt/megu}
+home=${MEGU_CASA:-$(getent passwd "$user" | cut -d: -f6)}
+from=$home/.actualizacion; fixed="sistema instalar quitar estado medir medir.ts actualizar"; url=${MEGU_URL:-http://127.0.0.1:4317}; wait=${MEGU_ESPERA:-90}
+as(){ if [[ -n ${MEGU_CASA:-} ]]; then "$@"; else runuser -u "$user" -- env "XDG_RUNTIME_DIR=/run/user/$(id -u "$user")" "$@"; fi; }
+tell(){ # sí|no, texto
+  printf '{"ok":%s,"text":"%s"}\n' "$1" "$2" | as tee "$home/datos/actualizacion.json" >/dev/null
+  echo "$2"
+}
+restart(){ as systemctl --user restart megu-servidor megu-sonido megu-shell megu-navegador; }
+alive(){
+  local age since= end=$((SECONDS + wait))
+  while ((SECONDS < end)); do
+    sleep 2
+    # No basta con el servidor, que al abrir cuenta como una señal: la página tiene que seguir dándolas.
+    if age=$(curl -fsS -m 3 "$url/pulso" 2>/dev/null) && ((age < 6000)); then
+      : "${since:=$SECONDS}"; ((SECONDS - since >= ${MEGU_FIRME:-10})) && return 0
+    else since=; fi
+  done
+  return 1
+}
+main(){
+  [[ -f $opt/.megu-kiosko ]] || { tell false "Falta instalar Megu en este equipo."; return 1; }
+  for f in megu.tar.gz dist.tar.gz; do
+    [[ -f $from/$f ]] || { tell false "La actualización llegó incompleta."; return 1; }
+  done
+  rm -rf "$opt.nuevo"; mkdir -p "$opt.nuevo"
+  # Los lee el usuario megu, que es quien los dejó: root no abre nada de su carpeta.
+  if ! { as cat "$from/megu.tar.gz" | tar -xz -C "$opt.nuevo" --no-same-owner &&
+         as cat "$from/dist.tar.gz" | tar -xz -C "$opt.nuevo" --no-same-owner &&
+         [[ -f $opt.nuevo/server.ts && -f $opt.nuevo/dist/index.html && -d $opt.nuevo/node_modules ]]; }; then
+    rm -rf "$opt.nuevo"; tell false "La actualización está dañada. Sigue la versión de antes."; return 1
+  fi
+  # Los servicios y lo que se ejecuta con sudo solo los cambia instalar.
+  for f in $fixed; do
+    diff -rq --no-dereference "$opt/kiosko/$f" "$opt.nuevo/kiosko/$f" >/dev/null 2>&1 && continue
+    rm -rf "$opt.nuevo"; tell false "Esta versión también cambia el sistema: hay que ejecutar instalar una vez."; return 1
+  done
+  chmod -R u=rwX,go=rX "$opt.nuevo"; touch "$opt.nuevo/.megu-kiosko"
+  rm -rf "$opt.viejo"; mv "$opt" "$opt.viejo" && mv "$opt.nuevo" "$opt"
+  command -v restorecon >/dev/null && restorecon -R "$opt"
+  restart
+  if alive; then
+    rm -rf "$opt.viejo"; as rm -rf "$from"; tell true "Megu se actualizó."
+  else
+    rm -rf "$opt.malo"; mv "$opt" "$opt.malo"; mv "$opt.viejo" "$opt"; rm -rf "$opt.malo"; as rm -rf "$from"
+    restart; tell false "La versión nueva no arrancó. Ha vuelto la de antes."; return 1
+  fi
+}
+# Entero en memoria antes de empezar: este archivo se sustituye a mitad.
+main "$@"; exit

@@ -1,6 +1,16 @@
 // El usuario de la consola puede apagar y reiniciar. Dormir o cambiar el arranque, no.
 polkit.addRule(function (action, subject) {
   if (subject.user !== "megu") return polkit.Result.NOT_HANDLED;
+  // El Wi-Fi y la memoria USB, desde Configuración.
+  if (/^org\.freedesktop\.NetworkManager\.(network-control|wifi\.scan|enable-disable-wifi|settings\.modify\.(system|own))$/.test(action.id))
+    return polkit.Result.YES;
+  if (/^org\.freedesktop\.udisks2\.filesystem-(mount|mount-other-seat|unmount-others)$/.test(action.id))
+    return polkit.Result.YES;
+  // Solo puede pedir su propia actualización, ningún otro servicio.
+  if (action.id === "org.freedesktop.systemd1.manage-units")
+    return action.lookup("unit") === "megu-actualizar.service" && action.lookup("verb") === "start"
+      ? polkit.Result.YES
+      : polkit.Result.NOT_HANDLED;
   if (action.id.indexOf("org.freedesktop.login1.") !== 0)
     return polkit.Result.NOT_HANDLED;
   var yes = ["power-off", "power-off-multiple-sessions", "reboot", "reboot-multiple-sessions"];

@@ -1,0 +1,7 @@
+[Unit]
+Description=Pone la versión de Megu que trajo la memoria USB
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /usr/local/libexec/megu-actualizar
+TimeoutStartSec=600

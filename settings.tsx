@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { ConsolePanels } from "./equipo";
 import { Modal } from "./modal";
 import type { Profile } from "./model";
 import { api } from "./shared";
@@ -150,7 +151,9 @@ export function SettingsPage({
   load,
   post,
   msg,
+  kiosk,
 }: {
+  kiosk: boolean;
   config: Config;
   p: Profile;
   scanning: boolean;
@@ -460,6 +463,7 @@ export function SettingsPage({
           Probar ahora
         </button>
       </section>
+      {kiosk && <ConsolePanels />}
       <section className="panel">
         <h2>Teclas del reproductor</h2>
         <dl className="shortcuts">

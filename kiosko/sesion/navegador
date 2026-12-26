@@ -11,7 +11,20 @@ mkdir -p "$profile"
 # Tras un corte de luz o un cambio de nombre del equipo, Chromium creería que el perfil está en uso.
 pgrep -f -- "--user-data-dir=$profile" >/dev/null || rm -f "$profile"/Singleton{Lock,Socket,Cookie}
 
+# Tamaño e imagen elegidos en Configuración. La TV se ve de lejos: por defecto, más grande y a 1080p.
+elegido(){ sed -n "s/^$1=//p" "${MEGU_DATA:-$HOME/datos}/pantalla" 2>/dev/null | head -n 1; }
+escala=$(elegido escala); [[ $escala =~ ^(100|125|150)$ ]] || escala=125
+if command -v wlr-randr >/dev/null; then
+  salida=$(wlr-randr 2>/dev/null | awk '/^[^ ]/{print $1; exit}')
+  if [[ -n $salida ]]; then
+    if [[ $(elegido modo) == tele ]]; then wlr-randr --output "$salida" --preferred
+    # La de 60 Hz si la hay; si la TV no tiene 1080p se queda como está.
+    else wlr-randr --output "$salida" --mode 1920x1080@60 || wlr-randr --output "$salida" --mode 1920x1080; fi 2>/dev/null || true
+  fi
+fi
+
 flags=(
+  "--force-device-scale-factor=$((escala / 100)).$(printf %02d $((escala % 100)))"
   --ozone-platform=wayland --kiosk
   "--user-data-dir=$profile"
   --no-first-run --no-default-browser-check --password-store=basic

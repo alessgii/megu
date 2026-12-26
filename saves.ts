@@ -28,7 +28,7 @@ export function saves(data: string) {
       .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
       .sort();
   return {
-    list: () => list(),
+    list: (from = root) => list(from),
     // Una al día como mucho, y solo si algo cambió: así las siete que quedan son siete momentos distintos.
     copy(day: string) {
       const now = list(),

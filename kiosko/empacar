@@ -18,6 +18,8 @@ echo "Programa…"
 git -C "$repo" archive HEAD | tar -x -C "$work"
 (cd "$work" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund --prefer-offline --silent)
 # Sin permisos ni enlaces, para que quepa también en un USB con FAT o exFAT.
+printf '{"commit":"%s","date":"%s"}\n' "$(git -C "$repo" rev-parse --short HEAD)" "$(git -C "$repo" log -1 --format=%cI)" > "$work/version.json"
+cp "$work/version.json" "$out/version.json"
 tar -C "$work" -czf "$out/programa/megu.tar.gz" .
 tar -C "$repo" -czf "$out/programa/dist.tar.gz" dist
 
@@ -33,4 +35,6 @@ if [[ ${2:-} == --con-anime && -d $anime ]]; then
   mkdir "$out/anime"; cp -r --reflink=auto "$anime/." "$out/anime/"
 fi
 sync
-echo "Listo en $out. En el mini PC: sudo bash instalar"
+echo "Listo en $out."
+echo "La primera vez, en el mini PC: sudo bash instalar"
+echo "Después, desde la TV: Configuración, Memoria USB, Actualizar Megu"
