@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   Download,
@@ -289,6 +289,7 @@ function AddList({
   );
 }
 
+const natural = new Intl.Collator("es", { numeric: true });
 export function ProfilePage({
   recap,
   online,
@@ -329,18 +330,23 @@ export function ProfilePage({
       .catch(() => {});
   }, []);
   const close = () => show("");
-  const history = new Map<number, string[]>();
-  for (const k of Object.keys(p.watch)
-    .filter((k) => p.watch[k].seen || p.watch[k].pos > 0)
-    .sort(
-      (x, y) =>
-        p.watch[y].at - p.watch[x].at ||
-        // Marcados a la vez: el último es el capítulo más alto.
-        y.localeCompare(x, "es", { numeric: true }),
-    )) {
-    const id = +k.split(":")[0];
-    if (items[id]) history.set(id, [...(history.get(id) || []), k]);
-  }
+  const history = useMemo(() => {
+    const found = new Map<number, string[]>();
+    for (const k of Object.keys(p.watch)
+      .filter((k) => p.watch[k].seen || p.watch[k].pos > 0)
+      .sort(
+        (x, y) =>
+          p.watch[y].at - p.watch[x].at ||
+          // Marcados a la vez: el último es el capítulo más alto.
+          natural.compare(y, x),
+      )) {
+      const id = +k.split(":")[0],
+        row = found.get(id);
+      if (row) row.push(k);
+      else if (items[id]) found.set(id, [k]);
+    }
+    return found;
+  }, [p.watch, items]);
   const seen = Object.keys(p.watch).filter(finished).length,
     seconds = Object.values(p.watch).reduce((n, w) => n + w.seconds, 0),
     total = Object.keys(p.watch)

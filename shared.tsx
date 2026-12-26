@@ -194,7 +194,7 @@ export function Rail({
     const box = ref.current;
     if (box) set(box.scrollWidth > box.clientWidth + 1);
   };
-  useEffect(check);
+  useEffect(check, [React.Children.toArray(children).length]);
   useEffect(() => {
     const observer = new ResizeObserver(check);
     observer.observe(ref.current!);
