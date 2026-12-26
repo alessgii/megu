@@ -189,7 +189,8 @@ export async function consoles(app: FastifyInstance, data: string) {
             yield part;
           }
         },
-        fs.createWriteStream(tmp),
+        // Con `flush` está en el disco antes de sustituir lo anterior: un apagón no la vacía.
+        fs.createWriteStream(tmp, { flush: true }),
       );
       if (!size) throw new Bad("El archivo está vacío");
       return tmp;
