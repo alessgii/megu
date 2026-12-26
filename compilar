@@ -1,0 +1,17 @@
+#!/bin/bash
+# Compila Megu y reinicia el servidor. Si la compilación falla, todo sigue como estaba.
+set -eu
+cd "$(dirname "$(realpath "$0")")"
+export PATH="/usr/local/bin:$PATH"
+npm run build
+if systemctl --user is-active --quiet megu-local; then
+  systemctl --user restart megu-local
+fi
+# Espera a que conteste, o lo arranca si estaba apagado.
+for i in {1..60}; do
+  curl -fsS http://127.0.0.1:4317/state -o /dev/null 2>/dev/null && break
+  systemctl --user is-active --quiet megu-local || break
+  sleep .2
+done
+./megu --server
+echo "Listo. Recarga Megu en el navegador."

@@ -4,7 +4,7 @@ Aplicación local para Fedora. Inicia con `./megu` o desde el menú de GNOME. El
 
 ## Instalación reproducible
 
-Necesitas Node 24, npm, curl, FFmpeg con ffprobe y MPV. Desde el proyecto ejecuta `npm ci`, `node refresh.ts`, `npm run build` y `./megu`. El segundo paso prepara el catálogo inicial y requiere internet. Puedes omitirlo si conservas data/. Para actualizar las fichas destacadas vuelve a ejecutarlo y reinicia el servidor. Si mueves el proyecto cambia Exec e Icon de megu.desktop. Las fuentes web se sirven localmente.
+Necesitas Node 24, npm, curl, FFmpeg con ffprobe y MPV. Desde el proyecto ejecuta `npm ci`, `node refresh.ts`, `npm run build` y `./megu`. El segundo paso prepara el catálogo inicial y requiere internet. Puedes omitirlo si conservas data/. Después de cambiar el código, `./compilar` compila y reinicia el servidor. Para actualizar las fichas destacadas vuelve a ejecutarlo y reinicia el servidor. Si mueves el proyecto cambia Exec e Icon de megu.desktop. Las fuentes web se sirven localmente.
 
 ## Biblioteca
 
