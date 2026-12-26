@@ -502,6 +502,61 @@ class Port:
         shutil.rmtree(here, ignore_errors=True)
         os.rename(fresh, here)
 
+    def unseen(self, order, home, ready, patience):
+        """Un paso con ventanas, en una pantalla que no se ve."""
+        env = self.env(home) | {"WLR_BACKENDS": "headless", "LABWC_UPDATE_ACTIVATION_ENV": "0", "SDL_AUDIODRIVER": "dummy"}
+        # Las bibliotecas de un juego son para él: con ellas labwc no arranca.
+        libraries = env.pop("LD_LIBRARY_PATH", "")
+        if libraries:
+            order = shlex.join(["env", "LD_LIBRARY_PATH=" + libraries, *shlex.split(order)])
+        self.step(["labwc", "-C", self.compositor, "-S", order], ready, patience, cwd=home, env=env)
+
+    def jumps(self):
+        """En Smash se salta con los botones C, que son el palito derecho. También con X y con Y, como en los siguientes.
+
+        Se hace una vez: si después alguien los cambia en el juego, se quedan como los deje.
+        """
+        mark, file = os.path.join(self.home, ".botones"), os.path.join(self.home, self.config)
+        if os.path.exists(mark):
+            return
+
+        def known(where):
+            try:
+                found = json.loads(read(where) or "{}")
+                pads = found["CVars"]["gControllers"]
+                return found if all(pads[f"Port{n}"]["HasConfig"] for n in range(1, 5)) else None
+            except (ValueError, KeyError, TypeError):
+                return None
+
+        settings = known(file)
+        if not settings:
+            # Los de siempre los escribe el juego al abrirse por primera vez: se le deja hacerlo aparte.
+            fresh = os.path.join(self.home, ".nuevo")
+            shutil.rmtree(fresh, ignore_errors=True)
+            os.makedirs(fresh, mode=0o700)
+            os.symlink(os.path.join(self.home, self.data), os.path.join(fresh, self.data))
+            share = os.path.join(self.inside, "usr/share/BattleShip")
+            order = f"cd {shlex.quote(share)} && exec " + shlex.join(["setpriv", "--pdeathsig", "KILL", *self.command()])
+            seen = []
+            self.unseen(shlex.join(["sh", "-c", order]), fresh, lambda: seen.append(known(os.path.join(fresh, self.config))) or seen[-1], 20)
+            shutil.rmtree(fresh, ignore_errors=True)
+            settings = seen and seen[-1]
+            if not settings:
+                # Sin esto se juega igual.
+                return
+        pads = settings["CVars"]["gControllers"]
+        for player in range(4):
+            buttons = pads[f"Port{player + 1}"].setdefault("Buttons", {})
+            for button in (2, 3):
+                name = f"P{player}-B8-SDLB{button}"
+                pads.setdefault("ButtonMappings", {})[name] = {
+                    "Bitmask": 8, "ButtonMappingClass": "SDLButtonToButtonMapping", "SDLControllerButton": button,
+                }  # fmt: skip
+                if name not in buttons.get("8ButtonMappingIds", ""):
+                    buttons["8ButtonMappingIds"] = buttons.get("8ButtonMappingIds", "") + name + ","
+        write(file, json.dumps(settings, indent=4))
+        write(mark, "X y Y saltan\n")
+
     def extract(self):
         """Los datos del cartucho. Los hace el propio programa, y valen mientras no cambie."""
         mark = os.path.join(self.home, ".version")
@@ -529,8 +584,7 @@ class Port:
                 os.symlink(self.rom, os.path.join(fresh, "cartucho.z64"))
                 open_ = [sys.executable, "-I", os.path.join(os.path.dirname(os.path.abspath(__file__)), "contesta.py"), *self.command()]
             order = shlex.join(["setpriv", "--pdeathsig", "KILL", *open_])
-            env = self.env(fresh) | {"WLR_BACKENDS": "headless", "LABWC_UPDATE_ACTIVATION_ENV": "0", "SDL_AUDIODRIVER": "dummy"}
-            self.step(["labwc", "-C", self.compositor, "-S", order], lambda: whole(made), 600, cwd=fresh, env=env)
+            self.unseen(order, fresh, lambda: whole(made), 600)
         if not whole(made):
             raise Failed(f"No se pudo preparar {self.title}")
         os.replace(made, os.path.join(self.home, self.data))
@@ -564,12 +618,12 @@ class Port:
         before = json.dumps(settings)
         window = settings.setdefault("Window", {})
         window.setdefault("Fullscreen", {})["Enabled"] = True
+        # Si un día no encuentran el sonido, se quedan mudos para siempre: que lo busquen cada vez.
+        if window.get("AudioBackend") == "null":
+            del window["AudioBackend"]
         if self.name == "ghostship":
             # Se conecta al abrir a un servidor de sus autores, para mods y juego en línea. Aquí no hace falta.
             settings.setdefault("CVars", {}).setdefault("gDeveloperTools", {}).setdefault("Satella", 0)
-            # Si un día no encuentra el sonido, se queda mudo para siempre: que lo busque cada vez.
-            if window.get("AudioBackend") == "null":
-                del window["AudioBackend"]
         if json.dumps(settings) != before:
             write(file, json.dumps(settings, indent=4))
 
@@ -577,6 +631,8 @@ class Port:
         os.makedirs(self.home, mode=0o700, exist_ok=True)
         self.unpack()
         self.extract()
+        if self.name == "battleship":
+            self.jumps()
         self.settle(self.home)
         if self.closing:
             raise Failed("Se ha cancelado")

@@ -182,6 +182,11 @@ except motores.Failed as why:
     assert "BattleShip" in str(why)
 with open(ports + "/BattleShip.AppImage", "w") as f:
     f.write(IMAGE)
+# Los botones que Smash escribe al abrirse por primera vez.
+BUTTONS = {f"Port{n}": {"HasConfig": 1, "Buttons": {"8ButtonMappingIds": "suyo,"}} for n in range(1, 5)}
+os.makedirs(home)
+with open(home + "/BattleShip.cfg.json", "w") as f:
+    json.dump({"CVars": {"suyo": 1, "gControllers": BUTTONS}}, f)
 g, end, slow = port()
 assert not wait(g.wake) and slow
 assert not os.access(ports + "/BattleShip.AppImage", os.X_OK), "el suyo no se toca"
@@ -211,6 +216,19 @@ assert not wait(g.wake) and not slow
 assert "suyo" in open(home + "/BattleShip.cfg.json").read()
 assert open(tmp + "/veces").read().count("abierto") == 1
 wait(lambda done: (end.append(done), g.close()))
+# X y Y saltan en Smash; cambiados después en el juego, no se tocan.
+file = home + "/BattleShip.cfg.json"
+os.unlink(home + "/.botones")
+with open(file, "w") as f:
+    json.dump({"CVars": {"suyo": 1, "gControllers": BUTTONS}}, f)
+g.jumps()
+kept = json.loads(open(file).read())["CVars"]
+assert kept["suyo"] == 1 and kept["gControllers"]["Port2"]["Buttons"]["8ButtonMappingIds"] == "suyo,P1-B8-SDLB2,P1-B8-SDLB3,"
+assert kept["gControllers"]["ButtonMappings"]["P3-B8-SDLB3"]["SDLControllerButton"] == 3
+with open(file, "w") as f:
+    f.write("{}")
+g.jumps()
+assert open(file).read() == "{}"
 # Ghostship no se conecta a nada, y un día sin sonido no lo deja mudo. Lo demás no se toca.
 g.name, g.config = "ghostship", "ghostship.cfg.json"
 with open(home + "/ghostship.cfg.json", "w") as f:

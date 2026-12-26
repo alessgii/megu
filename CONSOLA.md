@@ -163,6 +163,7 @@ No es un emulador: cada juego es un programa propio, recompilado para PC. Megu r
 - No aceptan órdenes. Con la guía abierta el programa queda congelado (`SIGSTOP`) y al cerrarla sigue. No se ofrece guardar, reiniciar ni dejar en pausa: se guarda dentro del juego, y la guía lo avisa antes de cerrar.
 - Si Shell se cae, el juego se corta: congelado no podría cerrarse por las buenas. 2 Ship 2 Harkinian, BattleShip y Ghostship fallan al cerrarse por las buenas, y el primero enseña un aviso que solo quita el ratón: como escriben la partida al guardar, se cortan sin pedírselo.
 - El mando lo leen ellos, sin pasar por hidraw para que la guía pueda quedárselo. El SDL de BattleShip es antiguo y toma el palito derecho de algunos (el GameSir G7 Pro) por los gatillos: Shell le dice los ejes al abrir. A uno así que llegue con Smash ya abierto no le vale; hay que abrirlo otra vez.
+- En Smash, X y Y también saltan: se añade una vez a sus botones, para los cuatro jugadores.
 
 Probado en la laptop, en una pantalla oculta: preparar los cuatro desde cero, abrir a pantalla completa, congelar, seguir, cerrar y volver al mismo cartucho. Entre 130 y 240 MB de memoria.
 
