@@ -1,6 +1,6 @@
 import { useEffect } from "react";
-import { useGamepad } from "./arcade/gamepad";
-import { back } from "./shared/route";
+import { useGamepad } from "../arcade/gamepad";
+import { back } from "../shared/route";
 
 // Las flechas de los carruseles son para el ratón: con el teclado se avanza tarjeta a tarjeta.
 const controls =

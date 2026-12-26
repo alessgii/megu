@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { FolderSearch, Heart, SearchX, WifiOff } from "lucide-react";
-import { useApp } from "./shared/app";
-import type { Anime } from "./shared/catalog";
+import { useApp } from "../shared/app";
+import type { Anime } from "../shared/catalog";
 import { popular } from "./carousel";
-import { navigate } from "./shared/route";
-import { api, Blank, Posters, statuses, title } from "./shared/shared";
+import { navigate } from "../shared/route";
+import { api, Blank, Posters, statuses, title } from "../shared/shared";
 
 const plainText = (s: string) =>
   s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();

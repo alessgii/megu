@@ -9,13 +9,13 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import type { Anime } from "./shared/catalog";
-import type { Profile } from "./shared/model";
-import { parseList, type Entry } from "./shared/list";
-import { Cover } from "./shared/cover";
-import { Modal } from "./shared/modal";
-import { display } from "./shared/series";
-import { minutes, span } from "./shared/shared";
+import type { Anime } from "../shared/catalog";
+import type { Profile } from "../shared/model";
+import { parseList, type Entry } from "../shared/list";
+import { Cover } from "../shared/cover";
+import { Modal } from "../shared/modal";
+import { display } from "../shared/series";
+import { minutes, span } from "../shared/shared";
 
 type Post = (op: string, body: unknown) => Promise<boolean>;
 const count = (n: number, one: string, many: string) =>

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { api } from "./shared/shared";
+import { api } from "../shared/shared";
 
 // Esta pantalla atiende las órdenes del control remoto e informa de lo que reproduce.
 export function useRemoteScreen(screen: {

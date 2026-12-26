@@ -3,7 +3,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowBigUp, Check, Delete, Eye, EyeOff, Space } from "lucide-react";
-import { Modal } from "./shared/modal";
+import { Modal } from "../shared/modal";
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
 // React escucha el cambio de verdad, no la propiedad.

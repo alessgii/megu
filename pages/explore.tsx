@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import { CalendarDays, Dices, LoaderCircle, WifiOff } from "lucide-react";
-import { useApp } from "./shared/app";
-import type { Anime } from "./shared/catalog";
-import { Cover } from "./shared/cover";
+import { useApp } from "../shared/app";
+import type { Anime } from "../shared/catalog";
+import { Cover } from "../shared/cover";
 import { follows } from "./home";
-import { display } from "./shared/series";
-import { api, Blank, clock, formats, genres, Posters, title } from "./shared/shared";
+import { display } from "../shared/series";
+import { api, Blank, clock, formats, genres, Posters, title } from "../shared/shared";
 
 type Filters = {
   genres: string[];

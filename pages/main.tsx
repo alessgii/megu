@@ -18,28 +18,28 @@ import {
 } from "lucide-react";
 import "@fontsource-variable/manrope";
 import "@fontsource/anton/latin.css";
-import "./styles/style.css";
-import { Context, type App as Shared } from "./shared/app";
+import "../styles/style.css";
+import { Context, type App as Shared } from "../shared/app";
 import { useArrows } from "./arrows";
-import type { Anime } from "./shared/catalog";
+import type { Anime } from "../shared/catalog";
 import { Detail } from "./details";
 import { Downloads, pending } from "./downloads";
 import { Calendar, Explore } from "./explore";
 import { Home } from "./home";
 import { Library, MyList, SearchPage } from "./lists";
-import { Door, PadNews } from "./arcade/door";
-import { outside, useOutside } from "./arcade/outside";
-import { waitGuide, watchPads } from "./arcade/pads";
-import { PowerAsk } from "./arcade/power";
-import { Outside, say, tell, useShell } from "./arcade/shell";
-import { Modal } from "./shared/modal";
+import { Door, PadNews } from "../arcade/door";
+import { outside, useOutside } from "../arcade/outside";
+import { waitGuide, watchPads } from "../arcade/pads";
+import { PowerAsk } from "../arcade/power";
+import { Outside, say, tell, useShell } from "../arcade/shell";
+import { Modal } from "../shared/modal";
 import { Pairing } from "./pairing";
-import { Player, type Stage } from "./player/player";
+import { Player, type Stage } from "../player/player";
 import { ProfilePage } from "./profile";
 import { Recap } from "./recap";
-import { navigate, useRoute, type Place } from "./shared/route";
+import { navigate, useRoute, type Place } from "../shared/route";
 import { useRemoteScreen } from "./screen";
-import { display, leader, marathon, numbering, resume, viewed } from "./shared/series";
+import { display, leader, marathon, numbering, resume, viewed } from "../shared/series";
 import { Saver } from "./saver";
 import { SettingsPage } from "./settings";
 import { Sofa } from "./sofa";
@@ -52,11 +52,11 @@ import {
   type Intent,
   type Online,
   type State,
-} from "./shared/shared";
+} from "../shared/shared";
 import { Sources, Variants } from "./sources";
 
 // Los juegos se cargan solo al entrar.
-const arcade = () => import("./arcade/index");
+const arcade = () => import("../arcade/index");
 const Arcade = lazy(arcade);
 
 type News = Partial<State> & { token: string; cards?: State["items"] };

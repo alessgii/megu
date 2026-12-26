@@ -20,6 +20,8 @@
     "arcade/*.tsx",
     "kiosko/**/*.ts",
     "kiosko/**/*.tsx",
+    "pages/*.ts",
+    "pages/*.tsx",
     "player/*.ts",
     "player/*.tsx",
     "server/**/*.ts",

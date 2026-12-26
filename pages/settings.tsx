@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { ConsolePanels } from "./equipo";
-import { Modal } from "./shared/modal";
-import type { Profile } from "./shared/model";
-import { api } from "./shared/shared";
+import { Modal } from "../shared/modal";
+import type { Profile } from "../shared/model";
+import { api } from "../shared/shared";
 
 type Post = (op: string, body: unknown) => Promise<boolean>;
 type Config = {

@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { Download, X } from "lucide-react";
-import { Modal } from "./shared/modal";
-import type { Source } from "./shared/model";
-import { api, type Choice, type Intent, type Props } from "./shared/shared";
+import { Modal } from "../shared/modal";
+import type { Source } from "../shared/model";
+import { api, type Choice, type Intent, type Props } from "../shared/shared";
 
 export function Variants({
   intent,

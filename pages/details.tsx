@@ -11,10 +11,10 @@ import {
   Plus,
   Star,
 } from "lucide-react";
-import { useApp } from "./shared/app";
-import { EpisodeRow, Menu, Ranges, span as size } from "./player/episodes";
+import { useApp } from "../shared/app";
+import { EpisodeRow, Menu, Ranges, span as size } from "../player/episodes";
 import { Offline } from "./explore";
-import { back, navigate } from "./shared/route";
+import { back, navigate } from "../shared/route";
 import {
   aired,
   display,
@@ -28,7 +28,7 @@ import {
   serial,
   series,
   units,
-} from "./shared/series";
+} from "../shared/series";
 import {
   airing,
   api,
@@ -47,7 +47,7 @@ import {
   statuses,
   title,
   type Intent,
-} from "./shared/shared";
+} from "../shared/shared";
 
 type Offers = Record<string, { provider: string; thumbnail?: string }>;
 type Found = {

@@ -15,7 +15,7 @@ import type { Action } from "./episodes";
 import { PlayerControls, segmentNames as names } from "./player-controls";
 import { useSubtitleDelay } from "./player-subtitles";
 import { aired, complete, display, episodeMeta, episodes } from "../shared/series";
-import { language } from "../settings";
+import { language } from "../pages/settings";
 import { api, clock, empty, picture, time, title, type Online } from "../shared/shared";
 
 type Track = {

@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import type { Anime } from "./shared/catalog";
-import { useApp } from "./shared/app";
-import { Cover } from "./shared/cover";
-import { leader } from "./shared/series";
-import { clock, genres, picture, shuffle, title, type State } from "./shared/shared";
+import type { Anime } from "../shared/catalog";
+import { useApp } from "../shared/app";
+import { Cover } from "../shared/cover";
+import { leader } from "../shared/series";
+import { clock, genres, picture, shuffle, title, type State } from "../shared/shared";
 
 // KonoSuba, Re:Zero y Jigokuraku: salen más que el resto.
 const beloved = [21202, 21355, 128893];

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import qrcode from "qrcode-generator";
-import { Modal } from "./shared/modal";
-import { api } from "./shared/shared";
+import { Modal } from "../shared/modal";
+import { api } from "../shared/shared";
 
 // Dibujado como un solo trazo: nítido a cualquier tamaño y sin salir del equipo.
 function Code({ text }: { text: string }) {
