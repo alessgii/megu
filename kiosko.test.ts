@@ -11,6 +11,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { setTimeout as sleep } from "node:timers/promises";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test, { type TestContext } from "node:test";
@@ -988,8 +989,15 @@ test("guía sobre un juego nativo: guarda, reinicia, sigue y cierra", async (t) 
       JSON.stringify([{ id: "snake", at: Date.now() }]),
     );
   });
+  // La página tarda más de lo que la guía espera: sus recientes llegan con ella ya puesta.
+  await over.route("**/shell/encima", async (r) => {
+    if (r.request().method() === "POST") await sleep(700);
+    await r.continue();
+  });
+  const joined = p.waitForResponse(/\/shell\/pagina\?/);
   await p.goto(base + "?pantalla=consola");
   await p.locator("header").waitFor();
+  await joined;
   await ring();
   await row("Recientes").click();
   await guide

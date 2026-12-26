@@ -369,7 +369,12 @@ function Over() {
         // De un programa ajeno no se salta a un juego; de un juego nativo, sí.
         const { ["arcade-recent"]: played, ...store } = what.store;
         if (game.current && played) store["arcade-recent"] = played;
-        if (over.current)
+        const o = now.current;
+        // La página contestó tarde y la guía ya está puesta: se completa sin moverla.
+        if (o?.app && o.app === over.current) {
+          if (Object.keys(store).length) take(store);
+          set((now.current = { ...o, photo: { ...o.photo, store } }));
+        } else if (over.current)
           show({
             photo: { ...blank, store },
             app: over.current,
