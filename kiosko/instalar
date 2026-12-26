@@ -21,7 +21,8 @@ say "Paquetes"
 # RPM Fusion trae los códecs completos, por si algún vídeo no lo decodifica la gráfica.
 rpm -q rpmfusion-free-release >/dev/null || dnf -y install \
   "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$VERSION_ID.noarch.rpm"
-# kernel-modules-extra lleva xpad, el controlador de los mandos.
+# kernel-modules-extra lleva xpad, el controlador de los mandos. Un Fedora mínimo tampoco trae
+# el Wi-Fi ni el firmware de las tarjetas de Intel, Realtek y MediaTek, que también es el del Bluetooth.
 dnf -y install \
   labwc chromium xorg-x11-server-Xwayland wlr-randr \
   nodejs24 nodejs24-bin ffmpeg-free libavcodec-freeworld \
@@ -32,6 +33,8 @@ dnf -y install \
   gtk4 gtk4-layer-shell webkitgtk6.0 \
   retroarch libretro-pcsx-rearmed \
   libglvnd-opengl libX11 libX11-xcb alsa-lib \
+  NetworkManager-wifi wpa_supplicant wireless-regdb \
+  iwlwifi-mvm-firmware iwlbluetooth-firmware realtek-firmware mt7xxx-firmware \
   kernel kernel-modules-extra bluez polkit dbus-tools \
   plymouth plymouth-scripts plymouth-plugin-script grubby \
   google-noto-color-emoji-fonts google-noto-sans-cjk-vf-fonts dejavu-sans-fonts \

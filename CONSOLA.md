@@ -74,7 +74,7 @@ Los motores nativos son RetroArch, para PS1, y un programa por juego en Nintendo
 - Los ajustes del arcade, los recientes y las partidas a medias de los clásicos vivían solo en el navegador. Ahora también van a `data/navegador`. Los récords ya estaban en `data/`.
 - **`xpad` no viene en un Fedora mínimo**: está en `kernel-modules-extra`, y el instalador lo pone.
 - Las partidas de todas las consolas se copian una vez al día, si cambiaron, en `data/copias/partidas/<fecha>/`, y quedan las siete últimas. Está en el mismo disco: para guardarlas fuera, Perfil → **Guardar partidas**. Para recuperar una, con el juego cerrado, se copia su archivo a la misma ruta dentro de `data/roms/partidas/`. `empacar` lleva las partidas, pero no `data/copias`.
-- `instalar` necesita internet. Con datos en el mini PC, repetirlo no lleva los juegos nuevos. Los datos viajan en un solo archivo: si pasa de 4 GB, el USB no puede ser FAT32.
+- `instalar` necesita internet, mejor por cable: el Wi-Fi puede no funcionar hasta que termine y se reinicie. Descarga hasta 2 GB y ocupa unos 4. Después, `sudo nmcli --ask device wifi connect NOMBRE` conecta el Wi-Fi. Con datos en el mini PC, repetirlo no lleva los juegos nuevos. Los datos viajan en un solo archivo: si pasa de 4 GB, el USB no puede ser FAT32.
 - `megu-shell` es otro servicio del usuario, junto al navegador.
 - El volumen de una salida nueva es 0,064 en WirePlumber, el 40 % de la barra. Se sube al 80 %.
 - Las fuentes que solo abre MPV no funcionan en el kiosko.
