@@ -46,7 +46,7 @@ import { volume } from "./volume.ts";
 import { addList, entry } from "./merge-list.ts";
 import Fastify from "fastify";
 import statics from "@fastify/static";
-import { DatabaseSync } from "node:sqlite";
+import { news, open } from "./store.ts";
 import { z } from "zod";
 import fs from "node:fs";
 import f from "node:fs/promises";
@@ -119,32 +119,27 @@ process.on("unhandledRejection", (e) =>
   console.error("Error en segundo plano", e),
 );
 const run = promisify(execFile);
-const db = new DatabaseSync(data + "/megu.sqlite");
-db.exec(
-  "PRAGMA journal_mode=WAL;CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY,v TEXT)",
-);
-function get<T>(k: string, d: T): T {
-  const row = db.prepare("SELECT v FROM kv WHERE k=?").get(k);
-  return row ? JSON.parse(String(row.v)) : d;
-}
-// Cambia con el catálogo: la página solo lo vuelve a pedir cuando hace falta.
-let revision = Date.now();
+const base = open(data + "/megu.sqlite"),
+  { db, get } = base,
+  told = news();
 function save(k: string, v: unknown) {
-  if (k === "items") revision++;
-  db.prepare("INSERT OR REPLACE INTO kv VALUES(?,?)").run(k, JSON.stringify(v));
+  if (k === "items") told.changed(base.saveItems(items));
+  else if (k === "profiles") base.saveProfiles(profiles);
+  else base.save(k, v);
 }
 const seed: Anime[] = fs.existsSync(data + "/discover.json")
   ? JSON.parse(fs.readFileSync(data + "/discover.json", "utf8"))
   : [];
-const items: Record<number, Anime> = {
-  ...Object.fromEntries(seed.map((a) => [a.id, a])),
-  ...get<Record<number, Anime>>("items", {}),
-};
-const config = get("config", {
+const items = base.items(seed);
+const config = get<{
+  root: string;
+  limit: number;
+  follow?: "off" | "night" | "always";
+}>("config", {
   root: path.join(homedir(), "Vídeos", "Megu"),
   limit: 2,
 });
-const profiles = get<Profile[]>("profiles", [fresh("Ales")]);
+const profiles = base.profiles([fresh("Ales")]);
 for (const p of profiles) upgrade(p);
 let active = get("active", 0);
 if (!profiles[active]) active = 0;
@@ -154,7 +149,11 @@ let nextOwner = owners.length;
 const files = get<Record<string, string>>("files", {});
 const jobs = get<Job[]>("jobs", []);
 const workers = new Map<string, AbortController>();
-const commit = () => save("jobs", jobs);
+let noted = 0;
+const commit = () => {
+  noted = Date.now();
+  save("jobs", jobs);
+};
 for (const j of jobs)
   if (["Descargando", "Verificando"].includes(j.state)) j.state = "En cola";
 const inside = (root: string, p: string) => p.startsWith(root + "/");
@@ -279,7 +278,8 @@ setInterval(() => {
       online()
     )
       void work(j);
-  if (workers.size) commit();
+  // Los avances viven en memoria; cada cambio de estado ya se guarda al momento.
+  if (workers.size && Date.now() - noted > 5000) commit();
 }, 750);
 const durations = get<Record<string, number>>("durations", {});
 async function probe(k: string, file: string) {
@@ -860,11 +860,9 @@ app.get("/pulso", async (_, res) =>
 app.get("/state", async (req) => {
   looked = Date.now();
   if (req.headers["sec-fetch-site"] === "same-origin") pulse = looked;
-  return snapshot((req.query as any).items);
+  return told.since((req.query as any).since, snapshot(), items);
 });
-const snapshot = (version?: string) => ({
-  items: version === String(revision) ? undefined : items,
-  revision,
+const snapshot = () => ({
   season,
   config,
   profiles: profiles.map((p) => p.name),
@@ -1370,7 +1368,7 @@ app.post("/:op", async (req) => {
         ...value,
         seconds: (owner.watch[k]?.seconds || 0) + value.seconds,
       };
-    save("profiles", profiles);
+    base.advance(profiles.indexOf(owner), owner, keys, today());
   } else if (op === "queue" || op === "auto") {
     const id = number.parse(b.id),
       a = items[id];
@@ -1563,14 +1561,18 @@ app.post("/:op", async (req) => {
       "--",
       file,
     ];
-    const child = spawn("mpv", args, { stdio: ["ignore", "pipe", "ignore"] });
+    const child = spawn("mpv", args, { stdio: ["ignore", "pipe", "ignore"] }),
+      // Importar datos sustituye el perfil: se busca cada vez por su número.
+      mine = owners[active];
     let last = Date.now(),
       saved = last,
       position = -1,
       duration = 0,
       seconds = 0;
     function update() {
-      if (position < 0) return;
+      const at = owners.indexOf(mine),
+        p = profiles[at];
+      if (position < 0 || !p) return;
       const seen = complete(position, duration),
         day = (p.days[today()] ??= { seconds: 0, episodes: 0 });
       day.seconds += seconds;
@@ -1583,7 +1585,7 @@ app.post("/:op", async (req) => {
       };
       seconds = 0;
       saved = Date.now();
-      save("profiles", profiles);
+      base.advance(at, p, [k], today());
     }
     child.stdout.on("data", (chunk) => {
       for (const match of String(chunk).matchAll(/MEGU:([\d.]+):([\d.]+)/g)) {

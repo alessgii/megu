@@ -7,7 +7,6 @@ import type { Job } from "./download";
 import type { Profile } from "./model";
 
 export type State = {
-  revision: number;
   season?: Season;
   items: Record<number, Anime>;
   p: Profile;

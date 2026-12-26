@@ -237,13 +237,18 @@ test("perfiles, errores y escaneo seguro", async (t) => {
     row("0", "Dropped"),
   ]);
   assert.deepEqual(unknown, ["Título 0"]);
-  const before = await s.call("state?items=" + state.revision);
-  assert.equal(before.items, undefined);
+  const before = await s.call("state");
+  assert.deepEqual(await s.call("state?since=" + before.token), {
+    token: before.token,
+  });
   const result = await s.call("list", { entries, seen: true });
   assert.deepEqual(result.missing, ["Título 9999999"]);
   assert.equal(result.marked, one.episodes - 1 + 3);
-  const after = await s.call("state?items=" + state.revision);
-  assert.ok(after.items);
+  // Solo llega lo que cambió: las fichas nuevas, no el catálogo.
+  const after = await s.call("state?since=" + before.token);
+  assert.equal(after.items, undefined);
+  assert.equal(after.config, undefined);
+  assert.ok(Object.keys(after.cards).length < 10);
   const { flags, watch } = after.p;
   assert.deepEqual(watch["20:1:1"], before.p.watch["20:1:1"]);
   assert.equal(watch["20:1:220"].seen, true);

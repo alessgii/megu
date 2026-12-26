@@ -59,6 +59,7 @@ const arcade = () => import("./arcade/index");
 const Arcade = lazy(arcade);
 
 type Playing = {
+type News = Partial<State> & { token: string; cards?: State["items"] };
   key: string;
   source?: Online;
   remote: boolean;
@@ -82,13 +83,26 @@ function App() {
     // La guía, o qué hacer con el equipo.
     [asking, door] = useState<false | "guide" | "power">(false),
     [advanced, setAdvanced] = useState(false);
-  const revision = useRef(0);
-  const load = () =>
-    api("state?items=" + revision.current)
-      .then((s: State) => {
+  const token = useRef(""),
+    drawn = useRef(0);
+  // Solo llega lo que ha cambiado, y sin cambios no se redibuja nada.
+  const load = (): Promise<void> => {
+    const since = token.current;
+    return api("state?since=" + since)
+      .then(({ token: next, cards, ...news }: News) => {
         fell(false);
-        if (s.items) revision.current = s.revision;
-        set((old) => (s.items ? s : { ...s, items: old!.items }));
+        // Otra respuesta se adelantó: estos cambios son sobre algo que ya no está.
+        if (since !== token.current) return load();
+        // «Hoy» o «emitido» dependen de la hora: de vez en cuando se vuelve a mirar.
+        if (next === since && Date.now() - drawn.current < 3e5) return;
+        token.current = next;
+        drawn.current = Date.now();
+        set((old) => ({
+          ...old!,
+          ...news,
+          items:
+            news.items || (cards ? { ...old!.items, ...cards } : old!.items),
+        }));
       })
       .catch((e) => (e instanceof Down ? fell(true) : msg(e.message)));
   async function post(op: string, b: unknown) {
