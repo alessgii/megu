@@ -237,7 +237,9 @@ async function work(j: Job) {
       !c.signal.aborted &&
       !(e instanceof Quota) &&
       (e instanceof Offline || explain(e).status === 502) &&
-      !(await checkNetwork());
+      !(await checkNetwork()) &&
+      // Se pudo pausar o cancelar mientras se comprobaba.
+      !c.signal.aborted;
     if (lost) {
       j.state = "En cola";
       j.error = "";

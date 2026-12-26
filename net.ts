@@ -36,13 +36,17 @@ const reach = (url: string) =>
 export function probe() {
   return (probing ??= (async () => {
     let now = false;
-    if (addresses().length)
+    // Un fallo suelto no es quedarse sin conexión: hacen falta tres seguidos para avisar.
+    for (let left = connected ? 3 : 1; left && addresses().length; left--)
       try {
         await Promise.any(
           ["https://graphql.anilist.co/", "https://jkanime.net/"].map(reach),
         );
         now = true;
-      } catch {}
+        break;
+      } catch {
+        if (left > 1) await delay(1000);
+      }
     if (now !== connected)
       console.log(now ? "Conexión recuperada" : "Modo sin conexión");
     connected = now;
