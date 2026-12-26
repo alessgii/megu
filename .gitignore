@@ -3,3 +3,5 @@ dist/
 node_modules/
 *.log
 __pycache__/
+MEJORAS.md
+.codex-attachments/
