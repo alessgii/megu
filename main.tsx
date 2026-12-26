@@ -28,7 +28,7 @@ import { Calendar, Explore } from "./explore";
 import { Home } from "./home";
 import { Library, MyList, SearchPage } from "./lists";
 import { Door, PadNews } from "./arcade/door";
-import { outside } from "./arcade/outside";
+import { outside, useOutside } from "./arcade/outside";
 import { waitGuide, watchPads } from "./arcade/pads";
 import { PowerAsk } from "./arcade/power";
 import { Outside, say, tell, useShell } from "./arcade/shell";
@@ -349,6 +349,7 @@ function App() {
   useArrows(!inside && !asking);
   useEffect(watchPads, []);
   useShell(!!d?.shell);
+  const shellOutside = useOutside();
   // Qué hay en pantalla, para la guía de Shell. En el arcade lo cuenta él.
   const showing = playing
       ? items[+playing.key.split(":")[0]]
@@ -754,7 +755,7 @@ function App() {
         />
       )}
       {asking === "guide" &&
-        (outside() ? (
+        (shellOutside ? (
           <Outside
             enter={(place) => void cross(place)}
             close={() => door(false)}
@@ -763,7 +764,7 @@ function App() {
         ) : (
           <Door enter={() => void cross()} close={() => door(false)} />
         ))}
-      {!outside() && <PadNews />}
+      {!shellOutside && <PadNews />}
       {opening && !playing && (
         <Modal label="Abriendo el capítulo" close={close}>
           <div className="opening">

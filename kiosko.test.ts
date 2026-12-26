@@ -350,6 +350,64 @@ async function impostor() {
   return { path_, clients, fake };
 }
 
+test("Shell: un solo aviso de mando al tomar y devolver la pantalla", async (t) => {
+  const { path_, clients, fake } = await impostor();
+  const disconnect = () => {
+    for (const c of clients) c.destroy();
+    if (fake.listening) fake.close();
+  };
+  t.after(disconnect);
+  const { base } = await megu(t, 4441, "prueba", { MEGU_SHELL: path_ }),
+    b = await launch();
+  t.after(() => b.close());
+  const p = await b.newPage(), over = await b.newPage();
+  for (const page of [p, over]) page.setDefaultTimeout(8000);
+  const overlayReady = over.waitForResponse(base + "shell/encima");
+  await over.goto(base + "encima.html");
+  await overlayReady;
+  const { promise: ready, resolve: connect } = Promise.withResolvers<void>();
+  t.after(() => connect());
+  await p.route("**/shell/pagina?*", async (route) => {
+    if (route.request().method() === "GET") await ready;
+    await route.continue();
+  });
+  await p.route("**/mandos", (route) => route.fulfill({ json: { plugged: 0 } }));
+  await p.goto(base + "?pantalla=consola");
+  await p.locator("header").waitFor();
+  await p.evaluate(() => {
+    let changes = 0;
+    window.addEventListener("megu-shell", () => {
+      document.body.dataset.shellChanges = String(++changes);
+    });
+  });
+  const changes = (n: number) =>
+    p.locator(`body[data-shell-changes="${n}"]`).waitFor();
+  const say = (detail: { text: string; more?: string; gone?: boolean }) =>
+    p.evaluate(
+      (detail) => window.dispatchEvent(new CustomEvent("megu-pad", { detail })),
+      detail,
+    );
+  const local = p.locator(".pad-news"),
+    above = over.locator(".pad-news"),
+    connected = {
+      text: "Mando conectado",
+      more: "Pulsa cualquier botón para usarlo",
+    };
+  await say(connected);
+  await local.waitFor();
+  connect();
+  await changes(1);
+  await say(connected);
+  await above.filter({ hasText: connected.text }).waitFor();
+  assert.equal(await local.count(), 0, "Shell y la página no se superponen");
+  disconnect();
+  await changes(2);
+  const gone = { text: "Mando desconectado", gone: true };
+  await say(gone);
+  await local.filter({ hasText: gone.text }).waitFor();
+  assert.equal(await above.filter({ hasText: gone.text }).count(), 0);
+});
+
 test("Shell: la guía se dibuja fuera, y sin él vuelve a la página", async (t) => {
   const plain = await megu(t, 4348);
   assert.equal((await fetch(plain.base + "shell/pagina")).status, 404);
