@@ -115,6 +115,8 @@ export function Player({
     [rows, setRows] = useState<Skip[]>([]),
     [credits, keepCredits] = useState(false),
     [over, finish] = useState(false),
+    // Por qué no se pudo pasar al siguiente.
+    [stuck, block] = useState(""),
     [note, tell] = useState<{ text: string; undo?: number }>();
   const id = +k.split(":")[0],
     media = items[id],
@@ -218,7 +220,13 @@ export function Player({
     // Pasar al siguiente durante el ending cuenta como visto.
     const credits = segments.find((s) => s.type === "ed");
     void save(!!credits && v.currentTime >= credits.start - 1);
-    return live.current.advance(key);
+    return go(key);
+  }
+  async function go(key: string) {
+    block("");
+    const why = await live.current.advance(key);
+    if (why) block(why);
+    return why;
   }
   stage.current = { next, go: () => forward() };
   // Si el siguiente no se pudo abrir, este sigue guardando su avance.
@@ -421,7 +429,7 @@ export function Player({
             return;
           }
           if (live.current.next && live.current.automatic)
-            void live.current.advance(live.current.next);
+            void go(live.current.next).then((why) => why && finish(true));
           else finish(true);
         },
       ],
@@ -961,12 +969,18 @@ export function Player({
                     <Star fill={i < rating ? "currentColor" : "none"} />
                   </button>
                 ))}
+            {next && stuck && (
+              <p className="problem" role="alert">
+                No se pudo abrir {display(items, next)}: {stuck}
+              </p>
+            )}
               </div>
             )}
             <div className="row">
               {next ? (
                 <button className="primary" onClick={() => forward()}>
-                  <Play fill="currentColor" /> {display(items, next)}
+                  <Play fill="currentColor" />{" "}
+                  {stuck ? "Reintentar" : display(items, next)}
                 </button>
               ) : (
                 sequel && (
