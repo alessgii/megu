@@ -880,7 +880,7 @@ const snapshot = (version?: string) => ({
   kiosk,
   shell: !!process.env.MEGU_SHELL,
   queue: queue.q,
-  sleep,
+  sleep: dozing(),
 });
 app.get("/disk", async () => {
   const sizes = await Promise.all(
@@ -1047,6 +1047,9 @@ const sleepFor = z.union([
   z.literal("off"),
   z.int().min(1).max(600),
 ]);
+// Pasada su hora ya no cuenta. Queda un margen para que el reproductor abierto se entere.
+const dozing = () =>
+  sleep?.at && sleep.at < Date.now() - 10000 ? (sleep = null) : sleep;
 function setSleep(value: unknown) {
   const v = sleepFor.parse(value);
   sleep =
@@ -1678,7 +1681,7 @@ const listenRemote = await remote(app, {
   art: path.join(data, "art"),
   queue,
   online,
-  sleep: () => sleep,
+  sleep: dozing,
   setSleep,
 });
 try {

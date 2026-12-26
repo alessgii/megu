@@ -142,8 +142,8 @@ export function Player({
   const segments = useMemo(() => fit(rows, duration), [rows, duration]);
 
   // Lo que leen los controladores registrados una sola vez.
-  const live = useRef({ next, automatic, advance, close });
-  live.current = { next, automatic, advance, close };
+  const live = useRef({ next, automatic, advance, close, panel, loading });
+  live.current = { next, automatic, advance, close, panel, loading };
   const owner = useRef(d.owner),
     // Abrir unos segundos un capítulo ya visto no debe quitarle la marca.
     again = useRef(!!d.p.watch[k]?.seen),
@@ -277,16 +277,22 @@ export function Player({
   useEffect(() => {
     const until = d.sleep?.at;
     if (!until) return;
-    const t = setTimeout(
-      () => {
-        ref.current?.pause();
-        void post("sleep", { value: "off" });
-        msg("Se acabó el temporizador. Buenas noches.");
-      },
-      Math.max(0, until - Date.now()),
-    );
+    // Ya había vencido antes de abrir este vídeo: no era para él.
+    if (until <= Date.now()) {
+      void post("sleep", { value: "off" });
+      return;
+    }
+    const t = setTimeout(() => {
+      asleep.current = true;
+      ref.current?.pause();
+      void post("sleep", { value: "off" });
+      msg("Se acabó el temporizador. Buenas noches.");
+      // Se estaba abriendo el siguiente: tampoco debe sonar.
+      if (live.current.loading) live.current.close();
+    }, until - Date.now());
     return () => clearTimeout(t);
   }, [d.sleep?.at]);
+  const asleep = useRef(false);
   const sleepy = useRef(false);
   sleepy.current = !!d.sleep?.episode;
 
@@ -379,7 +385,7 @@ export function Player({
     };
     const on: [string, () => void][] = [
       ["timeupdate", tick],
-      ["play", () => setPaused(false)],
+      ["play", () => ((asleep.current = false), setPaused(false))],
       [
         "pause",
         () => {
@@ -638,7 +644,8 @@ export function Player({
           v.currentTime = pos.current;
           v.playbackRate = speed;
           setDuration(Number.isFinite(v.duration) ? v.duration : 0);
-          void v.play().catch(() => setPaused(true));
+          if (asleep.current) v.pause();
+          else void v.play().catch(() => setPaused(true));
         }}
         onDurationChange={(e) => {
           const n = e.currentTarget.duration;
