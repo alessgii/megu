@@ -445,7 +445,7 @@ class Shell(Gtk.Application):
         )  # fmt: skip
         try:
             game = (
-                motores.Port(port, disc, os.path.join(DATA, "ports"), os.path.join(saves, port), COMPOSITOR, self.over, slow)
+                motores.Port(port, disc, os.path.join(DATA, "ports"), os.path.join(saves, port), COMPOSITOR, self.over, slow, self.pads.values())
                 if port
                 else self.boot(what.get("nueva"))
             )

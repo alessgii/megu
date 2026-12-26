@@ -216,4 +216,23 @@ os.unlink(tmp + "/smash.z64")
 g, end, slow = port()
 assert wait(g.wake).startswith("No se pudo preparar")
 wait(lambda done: (end.append(done), g.close()))
+
+# Un SDL antiguo confunde los gatillos de este mando con el palito derecho. A los demás no se les toca.
+from types import SimpleNamespace as New
+
+keys = [*range(e.BTN_SOUTH, e.BTN_THUMBR + 1)]
+order = {e.BTN_SOUTH: 0, e.BTN_EAST: 1, e.BTN_NORTH: 2, e.BTN_WEST: 3, e.BTN_MODE: 16}
+hats = [e.ABS_HAT0X, e.ABS_HAT0Y]
+
+
+def pad(*axes):
+    caps = {e.EV_KEY: keys, e.EV_ABS: [(a, None) for a in (*axes, *hats)]}
+    dev = New(capabilities=lambda: caps, info=New(bustype=3, vendor=0x3537, product=0x1022, version=0x110))
+    return New(dev=dev, order=order)
+
+
+line = motores.sdl(pad(e.ABS_X, e.ABS_Y, e.ABS_Z, e.ABS_RZ, e.ABS_GAS, e.ABS_BRAKE))
+assert line.startswith("03000000373500002210000010010000,")
+assert {"a:b0", "x:b3", "guide:b12", "rightx:a2", "righty:a3", "lefttrigger:a5", "righttrigger:a4"} <= set(line.split(","))
+assert not motores.sdl(pad(e.ABS_X, e.ABS_Y, e.ABS_Z, e.ABS_RX, e.ABS_RY, e.ABS_RZ))
 print("bien")

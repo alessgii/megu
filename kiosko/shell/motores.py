@@ -75,6 +75,35 @@ def binds(pad, player):
     return {f"input_player{player}_{k}": v for k, v in out.items()}
 
 
+def sdl(pad):
+    """Los botones de un mando para un SDL antiguo, si es de los que lee mal; si no, nada.
+
+    El de BattleShip (2.0.20) no conoce los gatillos ABS_GAS y ABS_BRAKE, y toma por gatillos el palito derecho:
+    en reposo está a la mitad, y el escudo se queda puesto. Los SDL nuevos ya lo hacen así (SDL_sysjoystick.c).
+    """
+    abs_ = [c for c, _ in sorted(pad.dev.capabilities().get(e.EV_ABS, []))]
+    if not {e.ABS_GAS, e.ABS_BRAKE} <= set(abs_) or e.ABS_RX in abs_:
+        return ""
+    keys = pad.dev.capabilities().get(e.EV_KEY, [])
+    buttons = {c: n for n, c in enumerate(sorted(keys, key=lambda c: (c < e.BTN_JOYSTICK, c)))}
+    axes = {c: n for n, c in enumerate(c for c in abs_ if not e.ABS_HAT0X <= c <= e.ABS_HAT3Y)}
+    i = pad.dev.info
+    out = ["".join(n.to_bytes(2, "little").hex() + "0000" for n in (i.bustype, i.vendor, i.product, i.version)), "Mando"]
+    place = {n: code for code, n in pad.order.items() if code in buttons}
+    for n, name in {
+        0: "a", 1: "b", 2: "x", 3: "y", 4: "leftshoulder", 5: "rightshoulder",
+        8: "back", 9: "start", 10: "leftstick", 11: "rightstick", 16: "guide",
+    }.items():  # fmt: skip
+        if n in place:
+            out.append(f"{name}:b{buttons[place[n]]}")
+    for name, code in (("leftx", e.ABS_X), ("lefty", e.ABS_Y), ("rightx", e.ABS_Z), ("righty", e.ABS_RZ), ("lefttrigger", e.ABS_BRAKE), ("righttrigger", e.ABS_GAS)):
+        if code in axes:
+            out.append(f"{name}:a{axes[code]}")
+    if HATS <= set(abs_):
+        out += ["dpup:h0.1", "dpright:h0.2", "dpdown:h0.4", "dpleft:h0.8"]
+    return ",".join([*out, "platform:Linux"])
+
+
 class Seats:
     """Qué mando ocupa cada puesto de RetroArch, y si sus botones son los que se le dijeron al abrir.
 
@@ -388,6 +417,9 @@ PORTS = {
     "2ship": ("2 Ship 2 Harkinian", r"2ship", "mm.o2r", "2ship2harkinian.json"),
     "battleship": ("BattleShip", r"battleship", "BattleShip.o2r", "BattleShip.cfg.json"),
 }
+# Fallan al cerrarse por las buenas, y 2 Ship 2 Harkinian enseña un aviso que el mando no puede quitar.
+# Los dos escriben la partida en el momento de guardar: se cortan sin más.
+ROUGH = {"2ship", "battleship"}
 
 
 class Port:
@@ -398,7 +430,7 @@ class Port:
 
     OFFERS = ()
 
-    def __init__(self, name, rom, ports, home, compositor, ended, slow):
+    def __init__(self, name, rom, ports, home, compositor, ended, slow, pads=()):
         self.title, like, self.data, self.config = PORTS[name]
         self.name, self.rom, self.ports, self.home = name, rom, ports, home
         self.compositor, self.ended, self.slow = compositor, ended, slow
@@ -406,6 +438,7 @@ class Port:
         if not found:
             raise Failed(f"Falta {self.title} en la carpeta ports")
         self.image = os.path.join(ports, found[-1])
+        self.pads = list(pads)
         self.app = None
         self.closing = False
         self.before, self.since = 0.0, 0.0
@@ -506,6 +539,9 @@ class Port:
             env["SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT"] = "0x0000/0x0000"
         if self.name == "battleship":
             env["LD_LIBRARY_PATH"] = os.path.join(self.inside, "usr/lib")
+            known = "\n".join(dict.fromkeys(filter(None, map(sdl, self.pads))))
+            if known:
+                env["SDL_GAMECONTROLLERCONFIG"] = known
         return env
 
     def whole_screen(self):
@@ -584,15 +620,16 @@ class Port:
             # No llegó a abrirse.
             GLib.idle_add(self.ended, 1)
             return
-        self.signal(signal.SIGTERM)
+        if self.name not in ROUGH:
+            self.signal(signal.SIGTERM)
+        # Un momento en marcha basta para que acabe de escribir, si la guía lo detuvo a medias.
         self.signal(signal.SIGCONT)
 
-        # 2 Ship 2 Harkinian se queda a medias al cerrarse, con todo ya escrito.
         def force():
             self.signal(signal.SIGKILL)
             return False
 
-        GLib.timeout_add(2000, force)
+        GLib.timeout_add(300 if self.name in ROUGH else 2000, force)
 
 
 def read(file):

@@ -160,8 +160,8 @@ No es un emulador: cada juego es un programa propio, recompilado para PC. Megu r
 - La primera vez Shell abre el AppImage en `data/ports/.<programa>/` y saca los datos del cartucho. Los dos Zelda lo hacen con ventanas, así que se les da un labwc sin pantalla. En la laptop: Smash 13 s, Ocarina 35 s, Majora cerca de un minuto. Se repite solo si cambia el programa.
 - Cada juego guarda en `data/roms/partidas/n64/<programa>/`, con sus ajustes. No toca las partidas que haya en el escritorio.
 - No aceptan órdenes. Con la guía abierta el programa queda congelado (`SIGSTOP`) y al cerrarla sigue. No se ofrece guardar, reiniciar ni dejar en pausa: se guarda dentro del juego, y la guía lo avisa antes de cerrar.
-- Si Shell se cae, el juego se corta: congelado no podría cerrarse por las buenas. 2 Ship 2 Harkinian no termina de cerrarse cuando se le pide; a los 2 segundos se corta.
-- El mando lo leen ellos, sin pasar por hidraw para que la guía pueda quedárselo.
+- Si Shell se cae, el juego se corta: congelado no podría cerrarse por las buenas. 2 Ship 2 Harkinian y BattleShip fallan al cerrarse por las buenas, y el primero enseña un aviso que solo quita el ratón: como escriben la partida al guardar, se cortan sin pedírselo.
+- El mando lo leen ellos, sin pasar por hidraw para que la guía pueda quedárselo. El SDL de BattleShip es antiguo y toma el palito derecho de algunos (el GameSir G7 Pro) por los gatillos: Shell le dice los ejes al abrir. A uno así que llegue con Smash ya abierto no le vale; hay que abrirlo otra vez.
 
 Probado en la laptop, en una pantalla oculta: preparar los tres desde cero, abrir a pantalla completa, congelar, seguir, cerrar y volver al mismo cartucho. Entre 130 y 240 MB de memoria.
 
