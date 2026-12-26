@@ -12,7 +12,7 @@ import {
   Star,
 } from "lucide-react";
 import { useApp } from "./shared/app";
-import { EpisodeRow, Menu, Ranges, span as size } from "./episodes";
+import { EpisodeRow, Menu, Ranges, span as size } from "./player/episodes";
 import { Offline } from "./explore";
 import { back, navigate } from "./shared/route";
 import {

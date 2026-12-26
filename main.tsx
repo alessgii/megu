@@ -34,7 +34,7 @@ import { PowerAsk } from "./arcade/power";
 import { Outside, say, tell, useShell } from "./arcade/shell";
 import { Modal } from "./shared/modal";
 import { Pairing } from "./pairing";
-import { Player, type Stage } from "./player";
+import { Player, type Stage } from "./player/player";
 import { ProfilePage } from "./profile";
 import { Recap } from "./recap";
 import { navigate, useRoute, type Place } from "./shared/route";

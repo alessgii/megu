@@ -11,7 +11,7 @@ import {
 import type { Anime } from "./shared/catalog";
 import type { Job } from "./download";
 import { Cover } from "./shared/cover";
-import { Menu } from "./episodes";
+import { Menu } from "./player/episodes";
 import { display } from "./shared/series";
 
 type Post = (op: string, body: unknown) => Promise<boolean>;
