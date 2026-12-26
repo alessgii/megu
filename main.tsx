@@ -133,7 +133,7 @@ function App() {
 
   // Reproducción: si el capítulo no está en el equipo, busca una fuente.
   const attempt = useRef(0),
-    ahead = useRef(new Map<string, Promise<Online>>());
+    ahead = useRef(new Map<string, { task: Promise<Online>; at: number }>());
   const now = useRef({ d, items, playing });
   now.current = { d, items, playing };
   async function find(
@@ -170,10 +170,16 @@ function App() {
     );
   }
   const prepare = (key: string) => {
-    if (now.current.d!.files.includes(key) || ahead.current.has(key)) return;
+    if (now.current.d!.files.includes(key) || early(key)) return;
     const task = find(key, now.current.playing?.source?.provider);
     task.catch(() => ahead.current.delete(key));
-    ahead.current.set(key, task);
+    ahead.current.set(key, { task, at: Date.now() });
+  };
+  // Las direcciones de los servidores caducan: lo preparado hace rato no sirve.
+  const early = (key: string) => {
+    const got = ahead.current.get(key);
+    if (got && Date.now() - got.at < 10 * 6e4) return got.task;
+    ahead.current.delete(key);
   };
   async function start(
     key: string,
@@ -203,7 +209,7 @@ function App() {
         return why;
       }
       wait(key);
-      const ready = ahead.current.get(key);
+      const ready = early(key);
       ahead.current.delete(key);
       try {
         source = await (ready || find(key, provider)).catch((e) => {
