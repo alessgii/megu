@@ -467,7 +467,9 @@ export function Player({
         n: () => a.forward(),
         // Sin tiempos conocidos avanza lo que dura un opening.
         s: () => (a.label ? a.hop() : a.seek(v.currentTime + 85)),
-        Escape: () => live.current.close(),
+        // Primero se cierra lo que haya encima del vídeo.
+        Escape: () =>
+          live.current.panel ? togglePanel(false) : live.current.close(),
       };
       const action = run[e.key.length === 1 ? e.key.toLowerCase() : e.key];
       if (!action) return;
