@@ -40,6 +40,7 @@ import {
 } from "./providers.ts";
 import type { Source } from "./model.ts";
 import { backup, restored } from "./backup.ts";
+import { saves } from "./saves.ts";
 import { consoles } from "./consoles.ts";
 import { volume } from "./volume.ts";
 import { addList, entry } from "./merge-list.ts";
@@ -896,6 +897,16 @@ app.get("/export", async (_, r) =>
     .header("Content-Disposition", "attachment; filename=megu.json")
     .send(backup(profiles[active], items, Object.keys(files))),
 );
+app.get("/export/partidas/cuantas", async () => saves(data).list().length);
+app.get("/export/partidas", async (_, r) =>
+  r
+    .header("Content-Type", "application/gzip")
+    .header(
+      "Content-Disposition",
+      `attachment; filename=megu-partidas-${today()}.tar.gz`,
+    )
+    .send(saves(data).pack()),
+);
 async function local(k: string) {
   const file = files[k];
   if (!file || !video.test(file) || (await f.realpath(file)) !== file)
@@ -1679,8 +1690,14 @@ if (!process.env.MEGU_TEST || process.env.MEGU_SEASON) {
 }
 watchNetwork(() => Date.now() - looked < 15000 || workers.size > 0);
 if (!process.env.MEGU_TEST) {
-  const copy = () =>
+  const copy = () => {
     void dailyCopy().catch((e) => console.error("Copia diaria", e));
+    try {
+      saves(data).copy(today());
+    } catch (e) {
+      console.error("Copia de las partidas", e);
+    }
+  };
   copy();
   setInterval(copy, 36e5).unref();
   setTimeout(() => {

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Check,
   Download,
@@ -317,9 +317,17 @@ export function ProfilePage({
   const [dialog, show] = useState(""),
     [copy, restore] = useState<any>(),
     [all, expand] = useState(false),
+    [games, tally] = useState(0),
     [list, choose] = useState<Found>(),
     picker = useRef<HTMLInputElement>(null),
     chooser = useRef<HTMLInputElement>(null);
+  // Solo se ofrece si hay algo guardado.
+  useEffect(() => {
+    fetch("/export/partidas/cuantas")
+      .then((r) => r.json())
+      .then((n) => tally(+n || 0))
+      .catch(() => {});
+  }, []);
   const close = () => show("");
   const history = new Map<number, string[]>();
   for (const k of Object.keys(p.watch)
@@ -429,6 +437,22 @@ export function ProfilePage({
             />
           </div>
         </div>
+        {games > 0 && (
+          <div className="setting">
+            <div>
+              <strong>Partidas de Megu Arcade</strong>
+              <small>
+                Lo guardado en los juegos de consola. MEGU guarda además una
+                copia al día en data/copias/partidas.
+              </small>
+            </div>
+            <div className="tools">
+              <a className="secondary" href="/export/partidas">
+                <Download /> Guardar partidas
+              </a>
+            </div>
+          </div>
+        )}
         <div className="setting">
           <div>
             <strong>Traer tu lista de otra app</strong>

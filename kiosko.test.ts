@@ -8,6 +8,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
@@ -16,6 +17,7 @@ import test, { type TestContext } from "node:test";
 import { copy, isolate, move } from "./kiosko/datos.ts";
 import { connect, memory } from "./kiosko/medir.ts";
 import { output, profile } from "./kiosko/sesion/sonido.ts";
+import { saves } from "./saves.ts";
 import { launch } from "./tests/browser.ts";
 import { temporary } from "./tests/temp.ts";
 
@@ -1058,4 +1060,54 @@ test("motor: pausa, guarda, reinicia y retoma con un RetroArch de mentira", () =
     timeout: 40000,
   });
   assert.match(said, /bien/);
+});
+
+test("partidas: una copia al día, solo si algo cambió, y todas en un archivo", async () => {
+  const data = temporary("partidas"),
+    root = data + "/roms/partidas/",
+    kept = data + "/copias/partidas/",
+    s = saves(data),
+    put = (name: string, text: string) => {
+      mkdirSync(path.dirname(root + name), { recursive: true });
+      writeFileSync(root + name, text);
+    };
+  assert.equal(s.copy("2026-01-01"), false);
+  put("ps1/Crash (Europe)/Crash.srm", "tarjeta");
+  put("n64/soh/Save/file1.sav", "zelda");
+  // Esto se vuelve a hacer solo.
+  put("n64/soh/oot.o2r", "enorme");
+  put("n64/soh/logs/uno.txt", "x");
+  put("n64/soh/.version", "x");
+  symlinkSync("/etc/hostname", root + "n64/enlace");
+  assert.deepEqual(
+    s.list().map((f) => f.name),
+    ["n64/soh/Save/file1.sav", "ps1/Crash (Europe)/Crash.srm"],
+  );
+  assert.equal(s.copy("2026-01-01"), true);
+  assert.equal(s.copy("2026-01-02"), false);
+  for (let day = 2; day < 11; day++) {
+    put("n64/soh/Save/file1.sav", "zelda".repeat(day));
+    const date = "2026-01-" + String(day).padStart(2, "0");
+    assert.equal(s.copy(date), true);
+    assert.equal(s.copy(date), false);
+  }
+  assert.deepEqual(
+    readdirSync(kept).sort(),
+    [4, 5, 6, 7, 8, 9, 10].map((d) => "2026-01-" + String(d).padStart(2, "0")),
+  );
+  assert.equal(
+    readFileSync(kept + "2026-01-04/n64/soh/Save/file1.sav", "utf8"),
+    "zelda".repeat(4),
+  );
+  // El archivo se abre y trae lo mismo, byte a byte.
+  const out = data + "/fuera";
+  mkdirSync(out);
+  const parts: Buffer[] = [];
+  for await (const part of s.pack()) parts.push(part as Buffer);
+  execFileSync("tar", ["-xz", "-C", out], { input: Buffer.concat(parts) });
+  assert.equal(
+    readFileSync(out + "/ps1/Crash (Europe)/Crash.srm", "utf8"),
+    "tarjeta",
+  );
+  assert.deepEqual(readdirSync(out + "/n64/soh"), ["Save"]);
 });

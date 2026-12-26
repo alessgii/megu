@@ -2,7 +2,7 @@
 
 Mini PC con Fedora mínimo, Intel N5105 y TV por HDMI. Sustituye cualquier plan anterior con Cage, Gamescope o RHEL.
 
-Estado: **fases 1 y 2 escritas; de la 3, RetroArch con PS1 y tres juegos de Nintendo 64, ya en el estante. Falta probarlo todo en la máquina virtual y el mini PC, y los juegos nativos con un control real.**
+Estado: **las tres fases están escritas: kiosko, Megu Shell, y PS1 y cuatro juegos de Nintendo 64 en el estante. En la laptop se usa ya con un control real. Falta instalarlo y medirlo en el mini PC, que no se ha hecho nunca.**
 
 ## Piezas
 
@@ -25,7 +25,7 @@ Sin Shell, como en la laptop, Megu funciona igual que hoy.
 - Motor web para Super, Advance y Neo Geo, con partidas en `data/roms/partidas`.
 - Vuelta al mismo juego del estante al cerrar.
 
-Faltan los motores nativos.
+Los motores nativos son RetroArch, para PS1, y un programa por juego en Nintendo 64.
 
 ## Decisiones
 
@@ -73,6 +73,8 @@ Faltan los motores nativos.
 - Si la página calla unos 20 segundos, el navegador se cierra y se abre de nuevo (`/pulso`).
 - Los ajustes del arcade, los recientes y las partidas a medias de los clásicos vivían solo en el navegador. Ahora también van a `data/navegador`. Los récords ya estaban en `data/`.
 - **`xpad` no viene en un Fedora mínimo**: está en `kernel-modules-extra`, y el instalador lo pone.
+- Las partidas de todas las consolas se copian una vez al día, si cambiaron, en `data/copias/partidas/<fecha>/`, y quedan las siete últimas. Está en el mismo disco: para guardarlas fuera, Perfil → **Guardar partidas**. Para recuperar una, con el juego cerrado, se copia su archivo a la misma ruta dentro de `data/roms/partidas/`. `empacar` lleva las partidas, pero no `data/copias`.
+- `instalar` necesita internet. Con datos en el mini PC, repetirlo no lleva los juegos nuevos. Los datos viajan en un solo archivo: si pasa de 4 GB, el USB no puede ser FAT32.
 - `megu-shell` es otro servicio del usuario, junto al navegador.
 - El volumen de una salida nueva es 0,064 en WirePlumber, el 40 % de la barra. Se sube al 80 %.
 - Las fuentes que solo abre MPV no funcionan en el kiosko.
@@ -106,9 +108,8 @@ Probado en la laptop, sin instalar nada:
 Sin probar:
 
 - `instalar`, `quitar` y `estado` no se han ejecutado nunca. Tampoco la M de Plymouth.
-- Los arreglos del control, con el control real: solo se han probado con uno simulado.
 - El arranque completo y SELinux.
-- HDMI, vídeo por hardware, control y Bluetooth reales, memoria, temperatura y cuadros por segundo.
+- HDMI, vídeo por hardware, el control por Bluetooth, memoria, temperatura y cuadros por segundo.
 
 ## Fase 2: cómo funciona, probado y pendiente
 
@@ -128,7 +129,9 @@ Probado en la laptop, en una pantalla oculta y con un control simulado que imita
 - Guardar desde la guía, cambiar ajustes, y los avisos de volumen, control y siguiente episodio.
 - Unos 200 MB de memoria en la laptop, que no cuenta para decidir.
 
-Sin probar: la captura con un control real, dos controles a la vez, `megu-shell` como servicio, y memoria y fluidez en el N5105.
+Con el GameSir G7 Pro real, en `kiosko/probar`: navegar, abrir la guía y mantenerla pulsada en el anime.
+
+Sin probar: dos controles a la vez, `megu-shell` como servicio, y memoria y fluidez en el N5105.
 
 ## Fase 3: RetroArch con PS1, probado y pendiente
 
@@ -167,7 +170,9 @@ No es un emulador: cada juego es un programa propio, recompilado para PC. Megu r
 
 Probado en la laptop, en una pantalla oculta: preparar los cuatro desde cero, abrir a pantalla completa, congelar, seguir, cerrar y volver al mismo cartucho. Entre 130 y 240 MB de memoria.
 
-Sin probar: jugar con un control real, el sonido (y si al congelar hace ruido), varios jugadores en Smash, y memoria, temperatura y fluidez en el N5105.
+Con el GameSir real: los dos Zelda, un combate de Smash y los saltos con X y Y. Mario 64 se abrió, pero falta jugarlo a fondo.
+
+Sin probar: el sonido (y si al congelar hace ruido), varios jugadores en Smash, y memoria, temperatura y fluidez en el N5105.
 
 ## Fases
 
