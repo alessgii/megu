@@ -24,6 +24,7 @@ const ports: Record<string, string> = {
   CZLE: "soh",
   NZSE: "2ship",
   NALE: "battleship",
+  NSME: "ghostship",
 };
 // Un nombre y nada más: ni carpetas ni ocultos.
 const plain = (name: string) =>

@@ -1,5 +1,6 @@
 """Prueba el motor de Shell contra un RetroArch de mentira, con las rarezas del 1.22.0."""
 
+import json
 import os
 import sys
 import time
@@ -210,6 +211,16 @@ assert not wait(g.wake) and not slow
 assert "suyo" in open(home + "/BattleShip.cfg.json").read()
 assert open(tmp + "/veces").read().count("abierto") == 1
 wait(lambda done: (end.append(done), g.close()))
+# Ghostship no se conecta a nada, y un día sin sonido no lo deja mudo. Lo demás no se toca.
+g.name, g.config = "ghostship", "ghostship.cfg.json"
+with open(home + "/ghostship.cfg.json", "w") as f:
+    f.write('{"CVars": {"suyo": 1}, "Window": {"AudioBackend": "null"}}')
+g.settle(home)
+kept = json.loads(open(home + "/ghostship.cfg.json").read())
+assert kept == {"CVars": {"suyo": 1, "gDeveloperTools": {"Satella": 0}}, "Window": {"Fullscreen": {"Enabled": True}}}
+was = os.stat(home + "/ghostship.cfg.json").st_mtime_ns
+g.settle(home)
+assert os.stat(home + "/ghostship.cfg.json").st_mtime_ns == was
 # Un cartucho que no vale: lo dice.
 os.unlink(home + "/BattleShip.o2r")
 os.unlink(tmp + "/smash.z64")

@@ -1096,8 +1096,8 @@ test("estante: Nintendo 64 enseña solo los juegos que se pueden abrir", async (
   };
   const zelda = "Legend of Zelda, The - Ocarina of Time (U).z64";
   writeFileSync(dir + zelda, cart("CZLE"));
-  // Super Mario 64 no tiene un programa que Megu sepa abrir.
-  writeFileSync(dir + "Super Mario 64 (U).z64", cart("NSME"));
+  // Este no tiene un programa que Megu sepa abrir.
+  writeFileSync(dir + "Mario Party (U).z64", cart("CLBE"));
   writeFileSync(dir + "roto.z64", "x");
   copyFileSync("tests/portada.png", dir + "ocarina-of-time.png");
   await p.addInitScript(() => (localStorage["arcade-boot"] = "none"));

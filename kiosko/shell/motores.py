@@ -12,6 +12,7 @@ import shlex
 import shutil
 import signal
 import subprocess
+import sys
 import threading
 import time
 import zipfile
@@ -416,10 +417,11 @@ PORTS = {
     "soh": ("Ship of Harkinian", r"soh", "oot.o2r", "shipofharkinian.json"),
     "2ship": ("2 Ship 2 Harkinian", r"2ship", "mm.o2r", "2ship2harkinian.json"),
     "battleship": ("BattleShip", r"battleship", "BattleShip.o2r", "BattleShip.cfg.json"),
+    "ghostship": ("Ghostship", r"ghostship", "sm64.o2r", "ghostship.cfg.json"),
 }
 # Fallan al cerrarse por las buenas, y 2 Ship 2 Harkinian enseña un aviso que el mando no puede quitar.
-# Los dos escriben la partida en el momento de guardar: se cortan sin más.
-ROUGH = {"2ship", "battleship"}
+# Los tres escriben la partida en el momento de guardar: se cortan sin más.
+ROUGH = {"2ship", "battleship", "ghostship"}
 
 
 class Port:
@@ -509,6 +511,9 @@ class Port:
         fresh = os.path.join(self.home, ".nuevo")
         shutil.rmtree(fresh, ignore_errors=True)
         os.makedirs(fresh, mode=0o700)
+        if self.name == "ghostship":
+            # Sin conectarse a nada tampoco esta vez.
+            self.settle(fresh)
         made = os.path.join(fresh, self.data)
         if self.name == "battleship":
             share = os.path.join(self.inside, "usr/share/BattleShip")
@@ -518,7 +523,12 @@ class Port:
             )  # fmt: skip
         else:
             # Lo hace con ventanas: se le da una pantalla que no se ve.
-            order = shlex.join(["setpriv", "--pdeathsig", "KILL", *self.command(), self.rom])
+            open_ = [*self.command(), self.rom]
+            if self.name == "ghostship":
+                # Este busca el cartucho en su carpeta, y pregunta.
+                os.symlink(self.rom, os.path.join(fresh, "cartucho.z64"))
+                open_ = [sys.executable, "-I", os.path.join(os.path.dirname(os.path.abspath(__file__)), "contesta.py"), *self.command()]
+            order = shlex.join(["setpriv", "--pdeathsig", "KILL", *open_])
             env = self.env(fresh) | {"WLR_BACKENDS": "headless", "LABWC_UPDATE_ACTIVATION_ENV": "0", "SDL_AUDIODRIVER": "dummy"}
             self.step(["labwc", "-C", self.compositor, "-S", order], lambda: whole(made), 600, cwd=fresh, env=env)
         if not whole(made):
@@ -544,23 +554,30 @@ class Port:
                 env["SDL_GAMECONTROLLERCONFIG"] = known
         return env
 
-    def whole_screen(self):
+    def settle(self, home):
         """A pantalla completa. Lo demás que se haya cambiado en sus ajustes se queda como esté."""
-        file = os.path.join(self.home, self.config)
+        file = os.path.join(home, self.config)
         try:
             settings = json.loads(read(file) or "{}")
         except ValueError:
             settings = {}
-        full = settings.setdefault("Window", {}).setdefault("Fullscreen", {})
-        if not full.get("Enabled"):
-            full["Enabled"] = True
+        before = json.dumps(settings)
+        window = settings.setdefault("Window", {})
+        window.setdefault("Fullscreen", {})["Enabled"] = True
+        if self.name == "ghostship":
+            # Se conecta al abrir a un servidor de sus autores, para mods y juego en línea. Aquí no hace falta.
+            settings.setdefault("CVars", {}).setdefault("gDeveloperTools", {}).setdefault("Satella", 0)
+            # Si un día no encuentra el sonido, se queda mudo para siempre: que lo busque cada vez.
+            if window.get("AudioBackend") == "null":
+                del window["AudioBackend"]
+        if json.dumps(settings) != before:
             write(file, json.dumps(settings, indent=4))
 
     def open(self):
         os.makedirs(self.home, mode=0o700, exist_ok=True)
         self.unpack()
         self.extract()
-        self.whole_screen()
+        self.settle(self.home)
         if self.closing:
             raise Failed("Se ha cancelado")
         with open(os.path.join(self.home, "salida.log"), "w") as log:

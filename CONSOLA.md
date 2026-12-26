@@ -154,16 +154,17 @@ Para probarlo: `kiosko/probar --ps1 "Crash Bandicoot (Europe)"`, con `retroarch`
 
 ## Megu 64, probado y pendiente
 
-No es un emulador: cada juego es un programa propio, recompilado para PC. Megu reconoce el cartucho por el código de su cabecera y enseña solo los que tienen uno: Ocarina of Time (Ship of Harkinian), Majora's Mask (2 Ship 2 Harkinian) y Super Smash Bros. (BattleShip), en sus versiones de Estados Unidos.
+No es un emulador: cada juego es un programa propio, recompilado para PC. Megu reconoce el cartucho por el código de su cabecera y enseña solo los que tienen uno: Ocarina of Time (Ship of Harkinian), Majora's Mask (2 Ship 2 Harkinian), Super Smash Bros. (BattleShip) y Super Mario 64 (Ghostship), en sus versiones de Estados Unidos.
 
 - Los cartuchos van en `data/roms/n64/`, en `.z64`, y los programas en `data/ports/`, tal como se descargan (`.appimage`). Una imagen junto al cartucho, con parte de su nombre, es su portada; si no, se busca como las demás.
 - La primera vez Shell abre el AppImage en `data/ports/.<programa>/` y saca los datos del cartucho. Los dos Zelda lo hacen con ventanas, así que se les da un labwc sin pantalla. En la laptop: Smash 13 s, Ocarina 35 s, Majora cerca de un minuto. Se repite solo si cambia el programa.
+- Ghostship pregunta dos veces antes de sacar los datos y no hay forma de evitarlo. `kiosko/shell/contesta.py` le da a esa pantalla invisible un ratón virtual y contesta que sí. Se conecta además a un servidor de sus autores, para mods y juego en línea: Shell lo apaga en sus ajustes.
 - Cada juego guarda en `data/roms/partidas/n64/<programa>/`, con sus ajustes. No toca las partidas que haya en el escritorio.
 - No aceptan órdenes. Con la guía abierta el programa queda congelado (`SIGSTOP`) y al cerrarla sigue. No se ofrece guardar, reiniciar ni dejar en pausa: se guarda dentro del juego, y la guía lo avisa antes de cerrar.
-- Si Shell se cae, el juego se corta: congelado no podría cerrarse por las buenas. 2 Ship 2 Harkinian y BattleShip fallan al cerrarse por las buenas, y el primero enseña un aviso que solo quita el ratón: como escriben la partida al guardar, se cortan sin pedírselo.
+- Si Shell se cae, el juego se corta: congelado no podría cerrarse por las buenas. 2 Ship 2 Harkinian, BattleShip y Ghostship fallan al cerrarse por las buenas, y el primero enseña un aviso que solo quita el ratón: como escriben la partida al guardar, se cortan sin pedírselo.
 - El mando lo leen ellos, sin pasar por hidraw para que la guía pueda quedárselo. El SDL de BattleShip es antiguo y toma el palito derecho de algunos (el GameSir G7 Pro) por los gatillos: Shell le dice los ejes al abrir. A uno así que llegue con Smash ya abierto no le vale; hay que abrirlo otra vez.
 
-Probado en la laptop, en una pantalla oculta: preparar los tres desde cero, abrir a pantalla completa, congelar, seguir, cerrar y volver al mismo cartucho. Entre 130 y 240 MB de memoria.
+Probado en la laptop, en una pantalla oculta: preparar los cuatro desde cero, abrir a pantalla completa, congelar, seguir, cerrar y volver al mismo cartucho. Entre 130 y 240 MB de memoria.
 
 Sin probar: jugar con un control real, el sonido (y si al congelar hace ruido), varios jugadores en Smash, y memoria, temperatura y fluidez en el N5105.
 
