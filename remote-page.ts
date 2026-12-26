@@ -89,6 +89,7 @@ section{margin-top:24px}.head{display:flex;align-items:center;justify-content:sp
 .item button{min-width:44px;padding:0 10px;background:#22232c}.item button svg{width:20px;height:20px}
 .empty{padding:16px 0;color:#a7a8b1;line-height:1.5}
 #search{width:100%;height:52px;padding:0 18px;border-radius:14px;background:#1a1b22;border:1px solid var(--line)}
+#mobile-dialog{width:min(94vw,650px);padding:16px;border:1px solid var(--line);border-radius:16px;color:inherit;background:#1a1b22}#mobile-dialog::backdrop{background:#000b}#mobile-video{width:100%;margin:12px 0;background:#000;max-height:65vh}#mobile-note{color:#c9c9d1}
 #info{display:block;min-height:1.4em;margin-top:10px}
 #showtop{display:flex;gap:16px;align-items:end;margin-bottom:16px}#showtop img{width:104px;aspect-ratio:.7;object-fit:cover;border-radius:12px;background:#22232c}
 #showtop h2{font-size:1.3rem;margin-bottom:12px}.primary{background:var(--a);color:#fff}
@@ -116,6 +117,11 @@ nav button{flex:0 1 190px;flex-direction:column;gap:2px;min-height:54px;font-siz
 </div>
 <div id="browse" hidden><input id="search" type="search" aria-label="Buscar serie" autocomplete="off"><small id="info" role="status"></small><div class="grid" id="shows"></div></div>
 <div id="detail" hidden><button id="back" style="padding:0 8px 0 0">${icons.left} Volver</button><div id="showtop"></div><div id="episodes"></div></div>
+<dialog id="mobile-dialog" aria-labelledby="mobile-title">
+  <div class="head"><strong id="mobile-title"></strong><button id="mobile-close" aria-label="Cerrar vídeo en este dispositivo">${icons.close}</button></div>
+  <video id="mobile-video" controls playsinline preload="metadata"></video>
+  <p id="mobile-note" role="status"></p>
+</dialog>
 </main>
 <div id="mini" hidden><button id="minitext"><span></span></button><button data-action="toggle" id="minitoggle" aria-label="Pausa"></button></div>
 <nav aria-label="Navegación"><button data-page="player" aria-selected="true">${icons.home}Reproductor</button><button data-page="explore" aria-selected="false">${icons.search}Explorar</button><button data-page="library" aria-selected="false">${icons.library}Biblioteca</button></nav>
@@ -148,6 +154,53 @@ function button(html, label, action, name) {
 const id = row => row.key.split(":")[0];
 const time = s => { const two = n => String(Math.floor(n)).padStart(2,"0"); return s >= 3600 ? Math.floor(s/3600) + ":" + two(s%3600/60) + ":" + two(s%60) : Math.floor(s/60) + ":" + two(s%60); };
 const play = async row => { await command("play", {key:row.key}); notice("Abriendo " + row.episode + " en la pantalla"); go("player"); };
+let mobile;
+let writes = Promise.resolve();
+const mobileDialog = get("mobile-dialog"), mobileVideo = get("mobile-video");
+function mobileProgress(seen = false) {
+  if (!mobile || !mobileVideo.readyState || !mobileVideo.currentTime) return;
+  const { token } = mobile;
+  const pos = mobileVideo.currentTime;
+  const finished = seen || mobileVideo.ended;
+  writes = writes.then(async () => {
+    const r = await fetch("/mobile/progress", {
+      method:"POST", headers:{"Content-Type":"application/json"}, keepalive:true,
+      body:JSON.stringify({token,pos,seen:finished}),
+    });
+    if (!r.ok) throw new Error("No se pudo guardar el progreso");
+  }).catch(() => {
+    if (mobile?.token === token && !mobileVideo.error)
+      get("mobile-note").textContent = "No se pudo guardar el progreso.";
+  });
+}
+async function watchHere(row) {
+  const session = await api("/mobile/session", {key:row.key});
+  mobile = session;
+  get("mobile-title").textContent = row.title + " · " + row.episode;
+  get("mobile-note").textContent = "";
+  mobileDialog.showModal();
+  mobileVideo.src = session.url;
+  void mobileVideo.play().catch(() => {});
+}
+mobileVideo.onloadedmetadata = () => {
+  if (mobile?.position && mobile.position < mobileVideo.duration)
+    mobileVideo.currentTime = mobile.position;
+};
+mobileVideo.onerror = () => {
+  if (mobile) get("mobile-note").textContent = "El navegador no pudo reproducir este archivo. Puedes enviarlo a la TV.";
+};
+mobileVideo.onpause = () => mobileProgress();
+mobileVideo.onended = () => mobileProgress(true);
+setInterval(() => { if (mobile && !mobileVideo.paused) mobileProgress(); },5000);
+window.addEventListener("pagehide", () => mobileProgress());
+get("mobile-close").onclick = () => mobileDialog.close();
+mobileDialog.onclose = () => {
+  mobileProgress();
+  mobile = undefined;
+  mobileVideo.pause();
+  mobileVideo.removeAttribute("src");
+  mobileVideo.load();
+};
 const enqueue = async (action, row) => { buzz(); await api("/queue", {action, key:row && row.key}); if (action === "add") notice(row.episode + " añadido a la cola"); await tick(); };
 function group(rows) {
   const shows = new Map();
@@ -178,6 +231,7 @@ function render() {
     get("episodes").replaceChildren(...show.episodes.map(row => el("div", {className:"item"},
       el("div", {}, el("strong", {textContent:row.episode}), el("small", {textContent:row.local ? "Descargado" : "En línea"})),
       button(icons.add, "Añadir " + row.episode + " a la cola", () => enqueue("add", row)),
+      ...(row.local ? [button("Ver aquí", "Ver aquí " + row.episode, () => watchHere(row))] : []),
       button(icons.play, "Reproducir " + row.episode, () => play(row)))));
     return;
   }

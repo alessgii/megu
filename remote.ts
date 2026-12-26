@@ -6,6 +6,7 @@ import type { playlist, Sleep } from "./queue.ts";
 import { html, script } from "./remote-page.ts";
 import { z } from "zod";
 import { key } from "./model.ts";
+import { mobilePlayback } from "./server/mobile-playback.ts";
 
 const command = z.discriminatedUnion("action", [
   z.object({ action: z.literal("play"), key }),
@@ -50,6 +51,7 @@ type Screen = {
   marathon: (id: number) => string[];
   identify: (key: string) => Episode | undefined;
   art: string;
+  mobile: Parameters<typeof mobilePlayback>[1];
   queue: ReturnType<typeof playlist>;
   online: () => boolean;
   sleep: () => Sleep;
@@ -128,7 +130,7 @@ export async function remote(app: FastifyInstance, screen: Screen) {
       .header("X-Content-Type-Options", "nosniff")
       .header(
         "Content-Security-Policy",
-        "default-src 'none'; script-src 'self'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'",
+        "default-src 'none'; script-src 'self'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; media-src 'self'; frame-ancestors 'none'",
       );
     if (
       !urls().includes("http://" + req.headers.host) ||
@@ -259,6 +261,7 @@ export async function remote(app: FastifyInstance, screen: Screen) {
     pending.push(value);
     return { ok: true };
   });
+  await mobilePlayback(lan, screen.mobile);
   await lan.ready();
   function report(text: string) {
     if (text !== problem) console.error("Control remoto ·", text);

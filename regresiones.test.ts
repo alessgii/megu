@@ -227,3 +227,58 @@ test("ficha: se vuelve a pedir pasado un tiempo", async (t) => {
   await sleep(1000);
   assert.equal(await episodes(), first + 1);
 });
+
+test("mando: ver en el celular reproduce y retoma sin enviar órdenes a la TV", async (t) => {
+  const origin = "http://127.0.0.1:4440";
+  const { p, call, base, errors } = await server(t, 4439, {
+    MEGU_REMOTE_HOST: "127.0.0.1",
+    MEGU_REMOTE_PORT: "4440",
+  });
+  await p.setViewportSize({ width: 390, height: 800 });
+  const open = () =>
+    p.getByRole("button", { name: "Ver aquí T1 E1", exact: true }).click();
+  await p.goto(origin);
+  await p.getByRole("button", { name: "Biblioteca", exact: true }).click();
+  await p.locator("#shows .card").first().click();
+  assert.equal(
+    (await fetch(origin + "/mobile/video/00000000-0000-4000-8000-000000000000"))
+      .status,
+    404,
+  );
+  const created = p.waitForResponse(
+    (r) => r.url() === origin + "/mobile/session",
+  );
+  await open();
+  const { url } = await (await created).json();
+  const range = await fetch(origin + url, { headers: { Range: "bytes=0-31" } });
+  assert.equal(range.status, 206);
+  assert.equal((await range.arrayBuffer()).byteLength, 32);
+  await p.waitForFunction(
+    () =>
+      document.querySelector<HTMLVideoElement>("#mobile-video")!.currentTime >
+      0.2,
+  );
+  await p.locator("#mobile-video").evaluate((v) => {
+    (v as HTMLVideoElement).currentTime = 15;
+  });
+  await p.waitForFunction(() => {
+    const v = document.querySelector<HTMLVideoElement>("#mobile-video")!;
+    return !v.seeking && v.currentTime >= 15;
+  });
+  const saved = p.waitForResponse(
+    (r) => r.url() === origin + "/mobile/progress" && r.ok(),
+  );
+  await p
+    .getByRole("button", { name: "Cerrar vídeo en este dispositivo" })
+    .click();
+  await saved;
+  assert.ok((await call("state")).p.watch["20:1:1"].pos >= 15);
+  await open();
+  await p.waitForFunction(
+    () =>
+      document.querySelector<HTMLVideoElement>("#mobile-video")!.currentTime >=
+      15,
+  );
+  assert.deepEqual(await (await fetch(base + "remote-poll")).json(), []);
+  assert.deepEqual(errors, []);
+});

@@ -1159,6 +1159,18 @@ const listenRemote = await remote(app, {
         )
       : [],
   identify: remoteEpisode,
+  async mobile(k) {
+    const episode = remoteEpisode(k);
+    if (!episode?.local || !(await local(k).catch(() => undefined))) return;
+    const owner = owners[active],
+      p = profiles[active];
+    const progress = p.watch[k];
+    return {
+      file: () => local(k),
+      position: progress?.seen ? 0 : progress?.pos || 0,
+      save: (value) => profile.watch({ keys: [k], profile: owner, value }, p),
+    };
+  },
   art: path.join(data, "art"),
   queue,
   online,

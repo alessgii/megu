@@ -123,6 +123,8 @@ En la computadora conectada a la TV, inicia MEGU con `MEGU_REMOTE_HOST=192.168.0
 
 Abre MEGU en la TV y pulsa **Control remoto** para ver el código QR y la dirección. Desde el celular, escanéalo o abre esa dirección y elige una serie y un capítulo. Cualquier dispositivo que pueda acceder al puerto 8080 puede enviar órdenes. Funciona por HTTP y no permite descargar ni borrar.
 
+Para reproducir en el celular, entra en **Biblioteca**, elige una serie y pulsa **Ver aquí** junto a un episodio descargado. La reproducción guarda y retoma la posición del perfil activo. El archivo debe usar un formato compatible con el navegador del celular. Usa el control remoto en una red de confianza, ya que los dispositivos con acceso al mando también pueden reproducir episodios descargados.
+
 **Explorar** busca títulos en AniList y conserva las coincidencias de la biblioteca local si la consulta falla. Los resultados en línea requieren una fuente compatible al reproducir. En el reproductor, **Siguiente** toma el primer capítulo de la cola y la pantalla también avanza al terminar un vídeo. La cola se comparte entre los mandos conectados y se conserva al reiniciar. El control también inicia un maratón, salta openings, silencia, ajusta el volumen y programa un temporizador para dormir.
 
 ## Megu como consola
