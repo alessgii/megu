@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { once } from "node:events";
+import { syncBuiltinESMExports } from "node:module";
+import os from "node:os";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Page } from "playwright";
 import { server, until } from "./server.ts";
@@ -39,6 +41,24 @@ test("conexión: un fallo suelto no deja a Megu sin conexión", async () => {
     assert.equal(await net.probe(), false, "si nunca contesta, sí");
   } finally {
     globalThis.fetch = real;
+  }
+});
+
+test("conexión: vuelve después de quedarse sin ninguna red", async () => {
+  const net = await import("../server/net.ts"),
+    real = { fetch: globalThis.fetch, list: os.networkInterfaces };
+  let list = {};
+  os.networkInterfaces = () => list;
+  syncBuiltinESMExports();
+  globalThis.fetch = async () => new Response("");
+  try {
+    assert.equal(await net.probe(), false, "sin interfaces no hay conexión");
+    list = { eth0: [{ address: "192.168.0.2", internal: false }] };
+    assert.equal(await net.probe(), true, "al volver la red se recupera");
+  } finally {
+    globalThis.fetch = real.fetch;
+    os.networkInterfaces = real.list;
+    syncBuiltinESMExports();
   }
 });
 

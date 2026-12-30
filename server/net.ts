@@ -11,7 +11,7 @@ const offline = (e: any) =>
   e?.message === "fetch failed";
 // Interfaces de máquinas virtuales, contenedores y VPN: no indican que haya conexión.
 export const virtual =
-  /^(virbr|docker|podman|br-|veth|vmnet|vboxnet|tailscale|tun|tap|wg|zt)/;
+  /^(virbr|docker|podman|br-|veth|vmnet|vboxnet|tailscale|tun|tap|wg|zt|vEthernet|VirtualBox|VMware)/;
 export const addresses = () =>
   Object.entries(networkInterfaces())
     .filter(([name]) => !virtual.test(name))
@@ -51,9 +51,9 @@ export function probe() {
       console.log(now ? "Conexión recuperada" : "Modo sin conexión");
     connected = now;
     checked = Date.now();
-    probing = undefined;
     return now;
-  })());
+    // Se suelta aparte: sin red termina al momento, antes de que «probing» se asigne.
+  })().finally(() => (probing = undefined)));
 }
 // Sin conexión se comprueba a menudo para volver pronto; con conexión, solo si alguien mira.
 export function watchNetwork(active: () => boolean) {
